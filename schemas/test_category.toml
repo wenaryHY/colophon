@@ -29,9 +29,3 @@ required = false
 name = "parent_id"
 type = "relation"
 required = false
-references = "categories"
-
-[[fields]]
-name = "excerpt"
-type = "text"
-computed = true
