@@ -4,6 +4,7 @@ pub mod backup;
 pub mod category;
 pub mod comment;
 pub mod media;
+pub mod mcp;
 pub mod plugin;
 pub mod post;
 pub mod seo;
