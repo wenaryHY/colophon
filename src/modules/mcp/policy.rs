@@ -12,17 +12,22 @@ pub enum ApiKeyPermission {
 }
 
 impl ApiKeyPermission {
-    /// 从 api_key.permissions 字段解析。
+    /// 从 api_key.permissions 字段解析。未知值降级为只读并记录日志。
     pub fn from_db_str(s: &str) -> Self {
         match s {
             "read_only" => Self::ReadOnly,
             "read_write" => Self::ReadWrite,
-            _ => Self::ReadOnly, // 未知权限降级为只读
+            other => {
+                tracing::warn!(event = "unknown_api_key_permission", value = %other, "未知权限值,降级为只读");
+                Self::ReadOnly
+            }
         }
     }
 }
 
 /// MCP 鉴权上下文(从 api_key Bearer Token 解析)。
+///
+/// `role` 字段首版 RBAC 未读,留作未来 ABAC 解耦权限范围与用户角色。
 #[derive(Debug, Clone)]
 pub struct AuthContext {
     pub api_key_id: String,
@@ -38,13 +43,21 @@ pub struct ToolVisibility {
 }
 
 /// 权限拒绝错误。
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, thiserror::Error)]
+#[error("{0}")]
 pub struct PolicyDenied(pub String);
+
+impl From<PolicyDenied> for crate::modules::mcp::protocol::McpProtocolError {
+    fn from(err: PolicyDenied) -> Self {
+        Self::PolicyDenied(err.0)
+    }
+}
 
 /// 策略评估器 trait。
 ///
 /// 首版 RbacPolicy 基于 ApiKeyPermission 做 RBAC。
-/// 未来 AbacPolicy 可检查 user/resource/env/action 四元组,trait 签名不变。
+/// 未来 AbacPolicy 可检查 user/resource/env/action 四元组,
+/// trait 接口预留扩展,届时需扩 ToolVisibility 属性。
 pub trait PolicyEvaluator {
     /// 过滤工具列表,剥离越权工具(对标 Strapi 行为)。
     fn filter_tools(&self, tools: &[ToolVisibility], ctx: &AuthContext) -> Vec<ToolVisibility>;
@@ -120,5 +133,46 @@ mod tests {
         ];
         let visible = policy.filter_tools(&tools, &ctx);
         assert_eq!(visible.len(), 2);
+    }
+
+    #[test]
+    fn evaluate_call_denies_readonly_destructive() {
+        let ctx = AuthContext {
+            api_key_id: "test".into(),
+            permission: ApiKeyPermission::ReadOnly,
+            role: Role::Member,
+        };
+        let policy = RbacPolicy;
+        let tool = ToolVisibility { name: "delete_post".into(), destructive: true };
+        let result = policy.evaluate_call(&tool, &ctx);
+        assert!(result.is_err());
+        let err = result.unwrap_err();
+        assert!(err.0.contains("delete_post"), "error message should contain tool name");
+    }
+
+    #[test]
+    fn evaluate_call_allows_readonly_non_destructive() {
+        let ctx = AuthContext {
+            api_key_id: "test".into(),
+            permission: ApiKeyPermission::ReadOnly,
+            role: Role::Member,
+        };
+        let policy = RbacPolicy;
+        let tool = ToolVisibility { name: "get_post".into(), destructive: false };
+        let result = policy.evaluate_call(&tool, &ctx);
+        assert!(result.is_ok());
+    }
+
+    #[test]
+    fn evaluate_call_allows_readwrite_destructive() {
+        let ctx = AuthContext {
+            api_key_id: "test".into(),
+            permission: ApiKeyPermission::ReadWrite,
+            role: Role::Admin,
+        };
+        let policy = RbacPolicy;
+        let tool = ToolVisibility { name: "delete_post".into(), destructive: true };
+        let result = policy.evaluate_call(&tool, &ctx);
+        assert!(result.is_ok());
     }
 }
