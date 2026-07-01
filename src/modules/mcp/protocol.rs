@@ -98,7 +98,7 @@ impl From<JsonRpcError> for McpProtocolError {
             -32602 => Self::InvalidParams,
             -32603 => Self::InternalError,
             -32050 => Self::PolicyDenied(err.message),
-            // 未知码退化为内部错误,保留原始消息便于排查。
+            // 未知码退化为内部错误;原始 message/data 被丢弃,需在调用方记录日志。
             _ => Self::InternalError,
         }
     }
