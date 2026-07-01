@@ -6,8 +6,8 @@ mod tests {
 
     use crate::{
         bootstrap::config::{
-            AppConfig, AuthConfig, DatabaseConfig, PathsConfig, RuntimeConfig, ServerConfig,
-            StorageConfig, ThemeConfig, WebhookConfig,
+            AppConfig, AuthConfig, DatabaseConfig, McpConfig, PathsConfig, RuntimeConfig,
+            ServerConfig, StorageConfig, ThemeConfig, WebhookConfig,
         },
         modules::{
             auth::{
@@ -81,7 +81,7 @@ mod tests {
                 webp_max_edge: 2048,
                 webp_max_concurrent: 1,
             },
-            mcp: crate::bootstrap::config::McpConfig::default(),
+            mcp: McpConfig::default(),
         };
 
         let (event_tx, _) = tokio::sync::broadcast::channel::<ServerEvent>(256);

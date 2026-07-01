@@ -6,7 +6,7 @@ mod delete_theme_tests {
     use tower::ServiceExt;
 
     use crate::bootstrap::config::{
-        AppConfig, AuthConfig, DatabaseConfig, PathsConfig, RuntimeConfig, ServerConfig,
+        AppConfig, AuthConfig, DatabaseConfig, McpConfig, PathsConfig, RuntimeConfig, ServerConfig,
         StorageConfig, ThemeConfig, WebhookConfig,
     };
     use crate::modules::setup::domain::SetupStage;
@@ -100,7 +100,7 @@ mod delete_theme_tests {
                 webp_max_edge: 2048,
                 webp_max_concurrent: 1,
             },
-            mcp: crate::bootstrap::config::McpConfig::default(),
+            mcp: McpConfig::default(),
         };
 
         let (event_tx, _) = tokio::sync::broadcast::channel::<ServerEvent>(256);
