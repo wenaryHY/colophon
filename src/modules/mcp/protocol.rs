@@ -20,6 +20,90 @@ pub struct McpRequest {
     pub params: Option<serde_json::Value>,
 }
 
+/// JSON-RPC 协议级错误。
+///
+/// 错误码遵循 JSON-RPC 2.0 + MCP 2025-03-26 规范。
+/// 业务错误不走此类型,走 CallToolResult.is_error = true。
+///
+/// 序列化时通过 [`JsonRpcError`] 出现在线格式上,
+/// 产生 `{"code": -32700, "message": "Parse error"}` 形态。
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(into = "JsonRpcError", from = "JsonRpcError")]
+pub enum McpProtocolError {
+    /// -32700:非 JSON 输入
+    ParseError,
+    /// -32600:缺 method/jsonrpc 字段
+    InvalidRequest,
+    /// -32601:未知 method 或 tool
+    MethodNotFound,
+    /// -32602:参数非法
+    InvalidParams,
+    /// -32603:内部故障
+    InternalError,
+    /// -32050:权限拒绝(自定义码,避开 -32000 易撞车区间)
+    PolicyDenied(String),
+}
+
+impl McpProtocolError {
+    /// 返回 JSON-RPC error code。
+    pub fn code(&self) -> i32 {
+        match self {
+            Self::ParseError => -32700,
+            Self::InvalidRequest => -32600,
+            Self::MethodNotFound => -32601,
+            Self::InvalidParams => -32602,
+            Self::InternalError => -32603,
+            Self::PolicyDenied(_) => -32050,
+        }
+    }
+
+    /// 返回人类可读的错误消息。
+    pub fn message(&self) -> String {
+        match self {
+            Self::ParseError => "Parse error".into(),
+            Self::InvalidRequest => "Invalid Request".into(),
+            Self::MethodNotFound => "Method not found".into(),
+            Self::InvalidParams => "Invalid params".into(),
+            Self::InternalError => "Internal error".into(),
+            Self::PolicyDenied(msg) => format!("Policy denied: {msg}"),
+        }
+    }
+}
+
+/// JSON-RPC error 响应体。
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct JsonRpcError {
+    pub code: i32,
+    pub message: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub data: Option<serde_json::Value>,
+}
+
+impl From<McpProtocolError> for JsonRpcError {
+    fn from(err: McpProtocolError) -> Self {
+        Self {
+            code: err.code(),
+            message: err.message(),
+            data: None,
+        }
+    }
+}
+
+impl From<JsonRpcError> for McpProtocolError {
+    fn from(err: JsonRpcError) -> Self {
+        match err.code {
+            -32700 => Self::ParseError,
+            -32600 => Self::InvalidRequest,
+            -32601 => Self::MethodNotFound,
+            -32602 => Self::InvalidParams,
+            -32603 => Self::InternalError,
+            -32050 => Self::PolicyDenied(err.message),
+            // 未知码退化为内部错误,保留原始消息便于排查。
+            _ => Self::InternalError,
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -34,5 +118,28 @@ mod tests {
         let serialized = serde_json::to_string(&req).unwrap();
         let reparsed: McpRequest = serde_json::from_str(&serialized).unwrap();
         assert_eq!(req, reparsed);
+    }
+
+    #[test]
+    fn parse_error_code_is_minus_32700() {
+        let err = McpProtocolError::ParseError;
+        let json = serde_json::to_string(&err).unwrap();
+        assert!(json.contains("\"code\":-32700"));
+        assert!(json.contains("\"message\""));
+    }
+
+    #[test]
+    fn method_not_found_code_is_minus_32601() {
+        let err = McpProtocolError::MethodNotFound;
+        let json = serde_json::to_string(&err).unwrap();
+        assert!(json.contains("\"code\":-32601"));
+    }
+
+    #[test]
+    fn policy_denied_code_is_minus_32050() {
+        let err = McpProtocolError::PolicyDenied("insufficient role".into());
+        let json = serde_json::to_string(&err).unwrap();
+        assert!(json.contains("\"code\":-32050"));
+        assert!(json.contains("insufficient role"));
     }
 }
