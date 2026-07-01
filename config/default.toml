@@ -149,3 +149,16 @@ site_timezone = "UTC"
 # - "production"：生产模式，精简日志，强制检查 JWT secret
 # 环境变量：COLOPHON__RUNTIME__MODE
 mode = "development"
+
+[mcp]
+# MCP (Model Context Protocol) server 配置
+# 启用后 AI 客户端(Claude Code 等)可通过 HTTP 或 stdio 对接 Colophon
+# 默认关闭,需显式开启
+# 环境变量：COLOPHON__MCP__ENABLED
+enabled = false
+
+# 允许的 Origin 列表(DNS rebinding 防护)
+# 空列表 = 仅允许 localhost
+# 示例：["https://colophon.example.com", "https://admin.example.com"]
+# 环境变量：COLOPHON__MCP__ALLOWED_ORIGINS(逗号分隔)
+allowed_origins = []

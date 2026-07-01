@@ -14,6 +14,8 @@ pub struct AppConfig {
     pub paths: PathsConfig,
     pub runtime: RuntimeConfig,
     pub webhook: WebhookConfig,
+    #[serde(default)]
+    pub mcp: McpConfig,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -129,6 +131,29 @@ fn default_webhook_timeout_seconds() -> u64 {
     60
 }
 
+/// MCP server 配置。
+///
+/// 默认 disabled,需在 config/local.toml 或环境变量中显式开启。
+/// `allowed_origins` 为空时仅允许 localhost(DNS rebinding 防护)。
+#[derive(Debug, Clone, Deserialize)]
+pub struct McpConfig {
+    /// 是否启用 MCP server(默认 false)
+    #[serde(default)]
+    pub enabled: bool,
+    /// 允许的 Origin 列表(DNS rebinding 防护),空则只允许 localhost
+    #[serde(default)]
+    pub allowed_origins: Vec<String>,
+}
+
+impl Default for McpConfig {
+    fn default() -> Self {
+        Self {
+            enabled: false,
+            allowed_origins: Vec::new(),
+        }
+    }
+}
+
 fn default_graceful_shutdown_timeout_seconds() -> u64 {
     30
 }
@@ -179,6 +204,8 @@ impl AppConfig {
             .set_default("runtime.mode", "development")?
             .set_default("webhook.max_concurrency", 5)?
             .set_default("webhook.timeout_seconds", 60)?
+            .set_default("mcp.enabled", false)?
+            .set_default("mcp.allowed_origins", Vec::<String>::new())?
             .build()?
             .try_deserialize()?)
     }
@@ -260,5 +287,28 @@ mod tests {
         );
         // 清理
         std::env::remove_var("COLOPHON__AUTH__REFRESH_TOKEN_TTL_SECONDS");
+    }
+
+    /// MCP config 应默认 disabled,allowed_origins 为空
+    #[test]
+    #[serial]
+    fn mcp_config_defaults_to_disabled() {
+        // 清理可能的环境变量
+        std::env::remove_var("COLOPHON__MCP__ENABLED");
+        std::env::remove_var("COLOPHON__MCP__ALLOWED_ORIGINS");
+        let config = AppConfig::load().expect("failed to load config");
+        assert!(!config.mcp.enabled, "mcp.enabled should default to false");
+        assert!(config.mcp.allowed_origins.is_empty(), "mcp.allowed_origins should default to empty");
+    }
+
+    /// MCP config 应能通过环境变量启用
+    #[test]
+    #[serial]
+    fn mcp_config_enabled_via_env() {
+        std::env::set_var("COLOPHON__MCP__ENABLED", "true");
+        let config = AppConfig::load().expect("failed to load config");
+        assert!(config.mcp.enabled, "mcp.enabled should be settable via env var");
+        // 清理
+        std::env::remove_var("COLOPHON__MCP__ENABLED");
     }
 }

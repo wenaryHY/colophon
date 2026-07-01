@@ -81,6 +81,7 @@ mod tests {
                 webp_max_edge: 2048,
                 webp_max_concurrent: 1,
             },
+            mcp: crate::bootstrap::config::McpConfig::default(),
         };
 
         let (event_tx, _) = tokio::sync::broadcast::channel::<ServerEvent>(256);
