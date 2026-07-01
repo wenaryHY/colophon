@@ -104,6 +104,43 @@ impl From<JsonRpcError> for McpProtocolError {
     }
 }
 
+/// MCP content block(text/image/audio/resource)。
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(tag = "type")]
+pub enum ContentBlock {
+    #[serde(rename = "text")]
+    Text { text: String },
+}
+
+/// tools/call 的返回结果。
+///
+/// 关键:业务错误走 is_error = true,不走 JSON-RPC error。
+/// 仅协议级错误(未知工具/参数非法)走 McpProtocolError。
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct CallToolResult {
+    pub content: Vec<ContentBlock>,
+    #[serde(rename = "isError")]
+    pub is_error: bool,
+}
+
+impl CallToolResult {
+    /// 构造成功的文本结果。
+    pub fn text(msg: impl Into<String>) -> Self {
+        Self {
+            content: vec![ContentBlock::Text { text: msg.into() }],
+            is_error: false,
+        }
+    }
+
+    /// 构造业务错误的文本结果(is_error = true)。
+    pub fn error(msg: impl Into<String>) -> Self {
+        Self {
+            content: vec![ContentBlock::Text { text: msg.into() }],
+            is_error: true,
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -141,5 +178,22 @@ mod tests {
         let json = serde_json::to_string(&err).unwrap();
         assert!(json.contains("\"code\":-32050"));
         assert!(json.contains("insufficient role"));
+    }
+
+    #[test]
+    fn call_tool_result_success_serializes() {
+        let result = CallToolResult::text("post created");
+        let json = serde_json::to_string(&result).unwrap();
+        assert!(json.contains("\"isError\":false"));
+        assert!(json.contains("\"type\":\"text\""));
+        assert!(json.contains("post created"));
+    }
+
+    #[test]
+    fn call_tool_result_error_serializes() {
+        let result = CallToolResult::error("post not found");
+        let json = serde_json::to_string(&result).unwrap();
+        assert!(json.contains("\"isError\":true"));
+        assert!(json.contains("post not found"));
     }
 }
