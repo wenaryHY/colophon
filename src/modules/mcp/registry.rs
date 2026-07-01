@@ -9,9 +9,7 @@
 
 use async_trait::async_trait;
 
-use crate::modules::mcp::policy::{
-    AuthContext, PolicyDenied, PolicyEvaluator, RbacPolicy, ToolVisibility,
-};
+use crate::modules::mcp::policy::{AuthContext, PolicyEvaluator, RbacPolicy, ToolVisibility};
 use crate::modules::mcp::protocol::{CallToolResult, McpProtocolError};
 
 /// MCP 2025-03-26 tool annotations(替代旧版 require_confirmation)。
@@ -27,6 +25,8 @@ pub struct ToolAnnotations {
     pub open_world_hint: Option<bool>,
 }
 
+/// MCP spec 中 hint 是独立可选的;Colophon 约定:工具要么 read-only 要么 destructive,
+/// 互斥不共存。这两个构造器编码了该约定。
 impl ToolAnnotations {
     /// 标记只读工具(无副作用)。
     pub fn read_only() -> Self {
@@ -96,14 +96,13 @@ pub trait ToolExecutor: Send + Sync {
 /// 泛型 `E` 通常是一个枚举(见 `tools/post_tools.rs::PostTool`),
 /// 每个变体持有不同工具的执行器,以此实现"不同工具不同类型 + 零成本 dispatch"。
 ///
-/// `RbacPolicy` 当前在 `new()` 接收但在 `list_visible`/`invoke` 内即时构造实例,
-/// 为未来 ABAC 策略替换预留参数位(首版 RBAC 无状态)。
+/// 首版 RBAC 内联使用 `RbacPolicy`;ABAC 演进时需引入 `policy: P` 字段。
 pub struct ToolRegistry<E: ToolExecutor> {
     tools: Vec<ToolDescriptor<E>>,
 }
 
 impl<E: ToolExecutor> ToolRegistry<E> {
-    pub fn new(tools: Vec<ToolDescriptor<E>>, _policy: RbacPolicy) -> Self {
+    pub fn new(tools: Vec<ToolDescriptor<E>>) -> Self {
         Self { tools }
     }
 
@@ -141,9 +140,7 @@ impl<E: ToolExecutor> ToolRegistry<E> {
 
         // defense in depth:即使客户端绕过 list 直接 call,这里仍拦截
         let policy = RbacPolicy;
-        policy
-            .evaluate_call(&tool.visibility(), ctx)
-            .map_err(|PolicyDenied(msg)| McpProtocolError::PolicyDenied(msg))?;
+        policy.evaluate_call(&tool.visibility(), ctx)?;
 
         tool.executor.call(args, ctx).await
     }
@@ -152,14 +149,14 @@ impl<E: ToolExecutor> ToolRegistry<E> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::modules::mcp::policy::{ApiKeyPermission, AuthContext, RbacPolicy};
+    use crate::modules::mcp::policy::{ApiKeyPermission, AuthContext};
     use crate::modules::mcp::protocol::CallToolResult;
     use crate::shared::auth::role::Role;
 
     struct FakeGetPost;
     struct FakeDeletePost;
 
-    #[async_trait::async_trait]
+    #[async_trait]
     impl ToolExecutor for FakeGetPost {
         async fn call(
             &self,
@@ -170,7 +167,7 @@ mod tests {
         }
     }
 
-    #[async_trait::async_trait]
+    #[async_trait]
     impl ToolExecutor for FakeDeletePost {
         async fn call(
             &self,
@@ -188,7 +185,7 @@ mod tests {
         Delete(FakeDeletePost),
     }
 
-    #[async_trait::async_trait]
+    #[async_trait]
     impl ToolExecutor for FakeTool {
         async fn call(
             &self,
@@ -215,7 +212,7 @@ mod tests {
             FakeTool::Delete(FakeDeletePost),
             ToolAnnotations::destructive(),
         );
-        ToolRegistry::new(vec![get_post, delete_post], RbacPolicy)
+        ToolRegistry::new(vec![get_post, delete_post])
     }
 
     #[test]
@@ -241,5 +238,48 @@ mod tests {
         };
         let visible = registry.list_visible(&ctx);
         assert_eq!(visible.len(), 2);
+    }
+
+    #[tokio::test]
+    async fn invoke_unknown_tool_returns_method_not_found() {
+        let registry = make_registry();
+        let ctx = AuthContext {
+            api_key_id: "test".into(),
+            permission: ApiKeyPermission::ReadWrite,
+            role: Role::Admin,
+        };
+        let result = registry.invoke("nonexistent", serde_json::Value::Null, &ctx).await;
+        assert!(result.is_err());
+        let err = result.unwrap_err();
+        assert_eq!(err.code(), -32601); // MethodNotFound
+    }
+
+    #[tokio::test]
+    async fn invoke_readonly_on_destructive_returns_policy_denied() {
+        let registry = make_registry();
+        let ctx = AuthContext {
+            api_key_id: "test".into(),
+            permission: ApiKeyPermission::ReadOnly,
+            role: Role::Member,
+        };
+        let result = registry.invoke("delete_post", serde_json::Value::Null, &ctx).await;
+        assert!(result.is_err());
+        let err = result.unwrap_err();
+        assert_eq!(err.code(), -32050); // PolicyDenied
+    }
+
+    #[tokio::test]
+    async fn invoke_readwrite_on_destructive_succeeds() {
+        let registry = make_registry();
+        let ctx = AuthContext {
+            api_key_id: "test".into(),
+            permission: ApiKeyPermission::ReadWrite,
+            role: Role::Admin,
+        };
+        let result = registry.invoke("delete_post", serde_json::Value::Null, &ctx).await;
+        assert!(result.is_ok());
+        let call_result = result.unwrap();
+        assert!(!call_result.is_error);
+        assert!(matches!(call_result.content.first(), Some(crate::modules::mcp::protocol::ContentBlock::Text { text }) if text == "deleted"));
     }
 }
