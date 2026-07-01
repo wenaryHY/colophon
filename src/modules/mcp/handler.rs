@@ -2,7 +2,7 @@
 
 use crate::modules::mcp::policy::AuthContext;
 use crate::modules::mcp::protocol::{
-    JsonRpcError, McpProtocolError, McpRequest, RequestId,
+    McpProtocolError, McpRequest, McpResponse, MCP_PROTOCOL_VERSION,
 };
 use crate::modules::mcp::registry::ToolRegistry;
 use crate::modules::mcp::tools::post_tools::PostTool;
@@ -47,7 +47,7 @@ impl McpHandler {
 
     async fn handle_initialize(&self) -> serde_json::Value {
         serde_json::json!({
-            "protocolVersion": "2025-03-26",
+            "protocolVersion": MCP_PROTOCOL_VERSION,
             "capabilities": {
                 "tools": { "listChanged": false }
             },
@@ -92,28 +92,18 @@ impl McpHandler {
             .unwrap_or(serde_json::Value::Null);
 
         let result = self.registry.invoke(name, arguments, ctx).await?;
-        // CallToolResult 序列化为 JSON-RPC result 的 content 字段
+        // CallToolResult(含 content + isError)整体序列化为 McpResponse.result
         let result_json = serde_json::to_value(&result)
             .map_err(|_| McpProtocolError::InternalError)?;
         Ok(result_json)
     }
 }
 
-/// JSON-RPC 响应。
-#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
-pub struct McpResponse {
-    pub jsonrpc: String,
-    pub id: RequestId,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub result: Option<serde_json::Value>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub error: Option<JsonRpcError>,
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::modules::mcp::policy::{ApiKeyPermission, AuthContext};
+    use crate::modules::mcp::protocol::RequestId;
     use crate::modules::mcp::registry::ToolRegistry;
     use crate::modules::mcp::tools::post_tools::PostTool;
     use crate::shared::auth::role::Role;

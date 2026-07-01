@@ -2,6 +2,9 @@
 
 use serde::{Deserialize, Serialize};
 
+/// MCP 协议版本(spec 2025-03-26)。
+pub const MCP_PROTOCOL_VERSION: &str = "2025-03-26";
+
 /// JSON-RPC 请求 ID,可以是数字或字符串。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(untagged)]
@@ -141,6 +144,21 @@ impl CallToolResult {
     }
 }
 
+/// JSON-RPC 响应 envelope。
+///
+/// 成功:`result` 有值,`error` 为 None。
+/// 协议级错误:`result` 为 None,`error` 有值。
+/// 业务错误(tools/call):`result` 有值且 `result.isError = true`,`error` 仍为 None。
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct McpResponse {
+    pub jsonrpc: String,
+    pub id: RequestId,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub result: Option<serde_json::Value>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub error: Option<JsonRpcError>,
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -195,5 +213,41 @@ mod tests {
         let json = serde_json::to_string(&result).unwrap();
         assert!(json.contains("\"isError\":true"));
         assert!(json.contains("post not found"));
+    }
+
+    #[test]
+    fn protocol_version_const_matches_spec() {
+        assert_eq!(MCP_PROTOCOL_VERSION, "2025-03-26");
+    }
+
+    #[test]
+    fn mcp_response_success_omits_error_field() {
+        let resp = McpResponse {
+            jsonrpc: "2.0".into(),
+            id: RequestId::Number(1),
+            result: Some(serde_json::json!({"ok": true})),
+            error: None,
+        };
+        let json = serde_json::to_string(&resp).unwrap();
+        assert!(json.contains("\"result\""));
+        assert!(!json.contains("\"error\""));
+    }
+
+    #[test]
+    fn mcp_response_error_omits_result_field() {
+        let resp = McpResponse {
+            jsonrpc: "2.0".into(),
+            id: RequestId::Number(2),
+            result: None,
+            error: Some(JsonRpcError {
+                code: -32601,
+                message: "Method not found".into(),
+                data: None,
+            }),
+        };
+        let json = serde_json::to_string(&resp).unwrap();
+        assert!(json.contains("\"error\""));
+        assert!(!json.contains("\"result\""));
+        assert!(json.contains("\"code\":-32601"));
     }
 }
