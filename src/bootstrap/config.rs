@@ -133,25 +133,20 @@ fn default_webhook_timeout_seconds() -> u64 {
 
 /// MCP server 配置。
 ///
-/// 默认 disabled,需在 config/local.toml 或环境变量中显式开启。
-/// `allowed_origins` 为空时仅允许 localhost(DNS rebinding 防护)。
-#[derive(Debug, Clone, Deserialize)]
+/// 默认 disabled，需在 config/local.toml 或环境变量中显式开启。
+/// `allowed_origins` 为空时仅允许 localhost（DNS rebinding 防护）。
+#[derive(Debug, Clone, Default, Deserialize)]
 pub struct McpConfig {
-    /// 是否启用 MCP server(默认 false)
+    /// 是否启用 MCP server（默认 false）
+    ///
+    /// 环境变量：COLOPHON__MCP__ENABLED
     #[serde(default)]
     pub enabled: bool,
-    /// 允许的 Origin 列表(DNS rebinding 防护),空则只允许 localhost
+    /// 允许的 Origin 列表（DNS rebinding 防护），空则只允许 localhost
+    ///
+    /// 环境变量：COLOPHON__MCP__ALLOWED_ORIGINS
     #[serde(default)]
     pub allowed_origins: Vec<String>,
-}
-
-impl Default for McpConfig {
-    fn default() -> Self {
-        Self {
-            enabled: false,
-            allowed_origins: Vec::new(),
-        }
-    }
 }
 
 fn default_graceful_shutdown_timeout_seconds() -> u64 {
