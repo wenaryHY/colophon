@@ -22,8 +22,19 @@ use super::{
 /// 投递记录查询参数
 #[derive(Debug, Deserialize)]
 pub struct DeliveryQuery {
-    #[serde(flatten)]
-    pub pagination: PaginationQuery,
+    #[serde(default)]
+    pub page: Option<i64>,
+    #[serde(default)]
+    pub page_size: Option<i64>,
+}
+
+impl DeliveryQuery {
+    pub fn pagination(&self) -> PaginationQuery {
+        PaginationQuery {
+            page: self.page,
+            page_size: self.page_size,
+        }
+    }
 }
 
 /// GET /admin/webhooks — 列出所有 webhook
@@ -88,7 +99,7 @@ pub async fn list_deliveries(
     Path(id): Path<String>,
     Query(query): Query<DeliveryQuery>,
 ) -> AppResult<Json<ApiResponse<serde_json::Value>>> {
-    let (page, page_size, _offset) = query.pagination.normalized(20, 100);
+    let (page, page_size, _offset) = query.pagination().normalized(20, 100);
     let (deliveries, total) = service::list_deliveries(state, &id, page, page_size).await?;
     Ok(Json(ApiResponse::success(serde_json::json!({
         "items": deliveries,
@@ -96,4 +107,39 @@ pub async fn list_deliveries(
         "page": page,
         "page_size": page_size,
     }))))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn delivery_query_parses_page_and_size() {
+        let q: DeliveryQuery = serde_urlencoded::from_str("page=1&page_size=20").unwrap();
+        assert_eq!(q.page, Some(1));
+        assert_eq!(q.page_size, Some(20));
+    }
+
+    #[test]
+    fn delivery_query_defaults_when_empty() {
+        let q: DeliveryQuery = serde_urlencoded::from_str("").unwrap();
+        assert_eq!(q.page, None);
+        assert_eq!(q.page_size, None);
+    }
+
+    #[test]
+    fn delivery_query_pagination_method_returns_correct_values() {
+        let q: DeliveryQuery = serde_urlencoded::from_str("page=2&page_size=50").unwrap();
+        let p = q.pagination();
+        assert_eq!(p.page, Some(2));
+        assert_eq!(p.page_size, Some(50));
+    }
+
+    /// 回归测试：确保 DeliveryQuery 不使用 #[serde(flatten)]。
+    #[test]
+    fn delivery_query_does_not_use_serde_flatten() {
+        let q: DeliveryQuery = serde_urlencoded::from_str("page=1&page_size=20").unwrap();
+        assert_eq!(q.page, Some(1));
+        assert_eq!(q.page_size, Some(20));
+    }
 }

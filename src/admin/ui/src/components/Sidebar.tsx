@@ -2,10 +2,12 @@ import { useState } from 'react';
 import { useAuth } from '../contexts/AuthContext';
 import { useI18n } from '../i18n';
 import { useSlots } from '../lib/slots';
+import { useTheme } from '../themes/ThemeProvider';
 import {
   IconFileText, IconFolderOpen, IconTag, IconMessageSquare,
   IconUpload, IconSettings, IconUser, IconLogOut, IconPalette,
   IconTrash2, IconPackage, IconZap, IconWebhook, IconKey, IconX, IconDatabase,
+  IconLayoutDashboard, IconSun, IconMoon,
 } from './Icons';
 
 // 导航配置类型
@@ -22,6 +24,7 @@ interface NavGroupConfig {
 
 // hover 预加载页面 chunk
 const prefetchPages: Record<string, () => void> = {
+  dashboard: () => import('../pages/Dashboard'),
   posts: () => import('../pages/Posts'),
   categories: () => import('../pages/Categories'),
   tags: () => import('../pages/Tags'),
@@ -38,11 +41,12 @@ const prefetchPages: Record<string, () => void> = {
   backups: () => import('../pages/Backups'),
 };
 
-// 导航配置（key 用于匹配路由，labelKey 用于翻译）
+// 导航配置（key 用于匹配路由，labelKey 用于翻译）— 内容组先仪表盘再文章
 const navConfig: NavGroupConfig[] = [
   {
     sectionKey: 'content',
     items: [
+      { key: 'dashboard', icon: IconLayoutDashboard, labelKey: 'dashboard' },
       { key: 'posts', icon: IconFileText, labelKey: 'posts' },
       { key: 'categories', icon: IconFolderOpen, labelKey: 'categories' },
       { key: 'tags', icon: IconTag, labelKey: 'tags' },
@@ -76,7 +80,7 @@ interface SidebarProps {
   isDesktop: boolean;
 }
 
-/** 计算侧边栏当前 CSS 宽度 */
+/** 计算侧边栏当前 CSS 宽度（桌面 232px / 平板折叠 64px / 移动抽屉 280px） */
 function getSidebarWidth({
   isMobile, isTablet, mobileOpen, isExpanded,
 }: {
@@ -86,9 +90,9 @@ function getSidebarWidth({
     return mobileOpen ? '280px' : '0px';
   }
   if (isTablet) {
-    return isExpanded ? '248px' : '64px';
+    return isExpanded ? '232px' : '64px';
   }
-  return '248px';
+  return '232px';
 }
 
 /** 侧边栏 —— 桌面全宽 | 平板仅图标 hover 展开 | 移动端 overlay drawer */
@@ -104,6 +108,7 @@ export function Sidebar({
   const { user, logout } = useAuth();
   const { lang, setLang, t } = useI18n();
   const { slots } = useSlots();
+  const { theme, toggleTheme } = useTheme();
   const menuSlots = slots.filter(s => s.target === 'sidebar.menu_item');
 
   // 平板 hover 展开状态
@@ -114,12 +119,34 @@ export function Sidebar({
   // 是否显示文字内容：桌面全宽 / 平板展开 / 移动端始终显示
   const showText = isDesktop || (isTablet && isExpanded) || isMobile;
 
+  const navItemBase: React.CSSProperties = {
+    width: '100%',
+    display: 'flex',
+    alignItems: 'center',
+    gap: showText ? '10px' : '0',
+    justifyContent: showText ? 'flex-start' : 'center',
+    height: '36px',
+    padding: showText ? '0 12px' : '0',
+    borderRadius: 'var(--radius-md)',
+    border: 'none',
+    background: 'transparent',
+    color: 'var(--sidebar-foreground)',
+    fontSize: '13px',
+    fontWeight: 500,
+    cursor: 'pointer',
+    transition: 'background var(--transition-fast), color var(--transition-fast)',
+    marginBottom: '1px',
+    textAlign: showText ? 'left' : 'center',
+    position: 'relative',
+    textDecoration: 'none',
+  };
+
   return (
     <aside
       style={{
         width: sidebarWidth,
-        background: 'var(--sidebar-bg)',
-        color: 'var(--md-on-surface)',
+        background: 'var(--sidebar)',
+        borderRight: '1px solid var(--sidebar-border)',
         display: 'flex',
         flexDirection: 'column',
         flexShrink: 0,
@@ -128,7 +155,6 @@ export function Sidebar({
         overflowX: 'hidden',
         position: 'relative',
         zIndex: 10,
-        borderRight: 'none',
         transition: 'width 0.2s ease',
         ...(isMobile && mobileOpen
           ? {
@@ -149,94 +175,84 @@ export function Sidebar({
         if (isTablet) setIsExpanded(false);
       }}
     >
-      {/* ── 顶部品牌区 ── */}
+      {/* ── 顶部品牌区 —— 设计稿 "C" logo + Colophon ── */}
       <div
-        onClick={() => { onNavigate('posts'); if (isMobile) setMobileOpen(false); }}
+        onClick={() => { onNavigate('dashboard'); if (isMobile) setMobileOpen(false); }}
         style={{
-          padding: showText ? '24px 20px' : '24px 12px',
+          height: '56px',
           display: 'flex',
           alignItems: 'center',
-          gap: showText ? '12px' : '0',
-          cursor: 'pointer',
-          transition: 'background 0.15s ease',
-        }}
-        onMouseEnter={e => (e.currentTarget.style.background = 'var(--sidebar-hover)')}
-        onMouseLeave={e => (e.currentTarget.style.background = 'transparent')}
-      >
-        {/* Logo */}
-        <div style={{
-          width: '40px', height: '40px',
-          display: 'flex', alignItems: 'center', justifyContent: 'center',
+          gap: showText ? '10px' : '0',
+          justifyContent: showText ? 'flex-start' : 'center',
+          padding: showText ? '0 20px' : '0',
+          borderBottom: '1px solid var(--sidebar-border)',
           flexShrink: 0,
+          cursor: 'pointer',
+        }}
+      >
+        <div style={{
+          width: '28px',
+          height: '28px',
+          background: 'var(--sidebar-primary)',
+          color: 'var(--sidebar-primary-foreground)',
+          borderRadius: 'var(--radius-md)',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          fontWeight: 700,
+          fontSize: '14px',
+          flexShrink: 0,
+          fontFamily: 'var(--font-sans)',
         }}>
-          <img src={`/static/themes/default/logo-icon.svg?v=${__BUILD_VERSION__}`} alt="Colophon" style={{ width: '36px', height: '36px' }} />
+          C
         </div>
         {showText && (
-          <div>
-            <div style={{
-              fontSize: '16px',
-              fontWeight: 900,
-              color: 'var(--md-on-surface)',
-              lineHeight: 1.2,
-              fontFamily: "'Manrope', sans-serif",
-              letterSpacing: '-0.3px',
-            }}>
-              Colophon
-            </div>
-            <div style={{
-              fontSize: '10px',
-              color: 'var(--md-on-surface-variant)',
-              marginTop: '2px',
-              textTransform: 'uppercase',
-              letterSpacing: '0.12em',
-              fontWeight: 500,
-            }}>
-              {t('adminPanel')}
-            </div>
-          </div>
+          <span style={{
+            fontSize: '15px',
+            fontWeight: 600,
+            color: 'var(--sidebar-foreground)',
+            letterSpacing: '-0.01em',
+            whiteSpace: 'nowrap',
+          }}>
+            Colophon
+          </span>
+        )}
+        {/* 移动端关闭按钮 */}
+        {isMobile && mobileOpen && (
+          <button
+            onClick={(e) => { e.stopPropagation(); setMobileOpen(false); }}
+            style={{
+              marginLeft: 'auto',
+              width: '32px',
+              height: '32px',
+              borderRadius: 'var(--radius-md)',
+              border: 'none',
+              background: 'transparent',
+              color: 'var(--sidebar-muted)',
+              cursor: 'pointer',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}
+          >
+            <IconX />
+          </button>
         )}
       </div>
 
-      {/* ── 移动端关闭按钮 ── */}
-      {isMobile && mobileOpen && (
-        <button
-          onClick={() => setMobileOpen(false)}
-          style={{
-            position: 'absolute',
-            top: '16px',
-            right: '16px',
-            width: '32px',
-            height: '32px',
-            borderRadius: 'var(--radius-full)',
-            border: 'none',
-            background: 'transparent',
-            color: 'var(--md-on-surface-variant)',
-            cursor: 'pointer',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            transition: 'background 0.15s ease',
-          }}
-          onMouseEnter={e => (e.currentTarget.style.background = 'var(--sidebar-hover)')}
-          onMouseLeave={e => (e.currentTarget.style.background = 'transparent')}
-        >
-          <IconX />
-        </button>
-      )}
-
-      {/* ── 导航 — Pill 风格，无左侧指示条 ── */}
-      <nav style={{ flex: 1, padding: showText ? '4px 12px' : '4px 6px', overflowY: 'auto' }}>
+      {/* ── 导航 —— 分组标签 + 图标文字，active 高亮 ── */}
+      <nav style={{ flex: 1, padding: showText ? '12px 8px' : '12px 6px', overflowY: 'auto' }}>
         {navConfig.map(group => (
-          <div key={group.sectionKey} style={{ marginBottom: '4px' }}>
+          <div key={group.sectionKey}>
             {/* 分组标题 */}
             {showText && (
               <div style={{
-                padding: '16px 12px 8px',
                 fontSize: '11px',
-                fontWeight: 700,
-                color: 'var(--md-on-surface-variant)',
+                fontWeight: 500,
+                color: 'var(--sidebar-muted)',
                 textTransform: 'uppercase',
-                letterSpacing: '0.1em',
+                letterSpacing: '0.06em',
+                padding: '8px 12px 6px',
               }}>
                 {t(group.sectionKey)}
               </div>
@@ -250,41 +266,24 @@ export function Sidebar({
                   key={item.key}
                   onClick={() => { onNavigate(item.key); if (isMobile) setMobileOpen(false); }}
                   style={{
-                    width: '100%',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: showText ? 'flex-start' : 'center',
-                    gap: showText ? '12px' : '0',
-                    padding: showText ? '10px 16px' : '10px 0',
-                    borderRadius: 'var(--radius-full)',
-                    border: 'none',
-                    background: isActive ? 'var(--md-primary-container)' : 'transparent',
-                    color: isActive ? 'var(--md-on-primary-container)' : 'var(--sidebar-text)',
-                    fontSize: '14px',
-                    fontWeight: isActive ? 600 : 400,
-                    cursor: 'pointer',
-                    transition: 'all 0.15s ease',
-                    textAlign: showText ? 'left' : 'center',
-                    marginBottom: '2px',
-                    position: 'relative',
+                    ...navItemBase,
+                    background: isActive ? 'var(--sidebar-accent)' : 'transparent',
+                    color: isActive ? 'var(--sidebar-accent-foreground)' : 'var(--sidebar-foreground)',
+                    fontWeight: isActive ? 600 : 500,
                   }}
                   onMouseEnter={e => {
                     if (!isActive) {
                       prefetchPages[item.key]?.();
-                      e.currentTarget.style.background = 'var(--sidebar-hover)';
-                      e.currentTarget.style.color = 'var(--sidebar-text-hover)';
+                      e.currentTarget.style.background = 'var(--muted)';
                     }
                   }}
                   onMouseLeave={e => {
-                    if (!isActive) {
-                      e.currentTarget.style.background = 'transparent';
-                      e.currentTarget.style.color = 'var(--sidebar-text)';
-                    }
+                    if (!isActive) e.currentTarget.style.background = 'transparent';
                   }}
                 >
                   <span style={{
-                    width: '20px',
-                    textAlign: 'center',
+                    width: '18px',
+                    height: '18px',
                     flexShrink: 0,
                     display: 'flex',
                     alignItems: 'center',
@@ -292,7 +291,7 @@ export function Sidebar({
                   }}>
                     <IconComponent />
                   </span>
-                  {showText && <span>{t(item.labelKey)}</span>}
+                  {showText && <span style={{ flex: 1, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{t(item.labelKey)}</span>}
                 </button>
               );
             })}
@@ -300,73 +299,106 @@ export function Sidebar({
         ))}
       </nav>
 
-      {/* ── 底部用户区 ── */}
-      <div style={{ padding: showText ? '16px 12px' : '8px 6px' }}>
-        {/* 语言切换 */}
+      {/* ── 底部：分隔线 + 用户区 ── */}
+      <div style={{
+        borderTop: '1px solid var(--sidebar-border)',
+        padding: showText ? '12px 8px' : '8px 6px',
+      }}>
+        {/* 主题切换 + 语言切换 */}
         {showText && (
           <div style={{
             display: 'flex',
+            alignItems: 'center',
             gap: '4px',
-            padding: '0 8px 16px',
-            justifyContent: 'center',
+            padding: '0 8px 12px',
           }}>
-            {(['zh', 'en'] as const).map((l) => (
-              <button
-                key={l}
-                onClick={() => setLang(l)}
-                style={{
-                  padding: '6px 16px',
-                  borderRadius: 'var(--radius-full)',
-                  border: 'none',
-                  background: lang === l ? 'var(--md-primary-container)' : 'transparent',
-                  color: lang === l ? 'var(--md-on-primary-container)' : 'var(--md-on-surface-variant)',
-                  fontSize: '12px',
-                  fontWeight: lang === l ? 600 : 400,
-                  cursor: 'pointer',
-                  transition: 'all 0.15s ease',
-                }}
-              >
-                {l === 'zh' ? t('langZh') : t('langEn')}
-              </button>
-            ))}
+            <button
+              onClick={toggleTheme}
+              title={theme === 'dark' ? t('lightMode') : t('darkMode')}
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '8px',
+                height: '32px',
+                padding: '0 12px',
+                borderRadius: 'var(--radius-md)',
+                border: 'none',
+                background: 'transparent',
+                color: 'var(--sidebar-muted)',
+                fontSize: '12px',
+                fontWeight: 500,
+                cursor: 'pointer',
+                transition: 'background var(--transition-fast), color var(--transition-fast)',
+              }}
+              onMouseEnter={e => { e.currentTarget.style.background = 'var(--muted)'; e.currentTarget.style.color = 'var(--sidebar-foreground)'; }}
+              onMouseLeave={e => { e.currentTarget.style.background = 'transparent'; e.currentTarget.style.color = 'var(--sidebar-muted)'; }}
+            >
+              {theme === 'dark' ? <IconSun size={16} /> : <IconMoon size={16} />}
+              <span>{theme === 'dark' ? t('lightMode') : t('darkMode')}</span>
+            </button>
+            <div style={{ display: 'flex', gap: '2px', marginLeft: 'auto' }}>
+              {(['zh', 'en'] as const).map((l) => (
+                <button
+                  key={l}
+                  onClick={() => setLang(l)}
+                  style={{
+                    height: '28px',
+                    padding: '0 10px',
+                    borderRadius: 'var(--radius-sm)',
+                    border: 'none',
+                    background: lang === l ? 'var(--sidebar-accent)' : 'transparent',
+                    color: lang === l ? 'var(--sidebar-accent-foreground)' : 'var(--sidebar-muted)',
+                    fontSize: '12px',
+                    fontWeight: lang === l ? 600 : 400,
+                    cursor: 'pointer',
+                    transition: 'all var(--transition-fast)',
+                  }}
+                >
+                  {l === 'zh' ? t('langZh') : t('langEn')}
+                </button>
+              ))}
+            </div>
           </div>
         )}
+
         {/* 用户信息 */}
         <div style={{
           display: 'flex',
           alignItems: 'center',
-          gap: showText ? '12px' : '0',
+          gap: showText ? '10px' : '0',
           justifyContent: showText ? 'flex-start' : 'center',
-          padding: showText ? '10px 12px' : '8px 0',
-          marginBottom: '4px',
+          padding: showText ? '8px 12px' : '8px 0',
         }}>
           <div style={{
-            width: '36px', height: '36px', borderRadius: 'var(--radius-full)',
-            background: 'var(--md-primary-container)',
+            width: '32px', height: '32px', borderRadius: '50%',
+            background: 'var(--sidebar-primary)',
+            color: 'var(--sidebar-primary-foreground)',
             display: 'flex', alignItems: 'center', justifyContent: 'center',
             flexShrink: 0,
-            color: 'var(--md-on-primary-container)',
+            fontSize: '12px', fontWeight: 600,
           }}>
-            <IconUser size={16} />
+            {user?.display_name?.charAt(0)?.toUpperCase() || <IconUser size={16} />}
           </div>
           {showText && (
-            <div style={{ minWidth: 0 }}>
+            <div style={{ flex: 1, minWidth: 0 }}>
               <div style={{
                 fontSize: '13px',
-                fontWeight: 600,
-                color: 'var(--md-on-surface)',
+                fontWeight: 500,
+                color: 'var(--sidebar-foreground)',
                 overflow: 'hidden',
                 textOverflow: 'ellipsis',
                 whiteSpace: 'nowrap',
+                lineHeight: 1.3,
               }}>
                 {user?.display_name || t('admin')}
               </div>
-              <div style={{ fontSize: '11px', color: 'var(--md-on-surface-variant)' }}>
+              <div style={{ fontSize: '11px', color: 'var(--sidebar-muted)', lineHeight: 1.3 }}>
                 {user?.role === 'admin' ? t('admin') : t('member')}
               </div>
             </div>
           )}
         </div>
+
         {/* 访问前台 */}
         <a
           href={window.location.origin + '/'}
@@ -378,26 +410,23 @@ export function Sidebar({
             alignItems: 'center',
             justifyContent: showText ? 'flex-start' : 'center',
             gap: showText ? '8px' : '0',
-            padding: showText ? '8px 12px' : '8px 0',
-            borderRadius: 'var(--radius-full)',
-            border: 'none',
-            background: 'transparent',
-            color: 'var(--md-on-surface-variant)',
+            height: '36px',
+            padding: showText ? '0 12px' : '0',
+            borderRadius: 'var(--radius-md)',
+            color: 'var(--sidebar-muted)',
             fontSize: '13px',
             fontWeight: 500,
-            cursor: 'pointer',
             textDecoration: 'none',
-            transition: 'all 0.15s ease',
-            textAlign: showText ? 'left' : 'center',
-            marginBottom: '4px',
+            transition: 'all var(--transition-fast)',
+            marginTop: '4px',
           }}
           onMouseEnter={e => {
-            e.currentTarget.style.background = 'var(--sidebar-hover)';
-            e.currentTarget.style.color = 'var(--md-primary)';
+            e.currentTarget.style.background = 'var(--muted)';
+            e.currentTarget.style.color = 'var(--sidebar-primary)';
           }}
           onMouseLeave={e => {
             e.currentTarget.style.background = 'transparent';
-            e.currentTarget.style.color = 'var(--md-on-surface-variant)';
+            e.currentTarget.style.color = 'var(--sidebar-muted)';
           }}
         >
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -407,6 +436,7 @@ export function Sidebar({
           </svg>
           {showText && <span>{t('visitSite')}</span>}
         </a>
+
         {/* 插件菜单项 */}
         {menuSlots.map(s => (
           <a
@@ -420,28 +450,28 @@ export function Sidebar({
               alignItems: 'center',
               justifyContent: showText ? 'flex-start' : 'center',
               gap: showText ? '8px' : '0',
-              padding: showText ? '8px 12px' : '8px 0',
-              borderRadius: 'var(--radius-full)',
-              textDecoration: 'none',
-              color: 'var(--md-on-surface-variant)',
+              height: '36px',
+              padding: showText ? '0 12px' : '0',
+              borderRadius: 'var(--radius-md)',
+              color: 'var(--sidebar-muted)',
               fontSize: '13px',
               fontWeight: 500,
-              cursor: 'pointer',
-              transition: 'all 0.15s ease',
-              marginBottom: '4px',
+              textDecoration: 'none',
+              transition: 'all var(--transition-fast)',
             }}
             onMouseEnter={e => {
-              e.currentTarget.style.background = 'var(--sidebar-hover)';
-              e.currentTarget.style.color = 'var(--md-primary)';
+              e.currentTarget.style.background = 'var(--muted)';
+              e.currentTarget.style.color = 'var(--sidebar-primary)';
             }}
             onMouseLeave={e => {
               e.currentTarget.style.background = 'transparent';
-              e.currentTarget.style.color = 'var(--md-on-surface-variant)';
+              e.currentTarget.style.color = 'var(--sidebar-muted)';
             }}
           >
             {showText ? s.label : (s.label.charAt(0).toUpperCase())}
           </a>
         ))}
+
         {/* 退出 */}
         <button
           onClick={() => void logout()}
@@ -451,24 +481,25 @@ export function Sidebar({
             alignItems: 'center',
             justifyContent: showText ? 'flex-start' : 'center',
             gap: showText ? '8px' : '0',
-            padding: showText ? '8px 12px' : '8px 0',
-            borderRadius: 'var(--radius-full)',
+            height: '36px',
+            padding: showText ? '0 12px' : '0',
+            borderRadius: 'var(--radius-md)',
             border: 'none',
             background: 'transparent',
-            color: 'var(--md-on-surface-variant)',
+            color: 'var(--sidebar-muted)',
             fontSize: '13px',
             fontWeight: 500,
             cursor: 'pointer',
-            transition: 'all 0.15s ease',
-            textAlign: showText ? 'left' : 'center',
+            transition: 'all var(--transition-fast)',
+            marginTop: '4px',
           }}
           onMouseEnter={e => {
-            e.currentTarget.style.background = 'var(--sidebar-hover)';
+            e.currentTarget.style.background = 'var(--muted)';
             e.currentTarget.style.color = 'var(--md-error)';
           }}
           onMouseLeave={e => {
             e.currentTarget.style.background = 'transparent';
-            e.currentTarget.style.color = 'var(--md-on-surface-variant)';
+            e.currentTarget.style.color = 'var(--sidebar-muted)';
           }}
         >
           <IconLogOut />

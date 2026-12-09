@@ -11,6 +11,7 @@ import { Modal } from '../components/Modal';
 import { MarkdownEditor } from '../components/MarkdownEditor';
 import type { EditorMode } from '../components/MarkdownEditor/MarkdownEditor';
 import { MediaPicker } from '../components/MediaPicker';
+import { RevisionPanel } from '../components/RevisionPanel';
 import { IconFileText, IconPencil } from '../components/Icons';
 import { useToast } from '../contexts/ToastContext';
 import { useI18n } from '../i18n';
@@ -93,7 +94,7 @@ function insertMarkdownToEditor(text: string) {
 function AppbarMenu({
   status, setStatus, categoryId, setCategoryId,
   selectedTagIds, toggleTag, categories, tags,
-  handleSave, saving,
+  handleSave, saving, isEdit, onOpenRevisions,
   t, esc, format, setAppbarMenuOpen,
   publishStatusOpen, setPublishStatusOpen,
   categoryMenuOpen, setCategoryMenuOpen,
@@ -109,6 +110,8 @@ function AppbarMenu({
   tags: Tag[];
   handleSave: () => void;
   saving: boolean;
+  isEdit: boolean;
+  onOpenRevisions: () => void;
   t: (key: string) => string;
   esc: (text: string) => string;
   format: (key: string, vars?: Record<string, string | number>) => string;
@@ -194,6 +197,17 @@ function AppbarMenu({
               </label>
             )) : <span style={{ padding: '10px 12px 10px 24px', fontSize: '0.8rem', color: 'var(--md-outline)', display: 'block' }}>{t('noTagsAvailable')}</span>}
           </div>
+        )}
+
+        {/* —— 版本历史（仅已保存的文章） —— */}
+        {isEdit && (
+          <button
+            onClick={() => { setAppbarMenuOpen(false); onOpenRevisions(); }}
+            style={MENU_ITEM_STYLE}
+          >
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 14"/></svg>
+            {t('revisionHistory')}
+          </button>
         )}
 
         <div style={{ height: 1, background: 'var(--md-outline-variant)', margin: '4px 0' }} />
@@ -628,6 +642,7 @@ export default function PostEditorMobile() {
   const [categoryMenuOpen, setCategoryMenuOpen] = useState(false);
   const [tagsMenuOpen, setTagsMenuOpen] = useState(false);
   const [publishStatusOpen, setPublishStatusOpen] = useState(false);
+  const [revisionOpen, setRevisionOpen] = useState(false);
   const [showPreviewSheet, setShowPreviewSheet] = useState(false);
   const [previewMode, setPreviewMode] = useState<'content' | 'theme'>('content');
   const [mediaPickerOpen, setMediaPickerOpen] = useState(false);
@@ -973,6 +988,7 @@ export default function PostEditorMobile() {
               selectedTagIds={selectedTagIds} toggleTag={toggleTag}
               categories={categories} tags={tags}
               handleSave={handleSave} saving={saving}
+              isEdit={isEdit} onOpenRevisions={() => setRevisionOpen(true)}
               t={t} esc={esc} format={format}
               setAppbarMenuOpen={setAppbarMenuOpen}
               publishStatusOpen={publishStatusOpen} setPublishStatusOpen={setPublishStatusOpen}
@@ -1277,6 +1293,16 @@ export default function PostEditorMobile() {
 
       {/* MediaPicker */}
       <MediaPicker open={mediaPickerOpen} onClose={() => setMediaPickerOpen(false)} />
+
+      {/* 版本历史 */}
+      <RevisionPanel
+        open={revisionOpen}
+        onClose={() => setRevisionOpen(false)}
+        postId={id ?? ''}
+        onRestored={() => {
+          getQueryClient().invalidateQueries({ queryKey: ['post', id] });
+        }}
+      />
     </div>
   );
 }

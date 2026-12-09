@@ -18,7 +18,7 @@ use super::{
     domain::{Webhook, WebhookDelivery},
     dto::{CreateWebhookRequest, UpdateWebhookRequest},
     repository,
-    ssrf::is_private_or_local_url,
+    ssrf::{is_private_or_local_url, ssrf_protection_enabled},
 };
 
 /// 列出所有 webhook
@@ -47,7 +47,7 @@ pub async fn create_webhook(
     }
 
     // 🔒 SSRF 防护：拒绝私有 IP
-    if is_private_or_local_url(body.url.trim())? {
+    if ssrf_protection_enabled() && is_private_or_local_url(body.url.trim())? {
         return Err(AppError::BadRequest(
             "禁止 webhook 指向内网地址或 localhost".into(),
         ));
@@ -100,7 +100,7 @@ pub async fn update_webhook(
             return Err(AppError::BadRequest("invalid webhook URL".into()));
         }
         // 🔒 SSRF 防护：拒绝私有 IP
-        if is_private_or_local_url(url.trim())? {
+        if ssrf_protection_enabled() && is_private_or_local_url(url.trim())? {
             return Err(AppError::BadRequest(
                 "禁止 webhook 指向内网地址或 localhost".into(),
             ));

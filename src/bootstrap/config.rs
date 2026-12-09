@@ -16,6 +16,10 @@ pub struct AppConfig {
     pub webhook: WebhookConfig,
     #[serde(default)]
     pub mcp: McpConfig,
+    #[serde(default)]
+    pub mail: MailConfig,
+    #[serde(default)]
+    pub acme: AcmeConfig,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -129,6 +133,117 @@ fn default_webhook_max_concurrency() -> usize {
 }
 fn default_webhook_timeout_seconds() -> u64 {
     60
+}
+
+/// 邮件通知配置。
+///
+/// 默认关闭（`enabled = false`）——未配置 SMTP 时所有发送调用都是空操作，
+/// 因此自托管用户无需任何邮件设置也能正常启动。
+#[derive(Debug, Clone, Deserialize)]
+pub struct MailConfig {
+    #[serde(default)]
+    pub enabled: bool,
+    #[serde(default)]
+    pub host: String,
+    #[serde(default = "default_mail_port")]
+    pub port: u16,
+    #[serde(default)]
+    pub username: String,
+    #[serde(default)]
+    pub password: String,
+    /// 发件地址；为空时发送会被跳过
+    #[serde(default)]
+    pub from_address: String,
+    #[serde(default = "default_mail_from_name")]
+    pub from_name: String,
+    /// 传输加密方式：`none` | `tls` | `starttls`
+    #[serde(default = "default_mail_encryption")]
+    pub encryption: String,
+    #[serde(default = "default_mail_timeout_seconds")]
+    pub timeout_seconds: u64,
+}
+
+fn default_mail_port() -> u16 {
+    587
+}
+fn default_mail_from_name() -> String {
+    "Colophon".to_string()
+}
+fn default_mail_encryption() -> String {
+    "starttls".to_string()
+}
+fn default_mail_timeout_seconds() -> u64 {
+    10
+}
+
+/// 内置 ACME 自动 HTTPS 配置。
+///
+/// 默认关闭：关闭时服务走普通 HTTP（由反向代理终止 TLS），
+/// 这也是自托管场景下最常见、最稳妥的部署方式。
+/// 开启后 Colophon 自行申请并续期 Let's Encrypt 证书，可省去 Nginx。
+#[derive(Debug, Clone, Deserialize)]
+pub struct AcmeConfig {
+    #[serde(default)]
+    pub enabled: bool,
+    /// 证书域名列表，第一个作为主域名
+    #[serde(default)]
+    pub domains: Vec<String>,
+    /// ACME 账户联系邮箱（用于证书到期通知）
+    #[serde(default)]
+    pub email: String,
+    /// 证书缓存目录
+    #[serde(default = "default_acme_cache_dir")]
+    pub cache_dir: String,
+    /// `true` 使用 Let's Encrypt 生产环境；`false` 使用 staging（有速率限制豁免，但证书不被浏览器信任）
+    #[serde(default)]
+    pub production: bool,
+    /// HTTPS 监听端口
+    #[serde(default = "default_acme_https_port")]
+    pub https_port: u16,
+    /// HTTP 监听端口（HTTP-01 挑战与跳转）
+    #[serde(default = "default_acme_http_port")]
+    pub http_port: u16,
+}
+
+fn default_acme_cache_dir() -> String {
+    "acme-cache".to_string()
+}
+fn default_acme_https_port() -> u16 {
+    443
+}
+fn default_acme_http_port() -> u16 {
+    80
+}
+
+impl Default for AcmeConfig {
+    fn default() -> Self {
+        Self {
+            enabled: false,
+            domains: Vec::new(),
+            email: String::new(),
+            cache_dir: default_acme_cache_dir(),
+            production: false,
+            https_port: default_acme_https_port(),
+            http_port: default_acme_http_port(),
+        }
+    }
+}
+
+/// 与 serde 默认值保持一致：配置中缺少 `[mail]` 段时不会退化成 `port = 0`。
+impl Default for MailConfig {
+    fn default() -> Self {
+        Self {
+            enabled: false,
+            host: String::new(),
+            port: default_mail_port(),
+            username: String::new(),
+            password: String::new(),
+            from_address: String::new(),
+            from_name: default_mail_from_name(),
+            encryption: default_mail_encryption(),
+            timeout_seconds: default_mail_timeout_seconds(),
+        }
+    }
 }
 
 /// MCP server 配置。

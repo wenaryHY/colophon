@@ -19,6 +19,10 @@ export const settingsDict = {
     // 评论与注册
     commentsAndReg: '评论与注册',
     commentsAndRegDesc: '控制用户交互和内容审核策略',
+    contentRevisions: '内容与版本',
+    contentRevisionsDesc: '控制文章修订历史的保留策略',
+    revisionMaxCount: '修订保留数量',
+    revisionMaxCountHint: '每篇文章保留的修订版本数，0 表示不限制',
     allowRegister: '公开注册',
     allowComment: '允许评论',
     commentRequireLogin: '评论需登录',
@@ -91,6 +95,10 @@ export const settingsDict = {
     // Comments & Registration
     commentsAndReg: 'Comments & Registration',
     commentsAndRegDesc: 'Control user interactions and content moderation',
+    contentRevisions: 'Content & Revisions',
+    contentRevisionsDesc: 'Control how post revision history is retained',
+    revisionMaxCount: 'Revision Retention',
+    revisionMaxCountHint: 'Revisions kept per post; 0 means unlimited',
     allowRegister: 'Public Registration',
     allowComment: 'Allow Comments',
     commentRequireLogin: 'Comment Requires Login',

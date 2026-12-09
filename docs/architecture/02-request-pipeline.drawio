@@ -1,0 +1,234 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<mxfile host="drawio" version="31.1.5">
+  <diagram name="核心请求处理链路">
+    <mxGraphModel dx="1600" dy="1200" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1600" pageHeight="1400" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+
+        <mxCell id="title" value="核心请求处理链路 (HTTP Request → Response)" style="text;html=1;align=center;fontSize=20;fontStyle=1;fillColor=none;strokeColor=none;" vertex="1" parent="1">
+          <mxGeometry x="300" y="10" width="900" height="34" as="geometry" />
+        </mxCell>
+        <mxCell id="subtitle" value="以一篇公开文章的请求 GET /posts/{slug} 为例,展示中间件 / 认证 / Hook / 渲染 / 缓存的完整时序" style="text;html=1;align=center;fontSize=11;fillColor=none;strokeColor=none;fontColor=#666666;" vertex="1" parent="1">
+          <mxGeometry x="300" y="44" width="900" height="20" as="geometry" />
+        </mxCell>
+
+        <!-- 左侧泳道:阶段 -->
+        <mxCell id="lane1" value="① 接入层" style="swimlane;startSize=30;fillColor=#ffe6cc;strokeColor=#d79b00;fontStyle=1;horizontal=0;swimlaneFillColor=#ffffff;" vertex="1" parent="1">
+          <mxGeometry x="60" y="80" width="140" height="200" as="geometry" />
+        </mxCell>
+        <mxCell id="lane2" value="② 中间件链" style="swimlane;startSize=30;fillColor=#ffe6cc;strokeColor=#d79b00;fontStyle=1;horizontal=0;swimlaneFillColor=#ffffff;" vertex="1" parent="1">
+          <mxGeometry x="60" y="290" width="140" height="320" as="geometry" />
+        </mxCell>
+        <mxCell id="lane3" value="③ 路由分发" style="swimlane;startSize=30;fillColor=#d5e8d4;strokeColor=#82b366;fontStyle=1;horizontal=0;swimlaneFillColor=#ffffff;" vertex="1" parent="1">
+          <mxGeometry x="60" y="620" width="140" height="120" as="geometry" />
+        </mxCell>
+        <mxCell id="lane4" value="④ Handler + Service" style="swimlane;startSize=30;fillColor=#dae8fc;strokeColor=#6c8ebf;fontStyle=1;horizontal=0;swimlaneFillColor=#ffffff;" vertex="1" parent="1">
+          <mxGeometry x="60" y="750" width="140" height="260" as="geometry" />
+        </mxCell>
+        <mxCell id="lane5" value="⑤ Hook 触发" style="swimlane;startSize=30;fillColor=#e1d5e7;strokeColor=#9673a6;fontStyle=1;horizontal=0;swimlaneFillColor=#ffffff;" vertex="1" parent="1">
+          <mxGeometry x="60" y="1020" width="140" height="180" as="geometry" />
+        </mxCell>
+        <mxCell id="lane6" value="⑥ 渲染 + 响应" style="swimlane;startSize=30;fillColor=#fff2cc;strokeColor=#d6b656;fontStyle=1;horizontal=0;swimlaneFillColor=#ffffff;" vertex="1" parent="1">
+          <mxGeometry x="60" y="1210" width="140" height="160" as="geometry" />
+        </mxCell>
+
+        <!-- ① 接入层节点 -->
+        <mxCell id="n1" value="TcpListener::bind(:2000)&#xa;axum::serve&#xa;into_make_service_with_connect_info" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffe6cc;strokeColor=#d79b00;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="240" y="100" width="320" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="n2" value="graceful_shutdown&#xa;oneshot channel ← shutdown::wait_for_shutdown_signal()&#xa;drain timeout (configurable)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffe6cc;strokeColor=#d79b00;fontSize=10;" vertex="1" parent="1">
+          <mxGeometry x="600" y="100" width="340" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="n3" value="CancellationToken&#xa;shutdown_token (AppState)&#xa;通知所有后台 worker" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f8cecc;strokeColor=#b85450;fontSize=10;" vertex="1" parent="1">
+          <mxGeometry x="980" y="100" width="240" height="60" as="geometry" />
+        </mxCell>
+
+        <!-- ② 中间件链节点 (由外到内) -->
+        <mxCell id="m1" value="inject_language&#xa;读 Accept-Language / cookie&#xa;注入 Extension&lt;Lang&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffe6cc;strokeColor=#d79b00;fontSize=10;" vertex="1" parent="1">
+          <mxGeometry x="240" y="300" width="260" height="56" as="geometry" />
+        </mxCell>
+        <mxCell id="m2" value="request_id_context&#xa;X-Client-Request-Id (或生成 UUID)&#xa;存入 task-local + 响应头" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffe6cc;strokeColor=#d79b00;fontSize=10;" vertex="1" parent="1">
+          <mxGeometry x="540" y="300" width="260" height="56" as="geometry" />
+        </mxCell>
+        <mxCell id="m3" value="security_headers&#xa;CSP (per-request nonce)&#xa;X-Frame-Options / HSTS / X-Content-Type-Options" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;fontSize=10;" vertex="1" parent="1">
+          <mxGeometry x="840" y="300" width="280" height="56" as="geometry" />
+        </mxCell>
+        <mxCell id="m4" value="CompressionLayer&#xa;gzip (Accept-Encoding 协商)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffe6cc;strokeColor=#d79b00;fontSize=10;" vertex="1" parent="1">
+          <mxGeometry x="240" y="376" width="260" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="m5" value="TraceLayer&#xa;info_span!(http_request, request_id, method, uri)&#xa;on_response 记录 latency_ms" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffe6cc;strokeColor=#d79b00;fontSize=10;" vertex="1" parent="1">
+          <mxGeometry x="540" y="376" width="280" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="m6" value="log_rate_limited&#xa;捕获 429 并记日志" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffe6cc;strokeColor=#d79b00;fontSize=10;" vertex="1" parent="1">
+          <mxGeometry x="860" y="376" width="260" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="m7" value="CORS&#xa;AllowOrigin: localhost / site_url / admin_url&#xa;allow_credentials + 预检 OPTIONS" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;fontSize=10;" vertex="1" parent="1">
+          <mxGeometry x="240" y="446" width="300" height="56" as="geometry" />
+        </mxCell>
+        <mxCell id="m8" value="Governor 限流 (api 级)&#xa;ForwardedIpExtractor (X-Forwarded-For, trusted_proxies)&#xa;每秒 10 次,突发 50 次 → 429" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f8cecc;strokeColor=#b85450;fontSize=10;" vertex="1" parent="1">
+          <mxGeometry x="580" y="446" width="320" height="56" as="geometry" />
+        </mxCell>
+        <mxCell id="m9" value="admin_page_auth_guard (仅 /admin)&#xa;读 session cookie JWT → role&#xa;非 admin 返回内联 401 HTML" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;fontSize=10;" vertex="1" parent="1">
+          <mxGeometry x="940" y="446" width="300" height="56" as="geometry" />
+        </mxCell>
+        <mxCell id="m_note" value="中间件顺序由 ServiceBuilder 装配,从外到内执行 (请求阶段),响应阶段反向" style="text;html=1;align=center;fontSize=10;fontStyle=2;fillColor=none;strokeColor=none;fontColor=#666666;" vertex="1" parent="1">
+          <mxGeometry x="240" y="516" width="1000" height="20" as="geometry" />
+        </mxCell>
+        <mxCell id="m_auth_extract" value="AuthUser / AdminUser 提取器 (axum FromRequestParts)&#xa;优先级: ① X-API-Key (SHA256 查库) → ② Authorization: Bearer (JWT decode + token_version) → ③ session cookie (JWT)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;fontSize=10;align=left;spacingLeft=10;" vertex="1" parent="1">
+          <mxGeometry x="240" y="546" width="1000" height="50" as="geometry" />
+        </mxCell>
+
+        <!-- ③ 路由分发 -->
+        <mxCell id="r_match" value="Axum Router 匹配&#xa;path + method → handler fn&#xa;未匹配 → fallback_404 (主题渲染)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=10;" vertex="1" parent="1">
+          <mxGeometry x="240" y="636" width="320" height="56" as="geometry" />
+        </mxCell>
+        <mxCell id="r_example" value="本例: GET /posts/{slug}&#xa;→ theme::handler::render_post" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=10;" vertex="1" parent="1">
+          <mxGeometry x="600" y="636" width="300" height="56" as="geometry" />
+        </mxCell>
+
+        <!-- ④ Handler + Service -->
+        <mxCell id="h1" value="theme::handler::render_post&#xa;提取 State&lt;Arc&lt;AppState&gt;&gt; + Path(slug)&#xa;+ Extension(csp_nonce) + Option&lt;AuthUser&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=10;align=left;spacingLeft=10;" vertex="1" parent="1">
+          <mxGeometry x="240" y="760" width="420" height="56" as="geometry" />
+        </mxCell>
+        <mxCell id="h2" value="theme::context::build_template_context&#xa;聚合: site_settings + active_theme&#xa;+ recent_posts + tags + categories&#xa;+ theme_config + user_info&#xa;(template_cache TTL 命中则跳过 DB)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=10;align=left;spacingLeft=10;" vertex="1" parent="1">
+          <mxGeometry x="700" y="760" width="340" height="90" as="geometry" />
+        </mxCell>
+        <mxCell id="h3" value="post::repository::find_published_by_slug&#xa;SELECT * FROM posts WHERE slug=? AND status='published'&#xa;(索引 idx_posts_slug)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=10;align=left;spacingLeft=10;" vertex="1" parent="1">
+          <mxGeometry x="240" y="856" width="420" height="56" as="geometry" />
+        </mxCell>
+        <mxCell id="h4" value="content::markdown_to_html + sanitize_html&#xa;pulldown-cmark → ammonia (白名单标签/属性)&#xa;[⚠ P0-1: span/mark style 未过滤]" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f8cecc;strokeColor=#b85450;fontSize=10;align=left;spacingLeft=10;" vertex="1" parent="1">
+          <mxGeometry x="700" y="856" width="340" height="56" as="geometry" />
+        </mxCell>
+        <mxCell id="h5" value="seo::meta::build_meta&#xa;OpenGraph / Twitter Card / JSON-LD&#xa;+ canonical URL (site_url + slug)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=10;align=left;spacingLeft=10;" vertex="1" parent="1">
+          <mxGeometry x="240" y="932" width="420" height="56" as="geometry" />
+        </mxCell>
+        <mxCell id="h6" value="post::hook_dispatcher::dispatch_post_before_render&#xa;构造 HookContext → hook_registry.dispatch_filter_best_effort" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;fontSize=10;align=left;spacingLeft=10;" vertex="1" parent="1">
+          <mxGeometry x="700" y="932" width="340" height="56" as="geometry" />
+        </mxCell>
+
+        <!-- ⑤ Hook 触发 -->
+        <mxCell id="hk1" value="HookRegistry.dispatch_filter_best_effort('post.before_render')&#xa;读 hooks.read() → 按 priority 排序 → 逐个调用 handler.run(ctx)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;fontSize=10;align=left;spacingLeft=10;" vertex="1" parent="1">
+          <mxGeometry x="240" y="1036" width="480" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="hk2" value="WasmHookHandler.run&#xa;① 序列化 ctx → JSON&#xa;② spawn_blocking (extism::Plugin::call)&#xa;③ timeout 5s (双重防御: Manifest fuel + tokio)&#xa;④ 反序列化 → 更新 ctx.data" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;fontSize=10;align=left;spacingLeft=10;" vertex="1" parent="1">
+          <mxGeometry x="760" y="1036" width="340" height="90" as="geometry" />
+        </mxCell>
+        <mxCell id="hk3" value="action hooks (fire-and-forget)&#xa;post.after_publish → webhook dispatcher&#xa;tokio::spawn + ActionRegistry 追踪&#xa;5s 超时标记 timeout" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;fontSize=10;align=left;spacingLeft=10;" vertex="1" parent="1">
+          <mxGeometry x="240" y="1100" width="480" height="70" as="geometry" />
+        </mxCell>
+
+        <!-- ⑥ 渲染 + 响应 -->
+        <mxCell id="rd1" value="theme::engine::build_template_engine&#xa;template_env_cache 命中 → clone base env&#xa;未命中 → 构建 loader (canonicalize 防穿越) + fuel 50000 + 缓存&#xa;[⚠ P1-2: 同步 canonicalize 在热路径]" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=10;align=left;spacingLeft=10;" vertex="1" parent="1">
+          <mxGeometry x="240" y="1226" width="480" height="70" as="geometry" />
+        </mxCell>
+        <mxCell id="rd2" value="env.render_template('post.html', ctx)&#xa;MiniJinja 执行 (fuel 限制)&#xa;→ HTML 字符串" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=10;align=left;spacingLeft=10;" vertex="1" parent="1">
+          <mxGeometry x="760" y="1226" width="340" height="70" as="geometry" />
+        </mxCell>
+        <mxCell id="rd3" value="Response: 200 OK&#xa;Content-Type: text/html; charset=utf-8&#xa;+ security_headers + CSP nonce + request_id&#xa;+ gzip (若 Accept-Encoding)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=10;align=left;spacingLeft=10;" vertex="1" parent="1">
+          <mxGeometry x="240" y="1310" width="860" height="50" as="geometry" />
+        </mxCell>
+
+        <!-- 主干边 (自上而下) -->
+        <mxCell id="ed1" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;exitX=0.5;exitY=1;entryX=0.5;entryY=0;strokeColor=#d79b00;strokeWidth=2;" edge="1" parent="1" source="n1" target="m1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="ed2" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;exitX=0.5;exitY=1;entryX=0.5;entryY=0;strokeColor=#d79b00;strokeWidth=2;" edge="1" parent="1" source="m3" target="m4">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="ed3" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;exitX=0.5;exitY=1;entryX=0.5;entryY=0;strokeColor=#d79b00;strokeWidth=2;" edge="1" parent="1" source="m6" target="m7">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="ed4" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;exitX=0.5;exitY=1;entryX=0.5;entryY=0;strokeColor=#d79b00;strokeWidth=2;" edge="1" parent="1" source="m9" target="m_auth_extract">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="ed5" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;exitX=0.5;exitY=1;entryX=0.5;entryY=0;strokeColor=#82b366;strokeWidth=2;" edge="1" parent="1" source="m_auth_extract" target="r_match">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="ed6" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;exitX=0.5;exitY=1;entryX=0.5;entryY=0;strokeColor=#82b366;strokeWidth=2;" edge="1" parent="1" source="r_example" target="h1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="ed7" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;exitX=0.5;exitY=1;entryX=0.5;entryY=0;strokeColor=#6c8ebf;strokeWidth=2;" edge="1" parent="1" source="h1" target="h3">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="ed8" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;exitX=0.5;exitY=1;entryX=0.5;entryY=0;strokeColor=#6c8ebf;strokeWidth=2;" edge="1" parent="1" source="h6" target="hk1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="ed9" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;exitX=0.5;exitY=1;entryX=0.5;entryY=0;strokeColor=#9673a6;strokeWidth=2;" edge="1" parent="1" source="hk3" target="rd1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="ed10" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;exitX=0.5;exitY=1;entryX=0.5;entryY=0;strokeColor=#d6b656;strokeWidth=2;" edge="1" parent="1" source="rd2" target="rd3">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+        <!-- 横向调用边 -->
+        <mxCell id="ed_h1" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;exitX=1;exitY=0.5;entryX=0;entryY=0.5;strokeColor=#6c8ebf;dashed=1;" edge="1" parent="1" source="h1" target="h2">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="ed_h2" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;exitX=1;exitY=0.5;entryX=0;entryY=0.5;strokeColor=#6c8ebf;dashed=1;" edge="1" parent="1" source="h3" target="h4">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="ed_h3" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;exitX=1;exitY=0.5;entryX=0;entryY=0.5;strokeColor=#9673a6;dashed=1;" edge="1" parent="1" source="h5" target="h6">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="ed_hk" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;exitX=1;exitY=0.5;entryX=0;entryY=0.5;strokeColor=#9673a6;dashed=1;" edge="1" parent="1" source="hk1" target="hk2">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="ed_rd" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;exitX=1;exitY=0.5;entryX=0;entryY=0.5;strokeColor=#d6b656;dashed=1;" edge="1" parent="1" source="rd1" target="rd2">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="ed_r" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;exitX=1;exitY=0.5;entryX=0;entryY=0.5;strokeColor=#82b366;dashed=1;" edge="1" parent="1" source="r_match" target="r_example">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+        <!-- 图例 -->
+        <mxCell id="legend" value="图例" style="rounded=0;whiteSpace=wrap;html=1;fillColor=none;strokeColor=#666666;verticalAlign=top;fontStyle=1;fontSize=10;" vertex="1" parent="1">
+          <mxGeometry x="1240" y="100" width="280" height="120" as="geometry" />
+        </mxCell>
+        <mxCell id="lg1" value="" style="rounded=1;html=1;fillColor=#ffe6cc;strokeColor=#d79b00;" vertex="1" parent="legend">
+          <mxGeometry x="10" y="30" width="20" height="14" as="geometry" />
+        </mxCell>
+        <mxCell id="lg1t" value="接入/中间件" style="text;html=1;align=left;fontSize=10;" vertex="1" parent="legend">
+          <mxGeometry x="38" y="28" width="100" height="18" as="geometry" />
+        </mxCell>
+        <mxCell id="lg2" value="" style="rounded=1;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="legend">
+          <mxGeometry x="10" y="52" width="20" height="14" as="geometry" />
+        </mxCell>
+        <mxCell id="lg2t" value="Handler/Service" style="text;html=1;align=left;fontSize=10;" vertex="1" parent="legend">
+          <mxGeometry x="38" y="50" width="100" height="18" as="geometry" />
+        </mxCell>
+        <mxCell id="lg3" value="" style="rounded=1;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;" vertex="1" parent="legend">
+          <mxGeometry x="10" y="74" width="20" height="14" as="geometry" />
+        </mxCell>
+        <mxCell id="lg3t" value="Hook/认证" style="text;html=1;align=left;fontSize=10;" vertex="1" parent="legend">
+          <mxGeometry x="38" y="72" width="100" height="18" as="geometry" />
+        </mxCell>
+        <mxCell id="lg4" value="" style="rounded=1;html=1;fillColor=#f8cecc;strokeColor=#b85450;" vertex="1" parent="legend">
+          <mxGeometry x="150" y="30" width="20" height="14" as="geometry" />
+        </mxCell>
+        <mxCell id="lg4t" value="⚠ 报告中发现的问题点" style="text;html=1;align=left;fontSize=10;" vertex="1" parent="legend">
+          <mxGeometry x="178" y="28" width="160" height="18" as="geometry" />
+        </mxCell>
+        <mxCell id="lg5" value="" style="endArrow=classic;html=1;strokeWidth=2;" edge="1" parent="legend">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="150" y="60" as="sourcePoint" />
+            <mxPoint x="180" y="60" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="lg5t" value="主干流(请求→响应)" style="text;html=1;align=left;fontSize=10;" vertex="1" parent="legend">
+          <mxGeometry x="185" y="52" width="130" height="18" as="geometry" />
+        </mxCell>
+        <mxCell id="lg6" value="" style="endArrow=classic;html=1;dashed=1;" edge="1" parent="legend">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="150" y="80" as="sourcePoint" />
+            <mxPoint x="180" y="80" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="lg6t" value="横向调用" style="text;html=1;align=left;fontSize=10;" vertex="1" parent="legend">
+          <mxGeometry x="185" y="72" width="130" height="18" as="geometry" />
+        </mxCell>
+
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

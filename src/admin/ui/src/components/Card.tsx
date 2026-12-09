@@ -7,11 +7,11 @@ interface CardProps {
   style?: React.CSSProperties;
 }
 
-/* ── MD3 Tonal Layering：卡片靠背景色层级区分，无阴影无边框 ── */
+/* ── 新设计：卡片白底 + 1px 浅边框，克制圆角 ── */
 const s = {
   card: {
-    background: 'var(--md-surface-container-low)',
-    border: 'none',
+    background: 'var(--card)',
+    border: '1px solid var(--border)',
     borderRadius: 'var(--radius-lg)',
     boxShadow: 'none',
     overflow: 'hidden' as const,
@@ -20,7 +20,8 @@ const s = {
     display: 'flex',
     alignItems: 'center',
     justifyContent: 'space-between',
-    padding: '18px 24px',
+    padding: '16px 20px',
+    borderBottom: '1px solid var(--border)',
   },
   body: {},
 };

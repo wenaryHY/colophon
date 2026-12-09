@@ -13,7 +13,8 @@ import { IconMenu } from './components/Icons';
 import Login from './pages/Login';
 import Setup from './pages/Setup';
 
-// ── 13 个管理页面全部 lazy 加载，按路由分 chunk ──
+// ── 14 个管理页面全部 lazy 加载，按路由分 chunk ──
+const Dashboard = lazy(() => import('./pages/Dashboard'));
 const Posts = lazy(() => import('./pages/Posts'));
 const PostEditor = lazy(() => import('./pages/PostEditor'));
 const PostEditorMobile = lazy(() => import('./pages/PostEditorMobile'));
@@ -34,6 +35,7 @@ const ApiKeys = lazy(() => import('./pages/ApiKeys'));
 const Backups = lazy(() => import('./pages/Backups'));
 
 const pageToRoute: Record<string, string> = {
+  dashboard: '/dashboard',
   posts: '/posts',
   categories: '/categories',
   tags: '/tags',
@@ -51,6 +53,7 @@ const pageToRoute: Record<string, string> = {
 };
 
 function getActivePage(pathname: string): string {
+  if (pathname.startsWith('/dashboard')) return 'dashboard';
   if (pathname.startsWith('/posts')) return 'posts';
   if (pathname.startsWith('/themes')) return 'themes';
   if (pathname.startsWith('/plugins')) return 'plugins';
@@ -65,7 +68,7 @@ function getActivePage(pathname: string): string {
   if (pathname.startsWith('/media-categories')) return 'media-categories';
   if (pathname.startsWith('/trash')) return 'trash';
   if (pathname.startsWith('/backups')) return 'backups';
-  return 'posts';
+  return 'dashboard';
 }
 
 function ResponsivePostEditor() {
@@ -200,7 +203,8 @@ export default function App() {
       <Routes>
         <Route path="/setup" element={<Setup />} />
         <Route path="/" element={<AdminGate />}>
-          <Route index element={<Navigate to="posts" replace />} />
+          <Route index element={<Navigate to="dashboard" replace />} />
+          <Route path="dashboard" element={<Dashboard />} />
           <Route path="posts" element={<Posts />} />
           <Route path="posts/new" element={<ResponsivePostEditor />} />
           <Route path="posts/:id/edit" element={<ResponsivePostEditor />} />

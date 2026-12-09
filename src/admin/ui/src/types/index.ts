@@ -56,6 +56,24 @@ export interface AdminPost {
   tags: Tag[];
 }
 
+/** 修订历史列表项（不含正文全文） */
+export interface RevisionSummary {
+  id: string;
+  revision_number: number;
+  title: string;
+  author_id: string;
+  created_at: string;
+  content_md_length: number;
+  content_html_length: number;
+}
+
+/** 修订详情（含完整正文） */
+export interface Revision extends RevisionSummary {
+  post_id: string;
+  content_md: string;
+  content_html: string;
+}
+
 export interface PublicPostSummary {
   id: string;
   title: string;

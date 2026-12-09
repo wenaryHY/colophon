@@ -1,0 +1,144 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<mxfile host="drawio" version="31.1.5">
+  <diagram name="主题引擎 (MiniJinja)">
+    <mxGraphModel dx="1600" dy="1200" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1600" pageHeight="1200" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+
+        <mxCell id="title" value="主题引擎内部实现 (MiniJinja)" style="text;html=1;align=center;fontSize=20;fontStyle=1;fillColor=none;strokeColor=none;" vertex="1" parent="1">
+          <mxGeometry x="300" y="10" width="900" height="34" as="geometry" />
+        </mxCell>
+        <mxCell id="subtitle" value="modules/theme/* — ZIP 主题包 + visual config + 双层缓存(base env + template context) + 路径遍历防御 + fuel 限制" style="text;html=1;align=center;fontSize=11;fillColor=none;strokeColor=none;fontColor=#666666;" vertex="1" parent="1">
+          <mxGeometry x="200" y="44" width="1200" height="20" as="geometry" />
+        </mxCell>
+
+        <!-- 左侧:主题包结构 + 加载 -->
+        <mxCell id="L_pkg" value="① 主题包结构与加载" style="swimlane;startSize=28;fillColor=#fff2cc;strokeColor=#d6b656;fontStyle=1;fontSize=11;swimlaneFillColor=#ffffff;" vertex="1" parent="1">
+          <mxGeometry x="60" y="80" width="440" height="480" as="geometry" />
+        </mxCell>
+        <mxCell id="pkg_zip" value="themes/default.zip (或解压目录)&#xa;├─ theme.toml          (manifest)&#xa;│   ├─ [theme] name/version/author&#xa;│   ├─ [config] visual 配置 schema&#xa;│   └─ [assets] 静态资源清单&#xa;├─ templates/&#xa;│   ├─ base.html&#xa;│   ├─ post.html / page.html&#xa;│   ├─ index.html / archive.html&#xa;│   └─ partials/*.html&#xa;├─ static/&#xa;│   ├─ css/ js/ img/ fonts/&#xa;└─ screenshot.png" style="shape=note;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=10;align=left;spacingLeft=10;size=14;" vertex="1" parent="L_pkg">
+          <mxGeometry x="20" y="40" width="400" height="240" as="geometry" />
+        </mxCell>
+        <mxCell id="pkg_provider" value="ThemeProvider&#xa;扫描 theme_dir/*.zip&#xa;解析 theme.toml → ThemeManifest&#xa;记录 active_theme (settings 表)&#xa;热重载: file_watcher (开发态)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=10;align=left;spacingLeft=10;" vertex="1" parent="L_pkg">
+          <mxGeometry x="20" y="300" width="400" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="pkg_config" value="ThemeConfig (visual config panel)&#xa;管理后台可视化配置&#xa;颜色/布局/文字选项&#xa;存 settings 表 (theme.{slug}.config)&#xa;渲染时注入 env.add_global('theme_config')" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=10;align=left;spacingLeft=10;" vertex="1" parent="L_pkg">
+          <mxGeometry x="20" y="390" width="400" height="80" as="geometry" />
+        </mxCell>
+
+        <!-- 中间:渲染流水线 -->
+        <mxCell id="L_render" value="② 渲染流水线 (theme::handler → engine::build_template_engine)" style="swimlane;startSize=28;fillColor=#dae8fc;strokeColor=#6c8ebf;fontStyle=1;fontSize=11;swimlaneFillColor=#ffffff;" vertex="1" parent="1">
+          <mxGeometry x="540" y="80" width="540" height="720" as="geometry" />
+        </mxCell>
+        <mxCell id="r_handler" value="handler::render_post / render_home / render_tag_archive ...&#xa;提取 State + Path + Extension(csp_nonce) + Option&lt;AuthUser&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=10;align=left;spacingLeft=10;" vertex="1" parent="L_render">
+          <mxGeometry x="20" y="40" width="500" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="r_ctx" value="context::build_template_context&#xa;聚合 (一次请求所有数据):&#xa;  • site_title / site_description / site_url / admin_url (cached)&#xa;  • active_theme (slug)&#xa;  • recent_posts (预取 N 篇)&#xa;  • tags / categories (预取)&#xa;  • theme_config (visual config)&#xa;  • current_user (Option)&#xa;  • post / archive / ... (路由特定数据)&#xa;→ 命中 template_cache (TTL) 则跳过全部 DB" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=10;align=left;spacingLeft=10;" vertex="1" parent="L_render">
+          <mxGeometry x="20" y="100" width="500" height="160" as="geometry" />
+        </mxCell>
+        <mxCell id="r_cache_check" value="template_env_cache 命中?&#xa;cache.get(&amp;active_theme) → Option&lt;Environment&gt;" style="rhombus;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=10;" vertex="1" parent="L_render">
+          <mxGeometry x="120" y="280" width="300" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="r_build_base" value="未命中 → 构建基础 Environment (缓存 miss 路径)&#xa;① Environment::new()&#xa;② set_auto_escape_callback (.html/.htm/.xml → Html)&#xa;③ set_fuel(Some(50_000))  防恶意模板死循环&#xa;④ set_loader (闭包,带路径遍历防御):&#xa;     • canonicalize(loader_path) 为基准&#xa;     • canonicalize(raw_path) 校验 starts_with 基准&#xa;     • 不通过 → 'path traversal detected'&#xa;     • [⚠ P1-2: canonicalize 是同步阻塞 IO 在热路径]&#xa;⑤ add_function('theme_assets_url')  带版本号&#xa;⑥ add_filter('tojson' / 'tojson_script')  XSS 安全&#xa;⑦ 缓存到 env_cache.write()" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f8cecc;strokeColor=#b85450;fontSize=10;align=left;spacingLeft=10;" vertex="1" parent="L_render">
+          <mxGeometry x="20" y="380" width="500" height="180" as="geometry" />
+        </mxCell>
+        <mxCell id="r_clone" value="命中 → clone cached base Environment (快路径)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=10;align=left;spacingLeft=10;" vertex="1" parent="L_render">
+          <mxGeometry x="20" y="580" width="500" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="r_per_req" value="叠加每请求数据 (在 clone 的 env 上)&#xa;add_global: site_title / site_description / site_url / admin_url / current_lang / theme_config&#xa;add_function: get_recent_posts(limit) / get_tags() / get_categories()  (闭包捕获预取数据)&#xa;plugin_manager.extend_template_env (插件钩子)&#xa;add_global: plugin_head / plugin_body (插件注入 HTML)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=10;align=left;spacingLeft=10;" vertex="1" parent="L_render">
+          <mxGeometry x="20" y="630" width="500" height="100" as="geometry" />
+        </mxCell>
+
+        <!-- 右侧:渲染执行 + 输出 -->
+        <mxCell id="L_exec" value="③ 渲染执行与输出" style="swimlane;startSize=28;fillColor=#d5e8d4;strokeColor=#82b366;fontStyle=1;fontSize=11;swimlaneFillColor=#ffffff;" vertex="1" parent="1">
+          <mxGeometry x="1120" y="80" width="420" height="480" as="geometry" />
+        </mxCell>
+        <mxCell id="ex_render" value="env.render_template('post.html', &amp;ctx)&#xa;MiniJinja 解释执行&#xa;fuel 递减 (50000 步上限)&#xa;超限 → Error (防死循环)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=10;align=left;spacingLeft=10;" vertex="1" parent="L_exec">
+          <mxGeometry x="20" y="40" width="380" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="ex_hook" value="post.before_render filter hook&#xa;(best_effort, 失败不阻塞)&#xa;插件可修改渲染前数据" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;fontSize=10;align=left;spacingLeft=10;" vertex="1" parent="L_exec">
+          <mxGeometry x="20" y="130" width="380" height="70" as="geometry" />
+        </mxCell>
+        <mxCell id="ex_seo" value="seo::meta::build_meta&#xa;OpenGraph / Twitter Card&#xa;JSON-LD / canonical URL&#xa;注入 &lt;head&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=10;align=left;spacingLeft=10;" vertex="1" parent="L_exec">
+          <mxGeometry x="20" y="210" width="380" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="ex_response" value="Response: 200 text/html; charset=utf-8&#xa;+ CSP nonce (per-request)&#xa;+ security_headers&#xa;+ CompressionLayer gzip&#xa;+ request_id" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=10;align=left;spacingLeft=10;" vertex="1" parent="L_exec">
+          <mxGeometry x="20" y="300" width="380" height="90" as="geometry" />
+        </mxCell>
+        <mxCell id="ex_static" value="静态资源路由 (不走渲染)&#xa;/static/themes/{slug}/*  → 主题静态&#xa;/static/plugins/{slug}/*  → 插件静态&#xa;/uploads/*  → 上传文件&#xa;/static/*  → 全局静态&#xa;AssetManifest 带 hash 版本号 (构建期生成)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=10;align=left;spacingLeft=10;" vertex="1" parent="L_exec">
+          <mxGeometry x="20" y="400" width="380" height="90" as="geometry" />
+        </mxCell>
+
+        <!-- 下方:缓存层 -->
+        <mxCell id="L_cache" value="④ 双层缓存架构" style="swimlane;startSize=28;fillColor=#e1d5e7;strokeColor=#9673a6;fontStyle=1;fontSize=11;swimlaneFillColor=#ffffff;" vertex="1" parent="1">
+          <mxGeometry x="60" y="830" width="1480" height="220" as="geometry" />
+        </mxCell>
+        <mxCell id="cache_ctx" value="TemplateContextCache (L1 - 数据缓存)&#xa;Arc&lt;TemplateContextCache&gt;  with_default_ttl&#xa;缓存 build_template_context 的结果&#xa;失效: invalidate() (切主题/改设置)&#xa;命中: 跳过全部 DB 查询,直接进 env 构建" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;fontSize=10;align=left;spacingLeft=10;" vertex="1" parent="L_cache">
+          <mxGeometry x="40" y="40" width="440" height="110" as="geometry" />
+        </mxCell>
+        <mxCell id="cache_env" value="template_env_cache (L2 - 引擎缓存)&#xa;Arc&lt;RwLock&lt;HashMap&lt;slug, Environment&gt;&gt;&gt;&#xa;缓存 base Environment (loader + 静态 filter + theme_assets_url)&#xa;每请求 clone + 叠加 globals/functions&#xa;失效: invalidate_all_caches() 或 clear()" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;fontSize=10;align=left;spacingLeft=10;" vertex="1" parent="L_cache">
+          <mxGeometry x="520" y="40" width="440" height="110" as="geometry" />
+        </mxCell>
+        <mxCell id="cache_asset" value="AssetManifest (L3 - 资源版本)&#xa;构建期生成 target/generated/asset-manifest.json&#xa;include_str! 编译进二进制&#xa;theme_assets_url() 注入 ?v=hash&#xa;浏览器自动失效缓存" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;fontSize=10;align=left;spacingLeft=10;" vertex="1" parent="L_cache">
+          <mxGeometry x="1000" y="40" width="440" height="110" as="geometry" />
+        </mxCell>
+        <mxCell id="cache_note" value="invalidate_all_caches() 统一失效 (切主题 / 修改设置 / 上传主题时调用)  ·  [⚠ P1-2: build_template_engine 每请求持 plugin_manager.read() 锁,与插件 toggle 竞争]" style="text;html=1;align=center;fontSize=10;fontStyle=2;fillColor=none;strokeColor=none;fontColor=#666666;" vertex="1" parent="L_cache">
+          <mxGeometry x="40" y="160" width="1400" height="20" as="geometry" />
+        </mxCell>
+
+        <!-- 下方:安全 -->
+        <mxCell id="L_sec" value="⑤ 主题安全机制" style="swimlane;startSize=28;fillColor=#f8cecc;strokeColor=#b85450;fontStyle=1;fontSize=11;swimlaneFillColor=#ffffff;" vertex="1" parent="1">
+          <mxGeometry x="60" y="1080" width="1480" height="100" as="geometry" />
+        </mxCell>
+        <mxCell id="sec1" value="路径遍历防御 (三重)&#xa;① 前缀校验 starts_with&#xa;② .. 段检测&#xa;③ canonicalize 二次确认" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f8cecc;strokeColor=#b85450;fontSize=10;align=left;spacingLeft=10;" vertex="1" parent="L_sec">
+          <mxGeometry x="40" y="35" width="340" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="sec2" value="模板死循环防御&#xa;set_fuel(50_000)&#xa;正常页 2000-5000 步&#xa;超限 → Error" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f8cecc;strokeColor=#b85450;fontSize=10;align=left;spacingLeft=10;" vertex="1" parent="L_sec">
+          <mxGeometry x="400" y="35" width="340" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="sec3" value="XSS 防御&#xa;AutoEscape::Html (.html/.xml)&#xa;tojson_script 过滤 &lt;&gt;&amp;U+2028/2029" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f8cecc;strokeColor=#b85450;fontSize=10;align=left;spacingLeft=10;" vertex="1" parent="L_sec">
+          <mxGeometry x="760" y="35" width="340" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="sec4" value="CSP per-request nonce&#xa;security_headers middleware&#xa;inline script 带 nonce 才执行" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f8cecc;strokeColor=#b85450;fontSize=10;align=left;spacingLeft=10;" vertex="1" parent="L_sec">
+          <mxGeometry x="1120" y="35" width="320" height="50" as="geometry" />
+        </mxCell>
+
+        <!-- 主干边 -->
+        <mxCell id="e1" value="主题包数据" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;exitX=1;exitY=0.4;entryX=0;entryY=0.2;strokeColor=#d6b656;strokeWidth=2;fontSize=10;" edge="1" parent="1" source="L_pkg" target="r_handler">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e2" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;exitX=0.5;exitY=1;entryX=0.5;entryY=0;strokeColor=#6c8ebf;strokeWidth=2;" edge="1" parent="1" source="r_handler" target="r_ctx">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e3" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;exitX=0.5;exitY=1;entryX=0.5;entryY=0;strokeColor=#6c8ebf;strokeWidth=2;" edge="1" parent="1" source="r_ctx" target="r_cache_check">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e4" value="miss" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;exitX=0.5;exitY=1;entryX=0.5;entryY=0;strokeColor=#b85450;strokeWidth=2;fontSize=10;" edge="1" parent="1" source="r_cache_check" target="r_build_base">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e5" value="hit" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;exitX=1;exitY=0.5;entryX=1;entryY=0.5;strokeColor=#82b366;strokeWidth=2;fontSize=10;" edge="1" parent="1" source="r_cache_check" target="r_clone">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1080" y="320" />
+              <mxPoint x="1080" y="600" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e6" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;exitX=0.5;exitY=1;entryX=0.5;entryY=0;strokeColor=#6c8ebf;strokeWidth=2;" edge="1" parent="1" source="r_build_base" target="r_per_req">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e7" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;exitX=0.5;exitY=1;entryX=0.5;entryY=0;strokeColor=#6c8ebf;strokeWidth=2;" edge="1" parent="1" source="r_clone" target="r_per_req">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e8" value="env" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;exitX=1;exitY=0.8;entryX=0;entryY=0.3;strokeColor=#82b366;strokeWidth=2;fontSize=10;" edge="1" parent="1" source="r_per_req" target="L_exec">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e9" value="缓存读写" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;exitX=0.5;exitY=1;entryX=0.5;entryY=0;strokeColor=#9673a6;dashed=1;fontSize=10;" edge="1" parent="1" source="L_render" target="L_cache">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

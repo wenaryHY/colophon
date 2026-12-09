@@ -1,0 +1,137 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<mxfile host="drawio" version="31.1.5">
+  <diagram name="插件系统 (WASM/Extism)">
+    <mxGraphModel dx="1600" dy="1200" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1600" pageHeight="1200" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+
+        <mxCell id="title" value="插件系统内部实现 (WebAssembly + Extism 沙箱)" style="text;html=1;align=center;fontSize=20;fontStyle=1;fillColor=none;strokeColor=none;" vertex="1" parent="1">
+          <mxGeometry x="300" y="10" width="900" height="34" as="geometry" />
+        </mxCell>
+        <mxCell id="subtitle" value="src/modules/plugin/*  +  src/infra/plugin/*  —  动态加载 .wasm,Filter/Action 双钩子模型,沙箱化执行" style="text;html=1;align=center;fontSize=11;fillColor=none;strokeColor=none;fontColor=#666666;" vertex="1" parent="1">
+          <mxGeometry x="300" y="44" width="900" height="20" as="geometry" />
+        </mxCell>
+
+        <!-- 左侧:发现与加载 -->
+        <mxCell id="L_load" value="① 发现与加载 (启动时)" style="swimlane;startSize=28;fillColor=#dae8fc;strokeColor=#6c8ebf;fontStyle=1;fontSize=11;swimlaneFillColor=#ffffff;" vertex="1" parent="1">
+          <mxGeometry x="60" y="80" width="440" height="520" as="geometry" />
+        </mxCell>
+        <mxCell id="ld1" value="plugins/ 目录&#xa;├─ my-plugin/&#xa;│   ├─ manifest.toml&#xa;│   └─ plugin.wasm&#xa;└─ ..." style="shape=note;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=10;align=left;spacingLeft=10;size=14;" vertex="1" parent="L_load">
+          <mxGeometry x="20" y="40" width="200" height="100" as="geometry" />
+        </mxCell>
+        <mxCell id="ld2" value="PluginLoader::discover&#xa;扫描 plugins/*/manifest.toml&#xa;解析 PluginManifest (id, version,&#xa;hooks.listen[], settings[])&#xa;校验 id_strategy (semver)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=10;align=left;spacingLeft=10;" vertex="1" parent="L_load">
+          <mxGeometry x="20" y="160" width="400" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="ld3" value="PluginManager::load_with(discovered)&#xa;存 manifests + plugin_dirs (id→path)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=10;align=left;spacingLeft=10;" vertex="1" parent="L_load">
+          <mxGeometry x="20" y="260" width="400" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="ld4" value="PluginManager::init_all&#xa;对每个 manifest:&#xa;① 定位 {dir}/plugin.wasm&#xa;② WasmRuntime.load_module → Manifest::new&#xa;   .with_allowed_hosts(empty)  禁网&#xa;   .with_allowed_paths(empty)  禁FS&#xa;   .with_timeout(5s)          fuel 掐断&#xa;   .with_memory_max(160 页=10MB)&#xa;③ 从 hooks.listen 生成 Hook (filter/action)&#xa;④ hook_registry.register(plugin_id, hooks)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=10;align=left;spacingLeft=10;" vertex="1" parent="L_load">
+          <mxGeometry x="20" y="330" width="400" height="170" as="geometry" />
+        </mxCell>
+
+        <!-- 中间:运行时调度 -->
+        <mxCell id="L_rt" value="② 运行时调度 (HookRegistry)" style="swimlane;startSize=28;fillColor=#e1d5e7;strokeColor=#9673a6;fontStyle=1;fontSize=11;swimlaneFillColor=#ffffff;" vertex="1" parent="1">
+          <mxGeometry x="540" y="80" width="460" height="520" as="geometry" />
+        </mxCell>
+        <mxCell id="rt1" value="HookRegistry&#xa;hooks: Arc&lt;RwLock&lt;HashMap&lt;event, Vec&lt;Hook&gt;&gt;&gt;&gt;&#xa;action_registry: Arc&lt;ActionRegistry&gt;" style="shape=cylinder3;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;fontSize=10;align=left;spacingLeft=10;direction=south;" vertex="1" parent="L_rt">
+          <mxGeometry x="120" y="40" width="280" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="rt_filter" value="dispatch_filter (同步,可变数据)&#xa;读锁 → clone hooks[event]&#xa;按 (priority, plugin_name) 排序&#xa;逐个调用 handler.run(&amp;mut ctx)&#xa;任一失败 → ? 传播中断&#xa;[用于 post.before_save / before_render]" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;fontSize=10;align=left;spacingLeft=10;" vertex="1" parent="L_rt">
+          <mxGeometry x="20" y="140" width="420" height="100" as="geometry" />
+        </mxCell>
+        <mxCell id="rt_filter_be" value="dispatch_filter_best_effort&#xa;同上,但失败仅 warn 跳过&#xa;不中断主流程&#xa;[用于非关键 filter]" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;fontSize=10;align=left;spacingLeft=10;" vertex="1" parent="L_rt">
+          <mxGeometry x="20" y="260" width="420" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="rt_action" value="dispatch_action (异步,fire-and-forget)&#xa;读锁 → clone hooks[event]&#xa;对每个 action hook:&#xa;  ① action_registry.track → action_id&#xa;  ② tokio::spawn(async {&#xa;       mark_running&#xa;       timeout(5s, handler.run(ctx))&#xa;       Ok → mark_done / Err → mark_failed / 超时 → mark_timeout&#xa;     })&#xa;[用于 post.after_save / after_publish → webhook]" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;fontSize=10;align=left;spacingLeft=10;" vertex="1" parent="L_rt">
+          <mxGeometry x="20" y="360" width="420" height="140" as="geometry" />
+        </mxCell>
+
+        <!-- 右侧:WASM 沙箱执行 -->
+        <mxCell id="L_sandbox" value="③ WASM 沙箱执行 (WasmHookHandler)" style="swimlane;startSize=28;fillColor=#f8cecc;strokeColor=#b85450;fontStyle=1;fontSize=11;swimlaneFillColor=#ffffff;" vertex="1" parent="1">
+          <mxGeometry x="1040" y="80" width="500" height="520" as="geometry" />
+        </mxCell>
+        <mxCell id="sb1" value="WasmHookHandler.run(&amp;mut HookContext)&#xa;① hook_data_to_value → 扁平化 JSON&#xa;② 构造 HookRequest { hook_name, data }" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f8cecc;strokeColor=#b85450;fontSize=10;align=left;spacingLeft=10;" vertex="1" parent="L_sandbox">
+          <mxGeometry x="20" y="40" width="460" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="sb2" value="spawn_blocking (extism::Plugin::call 是同步的)&#xa;┌─ blocking_read 拿 Manifest (clone 后释放锁)&#xa;├─ Plugin::new(&amp;manifest, [], true)  每次新建实例&#xa;├─ plugin.call('handle_hook', &amp;json_input) → String&#xa;├─ drop(plugin)  RAII 释放线性内存&#xa;└─ 返回值 ≤ 1MB (防 OOM)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f8cecc;strokeColor=#b85450;fontSize=10;align=left;spacingLeft=10;" vertex="1" parent="L_sandbox">
+          <mxGeometry x="20" y="120" width="460" height="110" as="geometry" />
+        </mxCell>
+        <mxCell id="sb3" value="外层 timeout(5s) 双重防御&#xa;① Extism Manifest.with_timeout(5s) — Wasm 引擎内 fuel/epoch 掐断死循环&#xa;② tokio::time::timeout(5s) — 外部掐断 spawn_blocking 等待&#xa;超时 → AppError::Internal('Wasm hook 执行超时')" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f8cecc;strokeColor=#b85450;fontSize=10;align=left;spacingLeft=10;" vertex="1" parent="L_sandbox">
+          <mxGeometry x="20" y="250" width="460" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="sb4" value="反序列化 HookResponse { modified_data?, error? }&#xa;若 error → 返回 Err&#xa;若 modified_data → value_to_hook_data 重新包装&#xa;更新 ctx.data (Filter 才有修改)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f8cecc;strokeColor=#b85450;fontSize=10;align=left;spacingLeft=10;" vertex="1" parent="L_sandbox">
+          <mxGeometry x="20" y="350" width="460" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="sb5" value="沙箱安全保证&#xa;✓ 禁止网络 (allowed_hosts = empty)&#xa;✓ 禁止文件系统 (allowed_paths = empty)&#xa;✓ 内存上限 10MB (160 页 × 64KB)&#xa;✓ 执行超时 5s (双重)&#xa;✓ 返回值大小限制 1MB&#xa;✓ Plugin 实例不复用 (RAII 释放)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=10;align=left;spacingLeft=10;fontStyle=1;" vertex="1" parent="L_sandbox">
+          <mxGeometry x="20" y="450" width="460" height="90" as="geometry" />
+        </mxCell>
+
+        <!-- 下方:Hook 事件目录 + 数据流 -->
+        <mxCell id="L_events" value="④ 支持的 Hook 事件 (src/modules/plugin/hook.rs :: HookData enum)" style="swimlane;startSize=28;fillColor=#fff2cc;strokeColor=#d6b656;fontStyle=1;fontSize=11;swimlaneFillColor=#ffffff;" vertex="1" parent="1">
+          <mxGeometry x="60" y="630" width="1480" height="180" as="geometry" />
+        </mxCell>
+        <mxCell id="ev1" value="post.before_save&#xa;(Filter, 同步)&#xa;可改 title/content/slug/tags" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=10;" vertex="1" parent="L_events">
+          <mxGeometry x="40" y="40" width="240" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="ev2" value="post.after_save&#xa;(Action, 异步)&#xa;文章保存后通知" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=10;" vertex="1" parent="L_events">
+          <mxGeometry x="300" y="40" width="240" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="ev3" value="post.after_publish&#xa;(Action, 异步)&#xa;发布事件 → webhook" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=10;" vertex="1" parent="L_events">
+          <mxGeometry x="560" y="40" width="240" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="ev4" value="post.before_render&#xa;(Filter, best_effort)&#xa;渲染前修改输出" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=10;" vertex="1" parent="L_events">
+          <mxGeometry x="820" y="40" width="240" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="ev5" value="comment.before_create&#xa;(Filter, 同步)&#xa;评论入库前过滤/改写" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=10;" vertex="1" parent="L_events">
+          <mxGeometry x="1080" y="40" width="240" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="ev_note" value="Hook 类型:  Filter = 同步可变 (返回修改后数据,串行链式)  ·  Action = 异步 fire-and-forget (不阻塞主流程,5s 超时)&#xa;HookData 是 tagged enum, 序列化时扁平化为 JSON 发给 Wasm, 返回时按 hook_name 重新包装" style="text;html=1;align=center;fontSize=10;fontStyle=2;fillColor=none;strokeColor=none;fontColor=#666666;" vertex="1" parent="L_events">
+          <mxGeometry x="40" y="110" width="1400" height="40" as="geometry" />
+        </mxCell>
+
+        <!-- 下方:Webhook 作为内置"插件" -->
+        <mxCell id="L_webhook" value="⑤ Webhook Dispatcher — 以 HookHandler 身份注册 (非 Wasm,原生 Rust)" style="swimlane;startSize=28;fillColor=#d5e8d4;strokeColor=#82b366;fontStyle=1;fontSize=11;swimlaneFillColor=#ffffff;" vertex="1" parent="1">
+          <mxGeometry x="60" y="840" width="1480" height="240" as="geometry" />
+        </mxCell>
+        <mxCell id="wh1" value="WebhookDispatcher&#xa;impl HookHandler&#xa;into_hooks() → 注册为&#xa;post.after_save / after_publish&#xa;的 action hook" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=10;align=left;spacingLeft=10;" vertex="1" parent="L_webhook">
+          <mxGeometry x="40" y="40" width="260" height="90" as="geometry" />
+        </mxCell>
+        <mxCell id="wh2" value="run() → tokio::spawn&#xa;serialize_hook_data_to_json&#xa;dispatch_webhooks_for_event" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=10;align=left;spacingLeft=10;" vertex="1" parent="L_webhook">
+          <mxGeometry x="320" y="40" width="240" height="90" as="geometry" />
+        </mxCell>
+        <mxCell id="wh3" value="SSRF 防护&#xa;is_private_ip (IPv4/IPv6 全段)&#xa;DNS 重绑定二次校验&#xa;(resolved IP != first IP → reject)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;fontSize=10;align=left;spacingLeft=10;" vertex="1" parent="L_webhook">
+          <mxGeometry x="580" y="40" width="240" height="90" as="geometry" />
+        </mxCell>
+        <mxCell id="wh4" value="HMAC-SHA256 签名&#xa;X-Colophon-Signature header&#xa;payload = JSON body" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;fontSize=10;align=left;spacingLeft=10;" vertex="1" parent="L_webhook">
+          <mxGeometry x="840" y="40" width="240" height="90" as="geometry" />
+        </mxCell>
+        <mxCell id="wh5" value="reqwest POST + 重试&#xa;指数退避 (5s 起)&#xa;超时 + 并发控制&#xa;delivery 记录入 DB" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=10;align=left;spacingLeft=10;" vertex="1" parent="L_webhook">
+          <mxGeometry x="1100" y="40" width="240" height="90" as="geometry" />
+        </mxCell>
+        <mxCell id="wh_note" value="Webhook 与 Wasm 插件共用同一套 HookRegistry —— 任何 HookHandler 实现者都能挂载到事件总线,架构对称可扩展&#xa;[⚠ 报告 P2: reqwest 默认 native-tls 与 rustls 混用,建议统一 rustls]" style="text;html=1;align=center;fontSize=10;fontStyle=2;fillColor=none;strokeColor=none;fontColor=#666666;" vertex="1" parent="L_webhook">
+          <mxGeometry x="40" y="140" width="1400" height="40" as="geometry" />
+        </mxCell>
+
+        <!-- 主干边:发现→调度→沙箱 -->
+        <mxCell id="e1" value="Manifest + wasm 路径" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;exitX=1;exitY=0.5;entryX=0;entryY=0.5;strokeColor=#6c8ebf;strokeWidth=2;fontSize=10;" edge="1" parent="1" source="L_load" target="L_rt">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e2" value="handler.run(ctx)" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;exitX=1;exitY=0.5;entryX=0;entryY=0.5;strokeColor=#9673a6;strokeWidth=2;fontSize=10;" edge="1" parent="1" source="L_rt" target="L_sandbox">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+        <!-- 事件目录 → 各 dispatch (虚线表示触发关系) -->
+        <mxCell id="e3" value="事件触发" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;exitX=0.5;exitY=0;entryX=0.5;entryY=1;strokeColor=#d6b656;dashed=1;fontSize=10;" edge="1" parent="1" source="L_events" target="L_rt">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+        <!-- webhook 被调度 -->
+        <mxCell id="e4" value="action hook 触发" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;exitX=0.5;exitY=0;entryX=0.5;entryY=1;strokeColor=#82b366;dashed=1;fontSize=10;" edge="1" parent="1" source="L_webhook" target="L_rt">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

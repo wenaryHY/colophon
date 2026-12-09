@@ -11,8 +11,9 @@ import { Input } from '../components/Input';
 import { Select, SelectItem } from '../components/Select';
 import { Modal } from '../components/Modal';
 import { MarkdownEditor } from '../components/MarkdownEditor';
+import { RevisionPanel } from '../components/RevisionPanel';
 import {
-  IconFileText, IconPlus, IconPencil, IconArrowLeft, IconCheck
+  IconFileText, IconPlus, IconPencil, IconArrowLeft, IconCheck, IconClock
 } from '../components/Icons';
 import { useToast } from '../contexts/ToastContext';
 import { useI18n } from '../i18n';
@@ -60,6 +61,7 @@ export default function PostEditor() {
   const [pageEditMode, setPageEditMode] = useState<PageEditMode>('editor');
   const [customHtmlFile, setCustomHtmlFile] = useState<File | null>(null);
   const [draftRecovery, setDraftRecovery] = useState<DraftData | null>(null);
+  const [revisionOpen, setRevisionOpen] = useState(false);
 
   // 预览上下文
   const preview = usePreview();
@@ -377,6 +379,12 @@ export default function PostEditor() {
                 <IconPencil size={13} /> {t('pageTab')}
               </button>
             </div>
+          )}
+          {/* 版本历史（仅已保存的文章有历史可看） */}
+          {isEdit && id && (
+            <Button variant="ghost" onClick={() => setRevisionOpen(true)}>
+              <IconClock size={14} /> {t('revisionHistory')}
+            </Button>
           )}
           <Button variant="ghost" onClick={() => navigate('/posts')}>{t('cancel')}</Button>
           <Button onClick={() => handleSave()} disabled={saving} loading={saving}>
@@ -704,6 +712,16 @@ export default function PostEditor() {
           </button>
         </div>
       </Modal>
+
+      <RevisionPanel
+        open={revisionOpen}
+        onClose={() => setRevisionOpen(false)}
+        postId={id ?? ''}
+        onRestored={() => {
+          // 恢复后文章正文已变更，重新拉取以刷新编辑器内容
+          getQueryClient().invalidateQueries({ queryKey: ['post', id] });
+        }}
+      />
     </div>
   );
 }

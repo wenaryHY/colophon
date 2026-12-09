@@ -24,24 +24,23 @@ const COLOR_CONFIG: Record<string, { bg: string; dot: string; textColor: string 
   pending:   { bg: 'var(--warning-50)',  dot: 'var(--warning-500)', textColor: 'var(--warning-700)' },
   approved:  { bg: 'var(--success-50)',  dot: 'var(--success-500)', textColor: 'var(--success-700)' },
   rejected:  { bg: 'var(--danger-50)',   dot: 'var(--danger-500)',  textColor: 'var(--danger-700)' },
-  deleted:   { bg: 'var(--md-surface-container)', dot: 'var(--md-outline)', textColor: 'var(--md-on-surface-variant)' },
+  deleted:   { bg: 'var(--muted)', dot: 'var(--muted-foreground)', textColor: 'var(--muted-foreground)' },
 };
 
 export function StatusBadge({ status }: StatusBadgeProps) {
   const { t } = useI18n();
   const key = STATUS_KEY_MAP[status] || status;
   const label = t(key, status);
-  const c = COLOR_CONFIG[status] || { bg: 'var(--md-surface-container)', dot: 'var(--md-outline)', textColor: 'var(--md-on-surface-variant)' };
+  const c = COLOR_CONFIG[status] || { bg: 'var(--muted)', dot: 'var(--muted-foreground)', textColor: 'var(--muted-foreground)' };
   return (
     <span style={{
       display: 'inline-flex',
       alignItems: 'center',
-      gap: '6px',
-      padding: '4px 12px',
-      minWidth: '72px',
+      gap: '5px',
+      padding: '2px 10px',
       borderRadius: 'var(--radius-full)',
       fontSize: '12px',
-      fontWeight: 600,
+      fontWeight: 500,
       background: c.bg,
       color: c.textColor,
       letterSpacing: '0.01em',

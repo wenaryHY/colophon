@@ -91,4 +91,20 @@ mod tests {
         let (_, _, offset) = q.normalized(20, 100);
         assert_eq!(offset, 25);
     }
+
+    /// 回归测试：PaginationQuery 必须能被 serde_urlencoded 反序列化。
+    /// 这是 axum `Query<T>` 提取器底层使用的库，flatten 会直接报错。
+    #[test]
+    fn pagination_query_parses_from_urlencoded() {
+        let q: PaginationQuery = serde_urlencoded::from_str("page=2&page_size=25").unwrap();
+        assert_eq!(q.page, Some(2));
+        assert_eq!(q.page_size, Some(25));
+    }
+
+    #[test]
+    fn pagination_query_defaults_when_empty_urlencoded() {
+        let q: PaginationQuery = serde_urlencoded::from_str("").unwrap();
+        assert_eq!(q.page, None);
+        assert_eq!(q.page_size, None);
+    }
 }

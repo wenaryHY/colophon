@@ -10,7 +10,7 @@ This document describes the high-level design of Colophon. It is written for dev
 | Database | **SQLite 3** via `sqlx 0.7` (WAL mode) | All persistent state: posts, users, comments, settings |
 | Templates | **MiniJinja** | Server-side theme rendering |
 | Admin frontend | **React 19 + TypeScript + Vite 8** | Embedded SPA, built at compile time |
-| Plugin system | **Rust trait + runtime discovery** | PluginLoader scans plugins/ directory at startup |
+| Plugin system | **Extism WebAssembly sandbox** | Pre-compiled `.wasm` modules, scanned from `plugins/` at startup |
 | Desktop shell | **Tauri 2** (optional) | Shares the same `lib.rs` entry point as the server |
 | Deployment | **Single binary** with embedded assets | One file + one config directory |
 
@@ -134,19 +134,20 @@ src/
 │   ├── media/                 File upload, storage, category organization
 │   ├── theme/                 MiniJinja rendering, ZIP upload, settings
 │   ├── webhook/               Dispatcher, retry logic, delivery logs, HMAC
-│   └── plugin/                Plugin trait, manager, hooks, action registry
+│   └── plugin/                Wasm plugin runtime, manager, hooks, action registry
 │       ├── hook.rs            Hook, HookContext, HookData types
 │       ├── hook_registry.rs   Dispatch logic (filter sync, action spawn)
 │       ├── action_registry.rs Action lifecycle tracking
 │       ├── manager.rs         PluginManager: init, routes, assets
-│       ├── registry.rs        Global plugin registry (Lazy<Mutex>)
+│       ├── sandbox.rs         Extism Wasm sandbox: load, invoke, timeout
+│       ├── loader.rs          PluginLoader: scans plugins/*.wasm at startup
 │       ├── asset.rs           PluginAsset: CSS/JS injection
 │       └── settings.rs        Plugin settings persistence
 ├── shared/
 │   ├── error.rs               AppError / AppResult types
 │   └── auth.rs                Auth middleware and extractors
 └── infra/                     Infrastructure abstractions
-    └── plugin/                Plugin trait interface for external crates
+    └── plugin/                Wasm host interface used by the sandbox (traits.rs)
 ```
 
 ## Performance Characteristics
@@ -166,8 +167,8 @@ Colophon achieves these numbers through several design decisions:
 - **Single binary, single process** — no IPC overhead between web server and database.
 - **SQLite WAL mode** — concurrent reads scale well; writes are serialized by SQLite's internal locking.
 - **Fire-and-forget actions** — webhooks, notifications, and search indexing never delay the HTTP response. The user always gets a response after the database commit, regardless of how many downstream integrations are configured.
-- **Static plugin linking** — zero dynamic dispatch overhead. Disabled plugins cost nothing beyond the `plugin_status` table lookup.
-- **Embedded frontend** — the React SPA is built at compile time and served from memory via `rust-embed`. No separate static file server, no CDN required for basic operation.
+- **Sandboxed plugins** — plugins run as pre-compiled `.wasm` modules inside an Extism sandbox with no network or filesystem access, a 10 MB memory cap, and a 5 s execution timeout. A misbehaving plugin cannot crash or block the core server. Disabled plugins are skipped by a `plugin_status` table check.
+- **Bundled frontend** — the React SPA is built at compile time and served from the admin distribution directory (`COLOPHON__PATHS__ADMIN_DIST_DIR`). No separate static file server or CDN is required for basic operation.
 
 ## Database Schema (Simplified)
 
