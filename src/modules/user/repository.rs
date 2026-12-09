@@ -33,6 +33,23 @@ where
     .await
 }
 
+/// 查找第一个可用管理员的邮箱，用于系统通知（如新评论待审核）。
+///
+/// 仅返回 `active` 且未软删除的管理员；无管理员时返回 `None`。
+pub async fn find_first_admin_email<'e, E>(executor: E) -> Result<Option<String>, sqlx::Error>
+where
+    E: sqlx::Executor<'e, Database = sqlx::Sqlite>,
+{
+    sqlx::query_scalar(
+        "SELECT email FROM users
+         WHERE role = 'admin' AND status = 'active' AND deleted_at IS NULL
+         ORDER BY created_at ASC
+         LIMIT 1",
+    )
+    .fetch_optional(executor)
+    .await
+}
+
 pub async fn find_password_hash<'e, E>(
     executor: E,
     user_id: &str,

@@ -3,6 +3,7 @@ export const navDict = {
   zh: {
     // 内容
     content: '内容',
+    dashboard: '仪表盘',
     posts: '文章',
     categories: '分类',
     tags: '标签',
@@ -34,6 +35,7 @@ export const navDict = {
   en: {
     // Content
     content: 'Content',
+    dashboard: 'Dashboard',
     posts: 'Posts',
     categories: 'Categories',
     tags: 'Tags',

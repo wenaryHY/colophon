@@ -8,41 +8,41 @@ interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   loading?: boolean;
 }
 
-/* ── MD3 按钮：pill 圆角，纯色填充，无阴影，scale 按压反馈 ── */
+/* ── 语义色 + 克制圆角（新设计：扁平、4/6px 圆角，非 pill） ── */
 const VARIANTS = {
   primary: {
-    bg:       'var(--md-primary)',
-    color:    'var(--md-on-primary)',
-    hoverBg:  'var(--md-primary-dim)',
+    bg:       'var(--primary)',
+    color:    'var(--primary-foreground)',
+    hoverBg:  'var(--primary-dim)',
   },
   danger: {
-    bg:       'var(--danger-500)',
-    color:    '#ffffff',
+    bg:       'var(--destructive)',
+    color:    'var(--destructive-foreground)',
     hoverBg:  'var(--danger-600)',
   },
   success: {
-    bg:       'var(--success-500)',
-    color:    '#ffffff',
+    bg:       'var(--success)',
+    color:    'var(--success-foreground)',
     hoverBg:  'var(--success-600)',
   },
   warning: {
-    bg:       'var(--warning-500)',
-    color:    '#ffffff',
+    bg:       'var(--warning)',
+    color:    'var(--warning-foreground)',
     hoverBg:  'var(--warning-600)',
   },
-  /* Ghost → Tonal: MD3 Tonal Button 风格 */
+  /* Ghost → Tonal: 次级色调 */
   ghost: {
-    bg:       'var(--md-primary-container)',
-    color:    'var(--md-on-primary-container)',
+    bg:       'var(--secondary)',
+    color:    'var(--secondary-foreground)',
     hoverBg:  'var(--md-surface-container-highest)',
   },
 };
 
-/* ── MD3：所有尺寸统一 pill 圆角 ── */
+/* ── 新设计：克制圆角（sm 4px，md/lg 6px） ── */
 const SIZES = {
-  sm: { height: '32px', padding: '0 16px', fontSize: '12px' },
-  md: { height: '40px', padding: '0 24px', fontSize: '14px' },
-  lg: { height: '48px', padding: '0 32px', fontSize: '15px' },
+  sm: { height: '30px', padding: '0 12px', fontSize: '12px', radius: 'var(--radius-sm)' },
+  md: { height: '36px', padding: '0 16px', fontSize: '13px', radius: 'var(--radius-md)' },
+  lg: { height: '42px', padding: '0 20px', fontSize: '14px', radius: 'var(--radius-md)' },
 };
 
 export function Button({
@@ -64,7 +64,7 @@ export function Button({
     height: sz.height,
     padding: sz.padding,
     border: 'none',
-    borderRadius: 'var(--radius-full)',
+    borderRadius: sz.radius,
     fontSize: sz.fontSize,
     fontWeight: 600,
     color: v.color,

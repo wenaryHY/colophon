@@ -460,6 +460,18 @@ fn admin_post_routes() -> Router<Arc<AppState>> {
             "/api/v1/admin/pages/upload",
             post(modules::post::handler::upload_custom_page),
         )
+        .route(
+            "/api/v1/admin/posts/{id}/revisions",
+            get(modules::post::handler::list_revisions),
+        )
+        .route(
+            "/api/v1/admin/posts/{id}/revisions/{rev_id}",
+            get(modules::post::handler::get_revision),
+        )
+        .route(
+            "/api/v1/admin/posts/{id}/revisions/{rev_id}/restore",
+            post(modules::post::handler::restore_revision),
+        )
 }
 
 /// 评论管理（审核、删除、恢复、彻底删除）
@@ -715,6 +727,7 @@ fn unguarded_routes() -> Router<Arc<AppState>> {
     Router::new()
         .route("/api/v1/health", get(health_check))
         .route("/api/v1/version", get(version_info))
+        .route("/metrics", get(crate::infra::metrics::metrics_handler))
         .route(
             "/api/v1/turnstile-config",
             get(modules::setup::turnstile_config::get_turnstile_config),
@@ -900,6 +913,10 @@ pub async fn build_router(state: Arc<AppState>) -> Router {
         .layer(axum::middleware::from_fn_with_state(
             state.clone(),
             crate::infra::i18n_middleware::inject_language,
+        ))
+        // 指标统计放在最外层，确保所有请求（含被限流/拒绝的）都被计入
+        .layer(axum::middleware::from_fn(
+            crate::infra::metrics::track_metrics,
         ))
         .fallback(get(modules::theme::handler::fallback_404))
         .with_state(state.clone());

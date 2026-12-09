@@ -300,7 +300,7 @@ pub async fn render_search(
     );
 
     let keyword = query.keyword.trim().to_string();
-    let (page_i64, page_size_i64, offset) = query.pagination.normalized(20, 100);
+    let (page_i64, page_size_i64, offset) = query.pagination().normalized(20, 100);
     let page = page_i64 as u32;
     let page_size = page_size_i64 as u32;
 
@@ -434,8 +434,19 @@ pub async fn render_search(
 pub struct SearchPageQuery {
     #[serde(default)]
     pub keyword: String,
-    #[serde(flatten)]
-    pub pagination: crate::shared::pagination::PaginationQuery,
+    #[serde(default)]
+    pub page: Option<i64>,
+    #[serde(default)]
+    pub page_size: Option<i64>,
+}
+
+impl SearchPageQuery {
+    pub fn pagination(&self) -> crate::shared::pagination::PaginationQuery {
+        crate::shared::pagination::PaginationQuery {
+            page: self.page,
+            page_size: self.page_size,
+        }
+    }
 }
 
 /// 作者归档页：/author/{username}
@@ -1601,5 +1612,42 @@ mod tests {
             .map(|v| v.contains("sandbox"))
             .unwrap_or(false);
         assert!(!has_sandbox, "Non-SVG response should not have sandbox CSP");
+    }
+
+    /// 回归测试：SearchPageQuery 必须能被 serde_urlencoded 反序列化。
+    /// serde_urlencoded 不支持 #[serde(flatten)]，加回 flatten 会导致此测试失败。
+    #[test]
+    fn search_page_query_parses_keyword_and_pagination() {
+        let q: SearchPageQuery =
+            serde_urlencoded::from_str("keyword=rust&page=1&page_size=20").unwrap();
+        assert_eq!(q.keyword, "rust");
+        assert_eq!(q.page, Some(1));
+        assert_eq!(q.page_size, Some(20));
+    }
+
+    #[test]
+    fn search_page_query_defaults_when_empty() {
+        let q: SearchPageQuery = serde_urlencoded::from_str("").unwrap();
+        assert_eq!(q.keyword, "");
+        assert_eq!(q.page, None);
+        assert_eq!(q.page_size, None);
+    }
+
+    #[test]
+    fn search_page_query_pagination_method_returns_correct_values() {
+        let q: SearchPageQuery =
+            serde_urlencoded::from_str("keyword=test&page=2&page_size=15").unwrap();
+        let p = q.pagination();
+        assert_eq!(p.page, Some(2));
+        assert_eq!(p.page_size, Some(15));
+    }
+
+    /// 回归测试：确保 SearchPageQuery 不使用 #[serde(flatten)]。
+    #[test]
+    fn search_page_query_does_not_use_serde_flatten() {
+        let q: SearchPageQuery =
+            serde_urlencoded::from_str("keyword=test&page=1&page_size=10").unwrap();
+        assert_eq!(q.page, Some(1));
+        assert_eq!(q.page_size, Some(10));
     }
 }

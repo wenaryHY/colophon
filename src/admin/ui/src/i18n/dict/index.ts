@@ -11,6 +11,7 @@ import { mediaDict } from './media';
 import { pluginsDict } from './plugins';
 import { fabDict } from './fab';
 import { backupDict } from './backup';
+import { dashboardDict } from './dashboard';
 
 // 合并所有字典
 export const dictionary = {
@@ -27,6 +28,7 @@ export const dictionary = {
     ...pluginsDict.zh,
     ...fabDict.zh,
     ...backupDict.zh,
+    ...dashboardDict.zh,
   },
   en: {
     ...commonDict.en,
@@ -41,6 +43,7 @@ export const dictionary = {
     ...pluginsDict.en,
     ...fabDict.en,
     ...backupDict.en,
+    ...dashboardDict.en,
   },
 };
 

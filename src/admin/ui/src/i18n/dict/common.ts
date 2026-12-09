@@ -73,6 +73,8 @@ export const commonDict = {
     // 语言标签
     langZh: '中文',
     langEn: 'English',
+    lightMode: '浅色',
+    darkMode: '深色',
 
     // 恢复/丢弃草稿
     draftRecover: '恢复',
@@ -182,6 +184,8 @@ export const commonDict = {
     // Language labels
     langZh: '中文',
     langEn: 'English',
+    lightMode: 'Light',
+    darkMode: 'Dark',
 
     // Draft
     draftRecover: 'Recover',

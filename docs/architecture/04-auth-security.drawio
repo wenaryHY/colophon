@@ -1,0 +1,139 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<mxfile host="drawio" version="31.1.5">
+  <diagram name="认证与权限">
+    <mxGraphModel dx="1600" dy="1200" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1600" pageHeight="1200" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+
+        <mxCell id="title" value="认证与权限内部实现" style="text;html=1;align=center;fontSize=20;fontStyle=1;fillColor=none;strokeColor=none;" vertex="1" parent="1">
+          <mxGeometry x="300" y="10" width="900" height="34" as="geometry" />
+        </mxCell>
+        <mxCell id="subtitle" value="shared/auth + infra/jwt + infra/hash + modules/auth + modules/api_key — 三种凭证(JWT/API Key/session cookie) + 双 token + token_version 撤销" style="text;html=1;align=center;fontSize=11;fillColor=none;strokeColor=none;fontColor=#666666;" vertex="1" parent="1">
+          <mxGeometry x="200" y="44" width="1200" height="20" as="geometry" />
+        </mxCell>
+
+        <!-- 左侧:凭证提取 -->
+        <mxCell id="L_extract" value="① 凭证提取 (AuthUser / AdminUser FromRequestParts)" style="swimlane;startSize=28;fillColor=#e1d5e7;strokeColor=#9673a6;fontStyle=1;fontSize=11;swimlaneFillColor=#ffffff;" vertex="1" parent="1">
+          <mxGeometry x="60" y="80" width="480" height="560" as="geometry" />
+        </mxCell>
+        <mxCell id="ex_req" value="HTTP Request Parts&#xa;(headers + cookies + query)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f5f5f5;strokeColor=#666666;fontSize=10;" vertex="1" parent="L_extract">
+          <mxGeometry x="140" y="40" width="220" height="44" as="geometry" />
+        </mxCell>
+        <mxCell id="ex_apikey" value="① X-API-Key header?&#xa;→ SHA256(plaintext) → hex&#xa;→ api_key_repository::find_by_hash&#xa;→ 校验 expires_at&#xa;→ update_last_used_at (best-effort)&#xa;→ permissions (read_only→Member / read_write→Admin)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;fontSize=10;align=left;spacingLeft=10;" vertex="1" parent="L_extract">
+          <mxGeometry x="20" y="100" width="440" height="100" as="geometry" />
+        </mxCell>
+        <mxCell id="ex_bearer" value="② Authorization: Bearer &lt;jwt&gt;?&#xa;→ infra::jwt::decode_token (HS256 固定)&#xa;→ 校验 exp + signature + token_version&#xa;→ claims: { sub, username, role, token_version }" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;fontSize=10;align=left;spacingLeft=10;" vertex="1" parent="L_extract">
+          <mxGeometry x="20" y="210" width="440" height="90" as="geometry" />
+        </mxCell>
+        <mxCell id="ex_cookie" value="③ session cookie (colophon_session)?&#xa;→ session_token_from_headers&#xa;→ 同 Bearer 路径 decode_token&#xa;→ 用于浏览器 SPA (admin_page_auth_guard)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;fontSize=10;align=left;spacingLeft=10;" vertex="1" parent="L_extract">
+          <mxGeometry x="20" y="310" width="440" height="90" as="geometry" />
+        </mxCell>
+        <mxCell id="ex_result" value="→ Option&lt;AuthUser { id, username, role }&gt;&#xa;None = 匿名 (公开路由放行 / 受保护路由 401)&#xa;Some = 已认证, role ∈ {Admin, Member}" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=10;align=left;spacingLeft=10;" vertex="1" parent="L_extract">
+          <mxGeometry x="20" y="420" width="440" height="70" as="geometry" />
+        </mxCell>
+        <mxCell id="ex_admin" value="AdminUser(AuthUser) 提取器&#xa;= AuthUser + 要求 role.can_access_admin()&#xa;否则 → 401 JSON (API) / 401 HTML (SPA)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f8cecc;strokeColor=#b85450;fontSize=10;align=left;spacingLeft=10;" vertex="1" parent="L_extract">
+          <mxGeometry x="20" y="500" width="440" height="50" as="geometry" />
+        </mxCell>
+
+        <!-- 中间:登录/注册/刷新流程 -->
+        <mxCell id="L_flow" value="② 登录 / 注册 / 刷新流程 (modules/auth::service)" style="swimlane;startSize=28;fillColor=#dae8fc;strokeColor=#6c8ebf;fontStyle=1;fontSize=11;swimlaneFillColor=#ffffff;" vertex="1" parent="1">
+          <mxGeometry x="580" y="80" width="500" height="560" as="geometry" />
+        </mxCell>
+        <mxCell id="fl_login" value="login(login, password)&#xa;① ensure_setup_completed&#xa;② find_by_login (username OR email)&#xa;③ 恒定时间: 用户不存在 → DUMMY_HASH argon2 验证&#xa;   (防响应时间枚举用户)&#xa;④ verify_password (Argon2id, m=19456)&#xa;⑤ status == 'active'?&#xa;⑥ touch_last_login&#xa;⑦ issue_token (access JWT, token_version)&#xa;⑧ generate_refresh_token + hash_token (SHA256)&#xa;⑨ save_refresh_token (family_id, expires_at)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=10;align=left;spacingLeft=10;" vertex="1" parent="L_flow">
+          <mxGeometry x="20" y="40" width="460" height="180" as="geometry" />
+        </mxCell>
+        <mxCell id="fl_register" value="register(username, email, password)&#xa;① ensure_setup_completed + allow_register 设置&#xa;② validate: username≥3, password≥8, 复杂度&#xa;③ ensure_identity_available (username/email 唯一)&#xa;④ hash_password (Argon2id)&#xa;⑤ insert_user (role=Member)&#xa;⑥ 同 login 颁发 token 对" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=10;align=left;spacingLeft=10;" vertex="1" parent="L_flow">
+          <mxGeometry x="20" y="230" width="460" height="130" as="geometry" />
+        </mxCell>
+        <mxCell id="fl_refresh" value="refresh_token(refresh_token)&#xa;① hash_token → find_refresh_token_by_hash&#xa;② 校验 expires_at + revoked_at IS NULL&#xa;③ [⚠ P0-2: 缺 family 级重放检测]&#xa;④ 旧 token: revoked_at = now&#xa;⑤ 新 token: 同 family_id, 新 id&#xa;⑥ (可选) bump token_version 强制全部下线&#xa;⑦ issue 新 access JWT" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f8cecc;strokeColor=#b85450;fontSize=10;align=left;spacingLeft=10;" vertex="1" parent="L_flow">
+          <mxGeometry x="20" y="370" width="460" height="130" as="geometry" />
+        </mxCell>
+        <mxCell id="fl_logout" value="logout&#xa;① revoke refresh token (revoked_at = now)&#xa;② [⚠ 建议: 同时 bump token_version 失效全部 access JWT]&#xa;③ 清 session cookie" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=10;align=left;spacingLeft=10;" vertex="1" parent="L_flow">
+          <mxGeometry x="20" y="510" width="460" height="80" as="geometry" />
+        </mxCell>
+
+        <!-- 右侧:安全机制 -->
+        <mxCell id="L_sec" value="③ 安全机制 (infra/jwt + infra/hash + shared/security)" style="swimlane;startSize=28;fillColor=#f8cecc;strokeColor=#b85450;fontStyle=1;fontSize=11;swimlaneFillColor=#ffffff;" vertex="1" parent="1">
+          <mxGeometry x="1120" y="80" width="420" height="560" as="geometry" />
+        </mxCell>
+        <mxCell id="sec_argon" value="Argon2id (infra/hash)&#xa;m=19456, t=2, p=1 (OWASP 推荐)&#xa;随机 per-password salt&#xa;verify_password 恒定时间" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;fontSize=10;align=left;spacingLeft=10;" vertex="1" parent="L_sec">
+          <mxGeometry x="20" y="40" width="380" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="sec_jwt" value="JWT (infra/jwt)&#xa;HS256 固定 (防 alg=none 混淆攻击)&#xa;claims: sub, username, role, token_version, exp&#xa;secret = config.auth.secret" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;fontSize=10;align=left;spacingLeft=10;" vertex="1" parent="L_sec">
+          <mxGeometry x="20" y="130" width="380" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="sec_version" value="token_version 撤销机制&#xa;users.token_version INT&#xa;bump → 所有已签发 JWT 立即失效&#xa;用于: 改密码 / 被封禁 / 主动下线" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;fontSize=10;align=left;spacingLeft=10;" vertex="1" parent="L_sec">
+          <mxGeometry x="20" y="220" width="380" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="sec_refresh" value="Refresh Token&#xa;明文不存库,存 SHA256 hash&#xa;family_id 标识同源登录链&#xa;rotated 标记轮转链&#xa;[⚠ P0-2: family 级失效未实现]" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f8cecc;strokeColor=#b85450;fontSize=10;align=left;spacingLeft=10;" vertex="1" parent="L_sec">
+          <mxGeometry x="20" y="310" width="380" height="90" as="geometry" />
+        </mxCell>
+        <mxCell id="sec_ratelimit" value="登录限流 (shared/security)&#xa;login_rate_limit middleware (内存 HashMap)&#xa;+ Governor: login 每 10s 1 次,突发 3 次&#xa;register 每秒 1 次,突发 3 次&#xa;ForwardedIpExtractor (trusted_proxies)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;fontSize=10;align=left;spacingLeft=10;" vertex="1" parent="L_sec">
+          <mxGeometry x="20" y="410" width="380" height="90" as="geometry" />
+        </mxCell>
+        <mxCell id="sec_turnstile" value="Cloudflare Turnstile (可选)&#xa;+ honeypot 蜜罐字段&#xa;turnstile_secret + turnstile_site_key&#xa;配置不一致启动时 warn" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;fontSize=10;align=left;spacingLeft=10;" vertex="1" parent="L_sec">
+          <mxGeometry x="20" y="510" width="380" height="70" as="geometry" />
+        </mxCell>
+
+        <!-- 下方:Role 权限模型 -->
+        <mxCell id="L_role" value="④ Role 权限模型 (shared/auth/role)" style="swimlane;startSize=28;fillColor=#fff2cc;strokeColor=#d6b656;fontStyle=1;fontSize=11;swimlaneFillColor=#ffffff;" vertex="1" parent="1">
+          <mxGeometry x="60" y="670" width="1480" height="200" as="geometry" />
+        </mxCell>
+        <mxCell id="role_admin" value="Role::Admin&#xa;✓ can_access_admin()&#xa;✓ 全部 /api/v1/admin/* 路由&#xa;✓ backup / trash / plugins&#xa;✓ webhooks / api-keys 管理&#xa;✓ 用户管理 / 主题管理" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f8cecc;strokeColor=#b85450;fontSize=10;align=left;spacingLeft=10;fontStyle=1;" vertex="1" parent="L_role">
+          <mxGeometry x="40" y="40" width="320" height="110" as="geometry" />
+        </mxCell>
+        <mxCell id="role_member" value="Role::Member&#xa;✗ can_access_admin() = false&#xa;✓ /api/v1/me/* (个人资料/密码/评论)&#xa;✓ 公开 API (posts/search/...)&#xa;✓ 创建评论 (受 rate_limiter)&#xa;✓ 个人 profile 页" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=10;align=left;spacingLeft=10;fontStyle=1;" vertex="1" parent="L_role">
+          <mxGeometry x="380" y="40" width="320" height="110" as="geometry" />
+        </mxCell>
+        <mxCell id="role_apikey" value="API Key 映射&#xa;read_only → Role::Member (仅 GET)&#xa;read_write → Role::Admin (全权限)&#xa;独立于用户密码,可随时撤销&#xa;last_used_at 追踪" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;fontSize=10;align=left;spacingLeft=10;" vertex="1" parent="L_role">
+          <mxGeometry x="720" y="40" width="320" height="110" as="geometry" />
+        </mxCell>
+        <mxCell id="role_future" value="未来演进插槽&#xa;AuthUser::has_permission(action)&#xa;当前 deny-by-default&#xa;预留 NGAC (图模型鉴权) 接口&#xa;无需改 Handler 即可切换模型" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f5f5f5;strokeColor=#666666;fontSize=10;align=left;spacingLeft=10;" vertex="1" parent="L_role">
+          <mxGeometry x="1060" y="40" width="320" height="110" as="geometry" />
+        </mxCell>
+        <mxCell id="role_note" value="当前为简单 RBAC (二元 Admin/Member) + API Key 二值权限  ·  has_permission 插槽为未来 NGAC/ABAC 演进预留,架构前瞻" style="text;html=1;align=center;fontSize=10;fontStyle=2;fillColor=none;strokeColor=none;fontColor=#666666;" vertex="1" parent="L_role">
+          <mxGeometry x="40" y="160" width="1400" height="20" as="geometry" />
+        </mxCell>
+
+        <!-- 下方:数据库表 -->
+        <mxCell id="L_db" value="⑤ 相关数据库表 (migrations/)" style="swimlane;startSize=28;fillColor=#d5e8d4;strokeColor=#82b366;fontStyle=1;fontSize=11;swimlaneFillColor=#ffffff;" vertex="1" parent="1">
+          <mxGeometry x="60" y="900" width="1480" height="180" as="geometry" />
+        </mxCell>
+        <mxCell id="db_users" value="users&#xa;id / username / email&#xa;password_hash (argon2id)&#xa;role / status / language&#xa;token_version (m022)&#xa;last_login_at" style="shape=cylinder3;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=10;align=left;spacingLeft=10;direction=south;" vertex="1" parent="L_db">
+          <mxGeometry x="40" y="40" width="240" height="120" as="geometry" />
+        </mxCell>
+        <mxCell id="db_refresh" value="refresh_tokens (m016/017)&#xa;id / user_id / token_hash&#xa;family_id / rotated&#xa;expires_at / revoked_at&#xa;created_at&#xa;[⚠ 缺 family_id 索引]" style="shape=cylinder3;whiteSpace=wrap;html=1;fillColor=#f8cecc;strokeColor=#b85450;fontSize=10;align=left;spacingLeft=10;direction=south;" vertex="1" parent="L_db">
+          <mxGeometry x="320" y="40" width="260" height="120" as="geometry" />
+        </mxCell>
+        <mxCell id="db_apikeys" value="api_keys (m019)&#xa;id / user_id / key_hash (sha256)&#xa;name / permissions&#xa;expires_at / last_used_at&#xa;created_at" style="shape=cylinder3;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=10;align=left;spacingLeft=10;direction=south;" vertex="1" parent="L_db">
+          <mxGeometry x="620" y="40" width="240" height="120" as="geometry" />
+        </mxCell>
+        <mxCell id="db_settings" value="settings (键值对)&#xa;allow_register (bool)&#xa;site_timezone / site_url&#xa;turnstile_secret / site_key&#xa;... (站点配置)" style="shape=cylinder3;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=10;align=left;spacingLeft=10;direction=south;" vertex="1" parent="L_db">
+          <mxGeometry x="900" y="40" width="240" height="120" as="geometry" />
+        </mxCell>
+        <mxCell id="db_setup" value="setup_state (m012/013)&#xa;stage: Pending / Initialized / Completed&#xa;引导路由 / 注册开关&#xa;admin_url 缓存" style="shape=cylinder3;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=10;align=left;spacingLeft=10;direction=south;" vertex="1" parent="L_db">
+          <mxGeometry x="1180" y="40" width="240" height="120" as="geometry" />
+        </mxCell>
+
+        <!-- 主干边 -->
+        <mxCell id="e1" value="凭证" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;exitX=1;exitY=0.3;entryX=0;entryY=0.3;strokeColor=#9673a6;strokeWidth=2;fontSize=10;" edge="1" parent="1" source="L_extract" target="L_flow">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e2" value="颁发 token" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;exitX=1;exitY=0.3;entryX=0;entryY=0.3;strokeColor=#6c8ebf;strokeWidth=2;fontSize=10;" edge="1" parent="1" source="L_flow" target="L_sec">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e3" value="role 判定" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;exitX=0.5;exitY=1;entryX=0.5;entryY=0;strokeColor=#d6b656;dashed=1;fontSize=10;" edge="1" parent="1" source="L_extract" target="L_role">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e4" value="读写" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;exitX=0.5;exitY=1;entryX=0.5;entryY=0;strokeColor=#82b366;dashed=1;fontSize=10;" edge="1" parent="1" source="L_flow" target="L_db">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e5" value="查询" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;exitX=0.5;exitY=1;entryX=0.5;entryY=0;strokeColor=#b85450;dashed=1;fontSize=10;" edge="1" parent="1" source="L_sec" target="L_db">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

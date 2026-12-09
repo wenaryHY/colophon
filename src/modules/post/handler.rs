@@ -278,6 +278,39 @@ pub async fn delete_post(
     )))
 }
 
+/// GET /api/v1/admin/posts/{id}/revisions — 列出修订历史（不含正文全文）
+pub async fn list_revisions(
+    State(state): State<Arc<AppState>>,
+    _admin: AdminUser,
+    Path(id): Path<String>,
+) -> AppResult<Json<ApiResponse<Vec<super::revision::RevisionSummary>>>> {
+    Ok(Json(ApiResponse::success(
+        service::list_revisions(state, &id).await?,
+    )))
+}
+
+/// GET /api/v1/admin/posts/{id}/revisions/{rev_id} — 获取单个修订详情
+pub async fn get_revision(
+    State(state): State<Arc<AppState>>,
+    _admin: AdminUser,
+    Path((id, rev_id)): Path<(String, String)>,
+) -> AppResult<Json<ApiResponse<super::revision::Revision>>> {
+    Ok(Json(ApiResponse::success(
+        service::get_revision(state, &id, &rev_id).await?,
+    )))
+}
+
+/// POST /api/v1/admin/posts/{id}/revisions/{rev_id}/restore — 回滚到指定修订
+pub async fn restore_revision(
+    State(state): State<Arc<AppState>>,
+    admin: AdminUser,
+    Path((id, rev_id)): Path<(String, String)>,
+) -> AppResult<Json<ApiResponse<AdminPostResponse>>> {
+    Ok(Json(ApiResponse::success(
+        service::restore_revision(state, &admin.0, &id, &rev_id).await?,
+    )))
+}
+
 /// POST /api/v1/admin/pages/upload — Upload custom HTML/ZIP for a page
 pub async fn upload_custom_page(
     State(state): State<Arc<AppState>>,

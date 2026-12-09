@@ -7,11 +7,11 @@ interface PaginationProps {
 }
 
 const makeBtnStyle = (): React.CSSProperties => ({
-  width: '36px', height: '36px',
+  width: '32px', height: '32px',
   display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
-  borderRadius: 'var(--radius-full)',
-  background: 'var(--md-surface-container-low)',
-  color: 'var(--md-on-surface-variant)',
+  borderRadius: 'var(--radius-md)',
+  background: 'var(--muted)',
+  color: 'var(--muted-foreground)',
   cursor: 'pointer',
   transition: 'background 0.15s var(--ease-default), color 0.15s var(--ease-default)',
   outline: 'none',
@@ -22,22 +22,22 @@ export function Pagination({ page, pages, onPageChange }: PaginationProps) {
 
   const applyHover = (el: HTMLElement) => {
     Object.assign(el.style, {
-      background: 'var(--md-primary-container)' as string,
-      color: 'var(--md-on-primary-container)' as string,
+      background: 'var(--primary)' as string,
+      color: 'var(--primary-foreground)' as string,
     });
   };
 
   const resetHover = (el: HTMLElement) => {
     Object.assign(el.style, {
-      background: 'var(--md-surface-container-low)' as string,
-      color: 'var(--md-on-surface-variant)' as string,
+      background: 'var(--muted)' as string,
+      color: 'var(--muted-foreground)' as string,
     });
   };
 
   return (
     <div style={{
       display: 'flex', alignItems: 'center', justifyContent: 'center',
-      gap: '8px', paddingTop: '16px', paddingBottom: '8px',
+      gap: '6px', paddingTop: '16px', paddingBottom: '8px',
     }}>
       <button disabled={page <= 1} onClick={() => onPageChange(page - 1)}
         style={Object.assign(makeBtnStyle(), { opacity: page <= 1 ? 0.35 : 1 })}
@@ -47,8 +47,8 @@ export function Pagination({ page, pages, onPageChange }: PaginationProps) {
         <IconChevronLeft />
       </button>
 
-      <span style={{ fontSize: '14px', color: 'var(--md-outline)', padding: '0 8px', fontVariantNumeric: 'tabular-nums' as const }}>
-        <span style={{ fontWeight: 700, color: 'var(--md-on-surface)', fontSize: '15px' }}>{page}</span>
+      <span style={{ fontSize: '14px', color: 'var(--muted-foreground)', padding: '0 8px', fontVariantNumeric: 'tabular-nums' as const }}>
+        <span style={{ fontWeight: 700, color: 'var(--foreground)', fontSize: '15px' }}>{page}</span>
         <span style={{ margin: '0 6px', opacity: 0.4 }}>/</span>{pages}
       </span>
 

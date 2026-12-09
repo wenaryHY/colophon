@@ -25,6 +25,7 @@ use super::{
     hook_dispatcher,
     post_types::{ContentType, NewPostParams, PostStatus, UpdatePostParams, Visibility},
     repository,
+    revision,
 };
 
 /// SQLite datetime 格式，用于 scheduled_at 的 UTC 存储。
@@ -165,7 +166,7 @@ pub async fn list_public_posts(
     state: Arc<AppState>,
     query: PostQuery,
 ) -> AppResult<PaginatedResponse<PublicPostSummary>> {
-    let (page, page_size, offset) = query.pagination.normalized(10, 100);
+    let (page, page_size, offset) = query.pagination().normalized(10, 100);
     let items =
         repository::list_public_posts(&state.pool, query.keyword.as_deref(), page_size, offset)
             .await?;
@@ -178,7 +179,7 @@ pub async fn search_posts(
     state: Arc<AppState>,
     query: SearchQuery,
 ) -> AppResult<PaginatedResponse<PublicPostSummary>> {
-    let (page, page_size, offset) = query.pagination.normalized(10, 100);
+    let (page, page_size, offset) = query.pagination().normalized(10, 100);
     let items = repository::search_posts(
         &state.pool,
         &query.keyword,
@@ -210,7 +211,7 @@ pub async fn list_admin_posts(
     state: Arc<AppState>,
     query: PostQuery,
 ) -> AppResult<PaginatedResponse<AdminPostResponse>> {
-    let (page, page_size, offset) = query.pagination.normalized(10, 100);
+    let (page, page_size, offset) = query.pagination().normalized(10, 100);
     let posts = repository::list_admin_posts(
         &state.pool,
         query.status,
@@ -406,7 +407,7 @@ pub async fn create_post(
 
 pub async fn update_post(
     state: Arc<AppState>,
-    _auth: &AuthUser,
+    auth: &AuthUser,
     id: &str,
     body: UpdatePostRequest,
 ) -> AppResult<AdminPostResponse> {
@@ -440,7 +441,7 @@ pub async fn update_post(
         .content_md
         .as_ref()
         .map_or(false, |md| md != &current.content_md);
-    let content_md = body.content_md.unwrap_or(current.content_md.clone());
+    let content_md = body.content_md.clone().unwrap_or(current.content_md.clone());
     let mut content_html = if content_md_changed {
         markdown_to_html(&content_md)
     } else {
@@ -535,6 +536,20 @@ pub async fn update_post(
 
     slug = resolve_unique_post_slug(&state.pool, &slug, Some(id)).await?;
 
+    // 正文变化时才记录修订：保存「变更前」的快照，供后续回滚
+    revision::record_revision_if_content_changed(
+        &state.pool,
+        id,
+        &revision::PostSnapshot {
+            title: current.title.clone(),
+            content_md: current.content_md.clone(),
+            content_html: current.content_html.clone(),
+        },
+        &content_md,
+        &auth.id,
+    )
+    .await?;
+
     repository::update_post(
         &state.pool,
         UpdatePostParams {
@@ -597,6 +612,45 @@ pub async fn update_post(
 pub async fn delete_post(state: Arc<AppState>, id: &str) -> AppResult<serde_json::Value> {
     repository::delete_post(&state.pool, id).await?;
     deleted_json()
+}
+
+/// 列出文章的修订历史（不含正文全文）
+pub async fn list_revisions(
+    state: Arc<AppState>,
+    id: &str,
+) -> AppResult<Vec<revision::RevisionSummary>> {
+    ensure_post_exists(&state, id).await?;
+    revision::list_revisions(&state.pool, id).await
+}
+
+/// 获取单个修订详情（含完整正文）
+pub async fn get_revision(
+    state: Arc<AppState>,
+    id: &str,
+    revision_id: &str,
+) -> AppResult<revision::Revision> {
+    ensure_post_exists(&state, id).await?;
+    revision::get_revision(&state.pool, id, revision_id).await
+}
+
+/// 回滚文章到指定修订
+pub async fn restore_revision(
+    state: Arc<AppState>,
+    auth: &AuthUser,
+    id: &str,
+    revision_id: &str,
+) -> AppResult<AdminPostResponse> {
+    ensure_post_exists(&state, id).await?;
+    revision::restore_revision(&state.pool, id, revision_id, &auth.id).await?;
+    get_admin_post(state, id).await
+}
+
+/// 确认文章存在，避免对不存在的 post_id 返回空列表而非 404
+async fn ensure_post_exists(state: &Arc<AppState>, id: &str) -> AppResult<()> {
+    repository::get_admin_post(&state.pool, id)
+        .await?
+        .map(|_| ())
+        .ok_or_else(|| AppError::NotFound(format!("文章 '{}' 未找到", id)))
 }
 
 /// Upload custom HTML/ZIP for a page, return relative path for custom_html_path

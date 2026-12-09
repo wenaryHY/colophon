@@ -204,6 +204,16 @@ pub async fn create_comment(
         }
     }
 
+    // 待审核评论：后台异步通知管理员（不阻塞响应，失败仅记日志）
+    if status == "pending" {
+        spawn_pending_comment_notification(
+            &state,
+            post.title.clone(),
+            auth.username.clone(),
+            content.clone(),
+        );
+    }
+
     tracing::info!(
         module = "comment",
         event = "create_success",
@@ -220,6 +230,59 @@ pub async fn create_comment(
     }))
 }
 
+/// 通知邮件中评论摘要的最大字符数
+const COMMENT_NOTIFICATION_EXCERPT_CHARS: usize = 200;
+
+/// 待审核评论的管理员邮件通知（fire-and-forget）。
+///
+/// - 邮件未启用或配置不完整时立刻返回，零额外开销
+/// - 在后台任务中发送，不阻塞评论创建的响应
+fn spawn_pending_comment_notification(
+    state: &Arc<AppState>,
+    post_title: String,
+    author_name: String,
+    content: String,
+) {
+    if crate::modules::mail::is_skipped(&state.config.mail) {
+        return;
+    }
+
+    let mail_config = state.config.mail.clone();
+    let pool = state.pool.clone();
+    let site_url = state.site_url.clone();
+    let excerpt: String = content
+        .chars()
+        .take(COMMENT_NOTIFICATION_EXCERPT_CHARS)
+        .collect();
+
+    tokio::spawn(async move {
+        let admin_email =
+            match crate::modules::user::repository::find_first_admin_email(&pool).await {
+                Ok(Some(email)) => email,
+                Ok(None) => return,
+                Err(e) => {
+                    tracing::warn!(module = "comment", error = %e, "failed to lookup admin email");
+                    return;
+                }
+            };
+
+        let base = site_url.read().await.trim_end_matches('/').to_string();
+        let moderate_url = format!("{base}/admin/comments");
+        if let Err(e) = crate::modules::mail::notify_pending_comment(
+            &mail_config,
+            &admin_email,
+            &post_title,
+            &author_name,
+            &excerpt,
+            &moderate_url,
+        )
+        .await
+        {
+            tracing::warn!(module = "comment", error = %e, "failed to send comment notification");
+        }
+    });
+}
+
 pub async fn my_comments(
     state: Arc<AppState>,
     auth: &AuthUser,
@@ -229,11 +292,11 @@ pub async fn my_comments(
         module = "comment",
         event = "list_my_comments",
         user_id = %auth.id,
-        page = query.pagination.page.unwrap_or(1),
-        page_size = query.pagination.page_size.unwrap_or(20),
+        page = query.page.unwrap_or(1),
+        page_size = query.page_size.unwrap_or(20),
         "listing user comments"
     );
-    let (page, page_size, offset) = query.pagination.normalized(20, 100);
+    let (page, page_size, offset) = query.pagination().normalized(20, 100);
     let items = repository::list_by_user(&state.pool, &auth.id, page_size, offset).await?;
     let total = repository::count_by_user(&state.pool, &auth.id).await?;
     Ok(PaginatedResponse::new(items, page, page_size, total))
@@ -269,7 +332,7 @@ pub async fn list_admin_comments(
     state: Arc<AppState>,
     query: CommentQuery,
 ) -> AppResult<PaginatedResponse<AdminCommentItem>> {
-    let (page, page_size, offset) = query.pagination.normalized(20, 100);
+    let (page, page_size, offset) = query.pagination().normalized(20, 100);
     let items =
         repository::list_admin(&state.pool, query.status.as_deref(), page_size, offset).await?;
     let total = repository::count_admin(&state.pool, query.status.as_deref()).await?;

@@ -12,7 +12,7 @@ import {
   LayoutDashboard, BarChart3, Users, Shield,
   Image, File, Archive, MoreHorizontal,
   Copy, RefreshCw, Zap, Star, Clock, Edit, Edit2, Palette, Package, Webhook,
-  ArrowLeft, Key, Menu, Minus, Database,
+  ArrowLeft, Key, Menu, Minus, Database, Sun, Moon, TrendingUp,
   type LucideProps
 } from 'lucide-react';
 
@@ -81,6 +81,9 @@ export const IconKey = icon(Key);
 export const IconMenu = icon(Menu, { size: 20 });
 export const IconMinus = icon(Minus, { size: 20 });
 export const IconDatabase = icon(Database);
+export const IconSun = icon(Sun, { size: 18 });
+export const IconMoon = icon(Moon, { size: 18 });
+export const IconTrendingUp = icon(TrendingUp, { size: 12 });
 
 // === Spinner 动画图标 ===
 export function Spinner({ className = '', size = 20 }: { className?: string; size?: number }) {

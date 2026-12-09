@@ -167,6 +167,7 @@ export default function Settings() {
       payload.comment_max_length = String(kv.comment_max_length || 2000);
       payload.site_timezone = kv.site_timezone || 'UTC';
       payload.theme_default_mode = kv.theme_default_mode || 'system';
+      payload.post_revision_max_count = String(kv.post_revision_max_count ?? 10);
 
       await apiData(`${API_PREFIX}/admin/settings/batch`, {
         method: 'PATCH',
@@ -273,6 +274,17 @@ export default function Settings() {
         </div>
         <FormRow label={t('commentMaxLength')} hint={t('maxLengthHint')} isMobile={isMobile}>
           <Input type="number" value={kv.comment_max_length || '2000'} onChange={(e) => update('comment_max_length', e.target.value)} />
+        </FormRow>
+      </SettingSection>
+
+      <SettingSection title={t('contentRevisions')} description={t('contentRevisionsDesc')} isMobile={isMobile}>
+        <FormRow label={t('revisionMaxCount')} hint={t('revisionMaxCountHint')} isMobile={isMobile}>
+          <Input
+            type="number"
+            min={0}
+            value={kv.post_revision_max_count ?? '10'}
+            onChange={(e) => update('post_revision_max_count', e.target.value)}
+          />
         </FormRow>
       </SettingSection>
 

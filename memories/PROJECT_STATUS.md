@@ -1,6 +1,6 @@
 # Colophon 项目现状（唯一真相来源）
 
-**最后更新**: 2026-05-29  
+**最后更新**: 2026-09-11\
 **版本**: v1.0 (RC)  
 **状态**: 预览 / 发布候选
 
@@ -14,7 +14,9 @@
 | Admin UI (React SPA) | beta |
 | Theme system (MiniJinja) | beta |
 | Webhook | beta |
-| Plugin system | preview |
+| Backup / Trash / API Key | beta |
+| Plugin system (Extism Wasm) | preview |
+| MCP server | preview（仅 `post_tools`） |
 | Tauri desktop shell | experimental (not yet packaged) |
 | Managed hosting / SaaS | planned |
 
@@ -22,7 +24,9 @@
 
 ## 一句话结论
 
-Colophon 是一个 **Web 优先单体 CMS**。技术债已全部收口，核心测试网络已建立，当前重心在打造纯净的桌面端 In-Process 运行壳，以铺垫未来的生态扩展。
+Colophon 是一个 **Web 优先单体 CMS**。技术债已全部收口，核心测试网络已建立，当前重心是把内核从「能跑」硬化为可信，并沿 P0–P4 路线向基础设施套组与生态演进。
+
+> 生态方向的唯一真相来源见 `ecosystem-strategy.md`。
 
 ---
 
@@ -30,7 +34,7 @@ Colophon 是一个 **Web 优先单体 CMS**。技术债已全部收口，核心�
 
 | 层 | 技术 | 状态 |
 |---|---|---|
-| 后端 | Rust + Axum 0.7 + sqlx 0.7 + SQLite | 已落地 |
+| 后端 | Rust + Axum 0.8.9 + sqlx 0.7 + SQLite | 已落地 |
 | 前端 | React 19 + TypeScript + Vite 8 | 已落地 |
 | 编辑器 | Tiptap + CodeMirror 6 | 已落地 |
 | 模板渲染 | MiniJinja | 已落地 |
@@ -49,6 +53,7 @@ Colophon 是一个 **Web 优先单体 CMS**。技术债已全部收口，核心�
 - ✅ `page_render_mode`（`editor | custom_html`）
 - ✅ Tiptap 编辑器 + CodeMirror 源码模式
 - ✅ `/api/v1/...` 正式接口 + legacy `/api/...` 兼容层
+- ✅ 文章修订历史（全量快照 / FIFO 保留 / 一键回滚，含前端版本面板）
 - ✅ React 管理后台与中英文切换
 
 ### 安装向导
@@ -107,6 +112,19 @@ Colophon 是一个 **Web 优先单体 CMS**。技术债已全部收口，核心�
 | ~~CI 缺位~~ | ~~`.github/workflows/` 为空~~ | ✅ 已建立最小 CI |
 | ~~测试覆盖率低~~ | ~~后端仅有基础测试，前端无测试~~ | ✅ 已补齐 Playwright E2E 与后端集成测试 |
 
+| ~~`serve()` 的 future 非 `Send`~~ | 根因：`src/lib.rs` 中 `tracing::info!` 宏**内部**调用 `plugin_manager.read().await`，宏展开产生的 `&dyn Value` 临时值跨越 `.await` 点，导致 future 失去 `Send`。已将 await 提到宏外 | ✅ **已修复**（2026-09-11）。`serve()` 恢复 `Send`；`colophon-desktop` 恢复编译；测试侧的「独立线程 + current-thread runtime」临时 workaround 已回退 |
+
+### 测试运行约定（2026-09-11 更新）
+
+测试需**两种模式都跑**，因为 webhook 相关集成测试通过 feature 互反门控：
+
+| 命令 | lib 单测 | 覆盖重点 |
+|------|---------|---------|
+| `cargo test --workspace` | 625 passed | **SSRF 防护集成测试**（默认防护开启） |
+| `cargo test --workspace --features test-mode` | 615 passed | webhook 端到端投递（放行 localhost） |
+
+差异说明：`test-mode` 会关闭 SSRF 强制检查，因此 dispatcher 中 3 个「拦截断言」单测与 `tests/webhook_ssrf_test.rs` 在该模式下跳过；反之 `tests/webhook_integration_test.rs` 仅在 `test-mode` 下运行。CI 已配置双模式运行。
+
 ### 低优先级（未来演进）
 
 | 问题 | 现状 | 建议 |
@@ -152,7 +170,7 @@ Colophon 是一个 **Web 优先单体 CMS**。技术债已全部收口，核心�
 5. ~~**启用 Tauri 打包配置**~~ ✅ 已完成
 6. ~~**补充主链路回归测试**~~ ✅ 已完成
 7. ~~**Tauri 启动模型改造 (In-Process)**~~ ✅ 已完成
-8. **在桌面端验收稳定前，不继续前推插件系统**
+8. ~~**在桌面端验收稳定前，不继续前推插件系统**~~ → 已调整：插件生态不再以桌面端验收为前提，改由 P3 阶段通过 Wasm SDK + Registry 推进（见 `ecosystem-strategy.md`）
 9. ~~**消除 block_in_place 死锁风险 + 模板预提取底座**~~ ✅ 已完成（架构演进 Phase 1）
 10. ~~**模板引擎 trait 解耦 + TTL 缓存**~~ ✅ 已完成（架构演进 Phase 2）
 11. **Tauri 壳：已可编译，待修复 .ico 打包后即可全平台分发**
@@ -165,7 +183,7 @@ Colophon 是一个 **Web 优先单体 CMS**。技术债已全部收口，核心�
 
 - 默认后端端口：`2000`
 - 默认 Vite 开发端口：`5173`
-- 迁移文件：`001` 到 `013`
+- 迁移文件：`001` 到 `026`
 - 真实迁移入口：`src/main.rs` 中的 `sqlx::migrate!("./migrations")`
 - `src-tauri/` 属于实验性骨架，非稳定交付物
 
@@ -174,5 +192,6 @@ Colophon 是一个 **Web 优先单体 CMS**。技术债已全部收口，核心�
 ## 文档导航
 
 - 想知道**为什么这样设计**，看 `architecture-decisions.md`
-- 想知道**接下来怎么推进**，看 `executable-roadmap.md`
+- 想知道**接下来怎么推进**，看 `ecosystem-strategy.md`
 - 想知道**运行规则与协作规范**，看 `RUNTIME_RULES.md`
+- 想知道**接口怎么调用**，看 `docs/api.md`

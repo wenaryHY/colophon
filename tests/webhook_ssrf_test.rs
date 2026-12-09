@@ -1,3 +1,8 @@
+// 本文件专测 SSRF 防护是否生效，而 `test-mode` 会关闭该防护以放行
+// localhost 投递，因此在启用 test-mode 时本文件整体跳过（断言不成立）。
+// 未启用 test-mode 时运行——即防护真实开启的场景。
+#![cfg(not(feature = "test-mode"))]
+
 /// SSRF 防护集成测试
 ///
 /// 验证 webhook 模块正确拒绝指向内网地址的 URL
@@ -115,6 +120,10 @@ fn add_session_cookie(
 }
 
 /// 测试：拒绝指向 localhost 的 webhook
+///
+/// 与 `test_webhook_ssrf_protection` 共用端口 2004，必须串行执行：
+/// 并行启动会争抢同一端口，导致其中一个测试的服务器起不来。
+#[serial_test::serial]
 #[tokio::test]
 async fn test_webhook_rejects_localhost() {
     let client = start_server_and_wait_ready(SSRF_TEST_PORT).await;
@@ -158,6 +167,9 @@ async fn test_webhook_rejects_localhost() {
 }
 
 /// 测试：拒绝指向私有 IP 的 webhook，允许公网 URL
+///
+/// 与 `test_webhook_rejects_localhost` 共用端口 2004，必须串行执行。
+#[serial_test::serial]
 #[tokio::test]
 async fn test_webhook_ssrf_protection() {
     let client = start_server_and_wait_ready(SSRF_TEST_PORT + 50).await;

@@ -75,9 +75,13 @@ pub async fn serve() -> anyhow::Result<()> {
     let plugin_manager = Arc::new(tokio::sync::RwLock::new(
         PluginManager::load_with(discovered).await,
     ));
+    // 先 await 再记录：tracing 宏展开产生的 `&dyn Value` 临时值若跨越
+    // .await 点，会使 serve() 的 future 失去 Send，进而无法被
+    // tokio::spawn / tauri::async_runtime::spawn 驱动。
+    let discovered_count = plugin_manager.read().await.discovered_manifests().len();
     tracing::info!(
         module = "plugin",
-        discovered = plugin_manager.read().await.discovered_manifests().len(),
+        discovered = discovered_count,
         "PluginManager initialized with Wasm runtime"
     );
 
@@ -175,6 +179,15 @@ pub async fn serve() -> anyhow::Result<()> {
     }
 
     let app = build_router(state.clone()).await;
+
+    // ACME 启用时由 Colophon 自行终止 TLS（无需反向代理）；
+    // 否则走普通 HTTP，由上游反向代理负责 HTTPS。
+    if state.config.acme.enabled {
+        let acme_result = infra::acme::serve(state.clone(), app).await;
+        crate::shutdown::run_shutdown_sequence(&state).await;
+        acme_result?;
+        return Ok(());
+    }
 
     let addr = SocketAddr::new(config.server.host.parse()?, config.server.port);
     tracing::info!("Colophon listening on http://{}", addr);

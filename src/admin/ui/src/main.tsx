@@ -7,6 +7,7 @@ import { AuthProvider } from './contexts/AuthContext'
 import { ToastProvider } from './contexts/ToastContext'
 import { I18nProvider } from './i18n'
 import { setQueryClient } from './lib/api'
+import { ThemeProvider } from './themes/ThemeProvider'
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -25,9 +26,11 @@ createRoot(document.getElementById('root')!).render(
     <QueryClientProvider client={queryClient}>
       <ToastProvider>
         <I18nProvider>
-          <AuthProvider>
-            <App />
-          </AuthProvider>
+          <ThemeProvider>
+            <AuthProvider>
+              <App />
+            </AuthProvider>
+          </ThemeProvider>
         </I18nProvider>
       </ToastProvider>
     </QueryClientProvider>

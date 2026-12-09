@@ -3,6 +3,7 @@ pub mod auth;
 pub mod backup;
 pub mod category;
 pub mod comment;
+pub mod mail;
 pub mod mcp;
 pub mod media;
 pub mod plugin;

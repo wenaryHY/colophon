@@ -1,0 +1,150 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<mxfile host="drawio" version="31.1.5">
+  <diagram name="数据层 (SQLite + FTS5 + Backup)">
+    <mxGraphModel dx="1600" dy="1200" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1600" pageHeight="1200" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+
+        <mxCell id="title" value="数据层内部实现 (SQLite + FTS5 + Backup)" style="text;html=1;align=center;fontSize=20;fontStyle=1;fillColor=none;strokeColor=none;" vertex="1" parent="1">
+          <mxGeometry x="300" y="10" width="900" height="34" as="geometry" />
+        </mxCell>
+        <mxCell id="subtitle" value="sqlx + SQLite WAL + 26 个 migrations + FTS5 trigram 全文搜索 + ZIP 备份(local/S3) + WebP worker 队列" style="text;html=1;align=center;fontSize=11;fillColor=none;strokeColor=none;fontColor=#666666;" vertex="1" parent="1">
+          <mxGeometry x="200" y="44" width="1200" height="20" as="geometry" />
+        </mxCell>
+
+        <!-- 左侧:连接池 + pragma -->
+        <mxCell id="L_pool" value="① 连接池与 PRAGMA (lib.rs::serve)" style="swimlane;startSize=28;fillColor=#d5e8d4;strokeColor=#82b366;fontStyle=1;fontSize=11;swimlaneFillColor=#ffffff;" vertex="1" parent="1">
+          <mxGeometry x="60" y="80" width="440" height="380" as="geometry" />
+        </mxCell>
+        <mxCell id="pool_opts" value="SqliteConnectOptions&#xa;① journal_mode(Wal)          读写并发&#xa;② busy_timeout(5s)            写锁自旋等待&#xa;③ synchronous=NORMAL          WAL 下安全+高性能&#xa;④ foreign_keys=ON              外键约束&#xa;⑤ temp_store=MEMORY           临时表入内存(FTS5)&#xa;⑥ mmap_size=256MB             内存映射加速读&#xa;⑦ log_slow_statements(Warn, 100ms)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=10;align=left;spacingLeft=10;" vertex="1" parent="L_pool">
+          <mxGeometry x="20" y="40" width="400" height="140" as="geometry" />
+        </mxCell>
+        <mxCell id="pool_size" value="SqlitePoolOptions&#xa;max_connections(5)&#xa;[⚠ P1-1: SQLite 单写者锁,&#xa;  5 连接不提升写吞吐,&#xa;  反而增加锁等待连接数]" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f8cecc;strokeColor=#b85450;fontSize=10;align=left;spacingLeft=10;" vertex="1" parent="L_pool">
+          <mxGeometry x="20" y="190" width="400" height="90" as="geometry" />
+        </mxCell>
+        <mxCell id="pool_migrate" value="sqlx::migrate!('./migrations').run(&amp;pool)&#xa;启动时自动应用 26 个迁移&#xa;sqlx offline 模式 (metadata.sqlx)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=10;align=left;spacingLeft=10;" vertex="1" parent="L_pool">
+          <mxGeometry x="20" y="290" width="400" height="80" as="geometry" />
+        </mxCell>
+
+        <!-- 中间:核心表 -->
+        <mxCell id="L_schema" value="② 核心 Schema (migrations/001-026)" style="swimlane;startSize=28;fillColor=#dae8fc;strokeColor=#6c8ebf;fontStyle=1;fontSize=11;swimlaneFillColor=#ffffff;" vertex="1" parent="1">
+          <mxGeometry x="540" y="80" width="540" height="560" as="geometry" />
+        </mxCell>
+        <mxCell id="t_posts" value="posts (m001, 009, 026)&#xa;id / slug / title / content_html / excerpt&#xa;status (draft/published/scheduled) · visibility&#xa;content_type (post/page) · render_mode&#xa;scheduled_at (m026 定时发布)&#xa;soft_delete: deleted_at (m007)&#xa;author_id / category_id / cover_media_id" style="shape=cylinder3;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=9;align=left;spacingLeft=10;direction=south;" vertex="1" parent="L_schema">
+          <mxGeometry x="20" y="40" width="240" height="130" as="geometry" />
+        </mxCell>
+        <mxCell id="t_fts" value="posts_fts (m002, m018)&#xa;FTS5 虚拟表&#xa;trigram tokenizer (m018 升级)&#xa;触发器增量同步&#xa;[⚠ P2-8: m018 DROP+重建&#xa;  未回填已有数据]" style="shape=cylinder3;whiteSpace=wrap;html=1;fillColor=#f8cecc;strokeColor=#b85450;fontSize=9;align=left;spacingLeft=10;direction=south;" vertex="1" parent="L_schema">
+          <mxGeometry x="280" y="40" width="240" height="130" as="geometry" />
+        </mxCell>
+        <mxCell id="t_tags" value="tags (m023)&#xa;id / slug / name&#xa;post_tags (多对多)&#xa;[⚠ P1-3: replace_tags N+1]" style="shape=cylinder3;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=9;align=left;spacingLeft=10;direction=south;" vertex="1" parent="L_schema">
+          <mxGeometry x="20" y="180" width="240" height="100" as="geometry" />
+        </mxCell>
+        <mxCell id="t_cats" value="categories (m024)&#xa;id / slug / name / parent_id&#xa;层级 taxonomy (自引用)" style="shape=cylinder3;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=9;align=left;spacingLeft=10;direction=south;" vertex="1" parent="L_schema">
+          <mxGeometry x="280" y="180" width="240" height="100" as="geometry" />
+        </mxCell>
+        <mxCell id="t_labels" value="labels (m025)&#xa;id / slug / name / color&#xa;轻量标签(无 taxonomy)" style="shape=cylinder3;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=9;align=left;spacingLeft=10;direction=south;" vertex="1" parent="L_schema">
+          <mxGeometry x="20" y="290" width="240" height="90" as="geometry" />
+        </mxCell>
+        <mxCell id="t_media" value="media (m003, 005, 021)&#xa;id / filename / storage_path / mime_type&#xa;size_bytes / category_id&#xa;webp_status (m021 转换状态)&#xa;media_categories (m005)" style="shape=cylinder3;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=9;align=left;spacingLeft=10;direction=south;" vertex="1" parent="L_schema">
+          <mxGeometry x="280" y="290" width="240" height="110" as="geometry" />
+        </mxCell>
+        <mxCell id="t_comments" value="comments&#xa;id / post_id / author_id / content&#xa;status (pending/approved/rejected)&#xa;soft_delete (m007)&#xa;WebSocket 实时推送" style="shape=cylinder3;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=9;align=left;spacingLeft=10;direction=south;" vertex="1" parent="L_schema">
+          <mxGeometry x="20" y="390" width="240" height="100" as="geometry" />
+        </mxCell>
+        <mxCell id="t_users" value="users / refresh_tokens / api_keys&#xa;users: token_version (m022)&#xa;refresh_tokens: family_id (m017)&#xa;api_keys: key_hash + permissions (m019)" style="shape=cylinder3;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=9;align=left;spacingLeft=10;direction=south;" vertex="1" parent="L_schema">
+          <mxGeometry x="280" y="410" width="240" height="100" as="geometry" />
+        </mxCell>
+
+        <!-- 右侧:备份 -->
+        <mxCell id="L_backup" value="③ 备份与恢复 (infra/backup + modules/backup)" style="swimlane;startSize=28;fillColor=#fff2cc;strokeColor=#d6b656;fontStyle=1;fontSize=11;swimlaneFillColor=#ffffff;" vertex="1" parent="1">
+          <mxGeometry x="1120" y="80" width="420" height="560" as="geometry" />
+        </mxCell>
+        <mxCell id="bk_trait" value="BackupStorageBackend trait&#xa;save(backup_id, file, data) → url&#xa;read(backup_id, file) → Vec&lt;u8&gt;&#xa;delete(backup_id, file)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;fontSize=10;align=left;spacingLeft=10;" vertex="1" parent="L_backup">
+          <mxGeometry x="20" y="40" width="380" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="bk_local" value="LocalBackend&#xa;写入 backups/{backup_id}/&#xa;DB 快照 + media 压缩" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=10;align=left;spacingLeft=10;" vertex="1" parent="L_backup">
+          <mxGeometry x="20" y="130" width="380" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="bk_s3" value="S3Backend (feature = 's3')&#xa;aws-sdk-s3&#xa;Litestream (Docker 镜像内)&#xa;持续 SQLite WAL 复制到 S3" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=10;align=left;spacingLeft=10;" vertex="1" parent="L_backup">
+          <mxGeometry x="20" y="200" width="380" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="bk_snapshot" value="export_consistent_db_snapshot_strict&#xa;VACUUM INTO 'snapshot.db'&#xa;[⚠ P1-1: VACUUM 持独占锁,&#xa;  阻塞前台写,大库可达数秒]&#xa;建议: rusqlite Backup API 逐页拷贝" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f8cecc;strokeColor=#b85450;fontSize=10;align=left;spacingLeft=10;" vertex="1" parent="L_backup">
+          <mxGeometry x="20" y="290" width="380" height="90" as="geometry" />
+        </mxCell>
+        <mxCell id="bk_zip" value="ZIP 打包&#xa;zip crate 打包: snapshot.db + uploads/&#xa;单文件备份产物&#xa;roadmap: 媒体迁 SQLite BLOB → cp colophon.db 即可" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=10;align=left;spacingLeft=10;" vertex="1" parent="L_backup">
+          <mxGeometry x="20" y="390" width="380" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="bk_restore" value="恢复流程&#xa;① 解压 ZIP → 临时目录&#xa;② merge-restore: 增量合并(保留新数据)&#xa;③ 或全量替换: 关服 → 替换 db + uploads → 重启&#xa;backups 表记录历史 + 调度" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=10;align=left;spacingLeft=10;" vertex="1" parent="L_backup">
+          <mxGeometry x="20" y="480" width="380" height="80" as="geometry" />
+        </mxCell>
+
+        <!-- 下方:FTS5 搜索 -->
+        <mxCell id="L_fts" value="④ FTS5 全文搜索流程" style="swimlane;startSize=28;fillColor=#e1d5e7;strokeColor=#9673a6;fontStyle=1;fontSize=11;swimlaneFillColor=#ffffff;" vertex="1" parent="1">
+          <mxGeometry x="60" y="680" width="1480" height="180" as="geometry" />
+        </mxCell>
+        <mxCell id="fts_write" value="写入路径 (post insert/update)&#xa;触发器自动同步&#xa;INSERT INTO posts_fts&#xa;[trigram tokenizer 支持中文]" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;fontSize=10;align=left;spacingLeft=10;" vertex="1" parent="L_fts">
+          <mxGeometry x="40" y="40" width="320" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="fts_search" value="搜索路径 GET /api/v1/search?q=&#xa;SELECT * FROM posts_fts&#xa;WHERE posts_fts MATCH ?&#xa;ORDER BY bm25(posts_fts)&#xa;LIMIT 20&#xa;[SQLite FTS5 内置相关度排序]" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;fontSize=10;align=left;spacingLeft=10;" vertex="1" parent="L_fts">
+          <mxGeometry x="400" y="40" width="320" height="90" as="geometry" />
+        </mxCell>
+        <mxCell id="fts_delete" value="软删除路径&#xa;posts.deleted_at IS NOT NULL&#xa;搜索查询 WHERE deleted_at IS NULL&#xa;[⚠ P2: FTS 触发器未过滤软删除]" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f8cecc;strokeColor=#b85450;fontSize=10;align=left;spacingLeft=10;" vertex="1" parent="L_fts">
+          <mxGeometry x="760" y="40" width="320" height="90" as="geometry" />
+        </mxCell>
+        <mxCell id="fts_rebuild" value="重建路径&#xa;m018: DROP + CREATE&#xa;[⚠ P2-8: 未回填已有数据&#xa;  升级后已有文章 UPDATE 前不可搜]&#xa;修复: INSERT INTO posts_fts&#xa;  SELECT ... FROM posts" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f8cecc;strokeColor=#b85450;fontSize=10;align=left;spacingLeft=10;" vertex="1" parent="L_fts">
+          <mxGeometry x="1120" y="40" width="320" height="110" as="geometry" />
+        </mxCell>
+
+        <!-- 下方:WebP worker -->
+        <mxCell id="L_webp" value="⑤ WebP 转换 Worker (异步队列)" style="swimlane;startSize=28;fillColor=#dae8fc;strokeColor=#6c8ebf;fontStyle=1;fontSize=11;swimlaneFillColor=#ffffff;" vertex="1" parent="1">
+          <mxGeometry x="60" y="890" width="1480" height="180" as="geometry" />
+        </mxCell>
+        <mxCell id="wp_upload" value="上传触发&#xa;media::handler::upload_media&#xa;写文件 + INSERT media&#xa;(webp_status=pending)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=10;align=left;spacingLeft=10;" vertex="1" parent="L_webp">
+          <mxGeometry x="40" y="40" width="260" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="wp_queue" value="mpsc channel&#xa;converter_send (AppState)&#xa;try_send(ConversionJob)&#xa;容量受限,满则丢弃" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=10;align=left;spacingLeft=10;" vertex="1" parent="L_webp">
+          <mxGeometry x="340" y="40" width="260" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="wp_worker" value="WebP worker (spawn)&#xa;消费 mpsc&#xa;spawn_blocking (zenwebp/image)&#xa;max_concurrent 限制并发&#xa;max_edge 缩放" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=10;align=left;spacingLeft=10;" vertex="1" parent="L_webp">
+          <mxGeometry x="640" y="40" width="260" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="wp_update" value="UPDATE media&#xa;SET webp_path=?, webp_status='done'&#xa;原文件保留(原格式+WebP 双存)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=10;align=left;spacingLeft=10;" vertex="1" parent="L_webp">
+          <mxGeometry x="940" y="40" width="260" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="wp_recovery" value="启动恢复&#xa;list_pending_conversions&#xa;重新入队 pending 记录&#xa;shutdown_token 取消" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=10;align=left;spacingLeft=10;" vertex="1" parent="L_webp">
+          <mxGeometry x="1240" y="40" width="220" height="80" as="geometry" />
+        </mxCell>
+
+        <!-- 下方:迁移演进 -->
+        <mxCell id="L_mig" value="⑥ 迁移演进时间线 (26 个 migrations)" style="swimlane;startSize=28;fillColor=#f5f5f5;strokeColor=#666666;fontStyle=1;fontSize=11;swimlaneFillColor=#ffffff;" vertex="1" parent="1">
+          <mxGeometry x="60" y="1100" width="1480" height="90" as="geometry" />
+        </mxCell>
+        <mxCell id="mig1" value="001 init · 002 FTS5 · 003-005 media · 006 theme_config · 007 soft_delete" style="text;html=1;align=left;fontSize=10;fillColor=none;strokeColor=none;" vertex="1" parent="L_mig">
+          <mxGeometry x="20" y="30" width="1440" height="20" as="geometry" />
+        </mxCell>
+        <mxCell id="mig2" value="008 user_lang · 009 content_type · 010 page_render · 011 site_url · 012 setup_state · 013 setup_stage" style="text;html=1;align=left;fontSize=10;fillColor=none;strokeColor=none;" vertex="1" parent="L_mig">
+          <mxGeometry x="20" y="50" width="1440" height="20" as="geometry" />
+        </mxCell>
+        <mxCell id="mig3" value="014 plugin_status · 015 plugin_settings · 016/017 refresh_tokens · 018 trigram_fts · 019 api_keys · 020 webhooks · 021 media_conv · 022 token_version · 023-025 tags/labels/categories · 026 scheduled_at" style="text;html=1;align=left;fontSize=10;fillColor=none;strokeColor=none;" vertex="1" parent="L_mig">
+          <mxGeometry x="20" y="70" width="1440" height="20" as="geometry" />
+        </mxCell>
+
+        <!-- 主干边 -->
+        <mxCell id="e1" value="sqlx 查询" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;exitX=1;exitY=0.5;entryX=0;entryY=0.3;strokeColor=#82b366;strokeWidth=2;fontSize=10;" edge="1" parent="1" source="L_pool" target="L_schema">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e2" value="VACUUM INTO" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;exitX=1;exitY=0.3;entryX=0;entryY=0.3;strokeColor=#d6b656;strokeWidth=2;fontSize=10;" edge="1" parent="1" source="L_schema" target="L_backup">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e3" value="触发器同步" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;exitX=0.5;exitY=1;entryX=0.3;entryY=0;strokeColor=#9673a6;dashed=1;fontSize=10;" edge="1" parent="1" source="t_fts" target="L_fts">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e4" value="媒体入库触发" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;exitX=0.5;exitY=1;entryX=0.3;entryY=0;strokeColor=#6c8ebf;dashed=1;fontSize=10;" edge="1" parent="1" source="t_media" target="L_webp">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

@@ -21,7 +21,10 @@ use crate::{
     shared::error::AppResult,
 };
 
-use super::{dns::DnsResolver, domain::Webhook, repository, ssrf::is_private_ip};
+use super::{
+    dns::DnsResolver, domain::Webhook, repository,
+    ssrf::{is_private_ip, ssrf_protection_enabled},
+};
 
 // ── 重试退避常量 ──
 const INITIAL_DELAY_SECONDS_FOR_WEBHOOK_RETRY: u64 = 5;
@@ -333,9 +336,10 @@ async fn try_send_webhook(
         .await
         .map_err(|e| format!("DNS resolution failed: {}", e))?;
 
+    // test-mode 下放行内网地址，使集成测试能向 localhost 完成端到端投递
     let safe_addr = addrs
         .into_iter()
-        .find(|addr| !is_private_ip(&addr.ip()))
+        .find(|addr| !ssrf_protection_enabled() || !is_private_ip(&addr.ip()))
         .ok_or_else(|| {
             format!(
                 "SSRF prevention: domain '{}' resolved exclusively to private/internal IPs at delivery time",
@@ -529,6 +533,10 @@ mod tests {
     // ── SSRF DNS 重绑定测试 ──
 
     /// Mock 返回内网 IP 时，try_send_webhook 应拒绝（SSRF 拦截）。
+    ///
+    /// 仅在未启用 `test-mode` 时运行：该 feature 会关闭 SSRF 强制检查、
+    /// 放行内网地址以便集成测试端到端投递，此时拦截断言不成立。
+    #[cfg(not(feature = "test-mode"))]
     #[tokio::test]
     async fn ssrf_blocks_mock_resolved_private_ip() {
         let resolver = MockResolver {
@@ -546,6 +554,9 @@ mod tests {
     }
 
     /// Mock 返回链路本地 IP（169.254.x.x）同样应被 SSRF 拦截。
+    ///
+    /// 仅在未启用 `test-mode` 时运行，原因同 `ssrf_blocks_mock_resolved_private_ip`。
+    #[cfg(not(feature = "test-mode"))]
     #[tokio::test]
     async fn ssrf_blocks_link_local_ip() {
         let resolver = MockResolver {
@@ -563,6 +574,9 @@ mod tests {
     }
 
     /// Mock 返回 127.0.0.1 应被 SSRF 拦截。
+    ///
+    /// 仅在未启用 `test-mode` 时运行，原因同 `ssrf_blocks_mock_resolved_private_ip`。
+    #[cfg(not(feature = "test-mode"))]
     #[tokio::test]
     async fn ssrf_blocks_loopback_ip() {
         let resolver = MockResolver {

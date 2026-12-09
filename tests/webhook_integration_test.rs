@@ -1,3 +1,8 @@
+// 本文件的端到端投递需要向 localhost 发送 webhook，而 SSRF 防护默认拒绝
+// 内网地址。因此仅在 `test-mode`（关闭 SSRF 强制检查）下运行。
+// SSRF 防护本身由 tests/webhook_ssrf_test.rs 在未启用 test-mode 时覆盖。
+#![cfg(feature = "test-mode")]
+
 use colophon::serve;
 use std::time::Duration;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};

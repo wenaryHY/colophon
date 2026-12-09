@@ -167,6 +167,27 @@ export function getQueryClient(): QueryClient {
   return _queryClient;
 }
 
+// ── Post Revisions API ──
+
+export async function listRevisions(postId: string) {
+  return apiData<import('../types').RevisionSummary[]>(
+    `${API_PREFIX}/admin/posts/${postId}/revisions`
+  );
+}
+
+export async function getRevision(postId: string, revisionId: string) {
+  return apiData<import('../types').Revision>(
+    `${API_PREFIX}/admin/posts/${postId}/revisions/${revisionId}`
+  );
+}
+
+export async function restoreRevision(postId: string, revisionId: string) {
+  return apiData<import('../types').AdminPost>(
+    `${API_PREFIX}/admin/posts/${postId}/revisions/${revisionId}/restore`,
+    { method: 'POST' }
+  );
+}
+
 // ── MediaCategory API ──
 
 export async function listMediaCategories() {

@@ -69,5 +69,12 @@ jobs:
           restore-keys: |
             ${{ runner.os }}-cargo-test-
       
-      - name: Run tests
+      # 两种模式都必须跑：
+      # - 默认模式：SSRF 防护真实开启，运行 SSRF 防护集成测试（拒绝内网地址）。
+      # - test-mode：放行 localhost 投递，运行 webhook 端到端集成测试。
+      # 两个集成测试文件通过 cfg 互反门控，各自只在有意义的模式下运行。
+      - name: Run tests (SSRF protection enabled)
         run: cargo test --workspace
+
+      - name: Run tests (test-mode, localhost webhook allowed)
+        run: cargo test --workspace --features test-mode

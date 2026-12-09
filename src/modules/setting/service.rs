@@ -29,6 +29,7 @@ const ALLOWED_SETTINGS: &[&str] = &[
     "active_theme",
     "theme_default_mode",
     "site_timezone",
+    "post_revision_max_count",
 ];
 
 pub async fn list_settings(state: Arc<AppState>) -> AppResult<Vec<SettingItem>> {
@@ -78,6 +79,8 @@ fn normalize_setting_value(key: &str, value: &str) -> AppResult<String> {
         "trash_cleanup_hour" => normalize_i64_range(value, key, 0, 23),
         "trash_cleanup_minute" => normalize_i64_range(value, key, 0, 59),
         "site_timezone" => normalize_timezone(value),
+        // 0 表示不限制；上限 100 以控制单篇文章的快照体积
+        "post_revision_max_count" => normalize_i64_range(value, key, 0, 100),
         _ => Ok(value.trim().to_string()),
     }
 }
