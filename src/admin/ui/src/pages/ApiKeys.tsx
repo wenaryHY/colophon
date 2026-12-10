@@ -256,7 +256,7 @@ export default function ApiKeys() {
                         borderRadius: 'var(--radius-full)',
                         border: 'none',
                         background: 'var(--md-surface-container-low)',
-                        color: '#6b7280',
+                        color: 'var(--md-on-surface-variant)',
                         cursor: 'pointer',
                         transition: 'all 0.15s ease',
                       }}
@@ -266,7 +266,7 @@ export default function ApiKeys() {
                       }}
                       onMouseLeave={e => {
                         e.currentTarget.style.background = 'var(--md-surface-container-low)';
-                        e.currentTarget.style.color = '#6b7280';
+                        e.currentTarget.style.color = 'var(--md-on-surface-variant)';
                       }}
                     >
                       <IconPencil size={13} />
@@ -280,7 +280,7 @@ export default function ApiKeys() {
                         borderRadius: 'var(--radius-full)',
                         border: 'none',
                         background: 'var(--md-surface-container-low)',
-                        color: '#6b7280',
+                        color: 'var(--md-on-surface-variant)',
                         cursor: 'pointer',
                         transition: 'all 0.15s ease',
                       }}
@@ -290,7 +290,7 @@ export default function ApiKeys() {
                       }}
                       onMouseLeave={e => {
                         e.currentTarget.style.background = 'var(--md-surface-container-low)';
-                        e.currentTarget.style.color = '#6b7280';
+                        e.currentTarget.style.color = 'var(--md-on-surface-variant)';
                       }}
                     >
                       <IconTrash2 size={13} />

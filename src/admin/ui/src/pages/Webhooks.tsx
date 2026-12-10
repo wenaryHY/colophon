@@ -248,8 +248,8 @@ function DeliveriesPanel({
                     borderRadius: 'var(--radius-full)',
                     fontSize: '11px',
                     fontWeight: 600,
-                    background: delivery.success ? '#dcfce7' : '#fef2f2',
-                    color: delivery.success ? '#16a34a' : '#dc2626',
+                    background: delivery.success ? 'var(--success-50)' : 'var(--danger-50)',
+                    color: delivery.success ? 'var(--success-700)' : 'var(--danger-700)',
                   }}>
                     {delivery.success ? t('webhookStatusSuccess') : t('webhookStatusFailed')}
                   </span>

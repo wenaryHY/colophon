@@ -205,7 +205,7 @@ export default function Categories() {
                       transition: 'all 0.15s ease',
                     }}
                   >
-                    {selectedIds.size === items.length && items.length > 0 && <IconCheck size={12} color="#fff" />}
+                    {selectedIds.size === items.length && items.length > 0 && <IconCheck size={12} color="var(--primary-foreground)" />}
                   </button>
                 </th>
                 <th style={TH}>{t('categoryName')}</th>
@@ -234,7 +234,7 @@ export default function Categories() {
                           transition: 'all 0.15s ease',
                         }}
                       >
-                        {isSelected && <IconCheck size={12} color="#fff" />}
+                        {isSelected && <IconCheck size={12} color="var(--primary-foreground)" />}
                       </button>
                     </td>
                     <td style={{ ...TD, fontWeight: 600 }}>{esc(cat.name)}</td>

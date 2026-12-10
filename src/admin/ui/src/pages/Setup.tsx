@@ -188,7 +188,7 @@ export default function Setup() {
       <style>{`
         .setup-wrapper {
           min-height: 100vh;
-          background: linear-gradient(180deg, rgba(249,115,22,0.08) 0%, rgba(255,255,255,0.92) 30%, var(--md-background) 100%);
+          background: var(--md-background);
           padding: 32px 20px 48px;
           display: flex;
           justify-content: center;
@@ -198,21 +198,19 @@ export default function Setup() {
         }
         .setup-bg-decor1 {
           position: absolute; top: -120px; left: -90px; width: 360px; height: 360px; border-radius: 50%;
-          background: radial-gradient(circle, rgba(249,115,22,0.15) 0%, transparent 72%);
+          background: radial-gradient(circle, rgba(249,115,22,0.10) 0%, transparent 72%);
         }
         .setup-bg-decor2 {
           position: absolute; bottom: -120px; right: -120px; width: 420px; height: 420px; border-radius: 50%;
-          background: radial-gradient(circle, rgba(251,191,36,0.12) 0%, transparent 74%);
+          background: radial-gradient(circle, rgba(251,191,36,0.08) 0%, transparent 74%);
         }
         
         .md3-card {
           width: min(960px, 100%);
-          background: rgba(255,255,255,0.85);
+          background: var(--card);
           border-radius: var(--radius-lg);
-          box-shadow: 0 12px 48px rgba(15, 23, 42, 0.08);
-          backdrop-filter: blur(24px);
-          -webkit-backdrop-filter: blur(24px);
-          border: 1px solid rgba(255,255,255,0.6);
+          box-shadow: 0 12px 36px rgba(0, 0, 0, 0.14);
+          border: 1px solid var(--border);
           overflow: hidden;
           position: relative;
           z-index: 1;
@@ -220,7 +218,7 @@ export default function Setup() {
         }
         .md3-card:hover {
           transform: translateY(-2px);
-          box-shadow: 0 24px 64px rgba(15, 23, 42, 0.12);
+          box-shadow: 0 20px 48px rgba(0, 0, 0, 0.18);
         }
         .md3-card-completed {
           max-width: 560px;
@@ -228,15 +226,17 @@ export default function Setup() {
         
         .md3-header {
           padding: 40px 36px 34px;
-          background: linear-gradient(135deg, var(--md-primary-container) 0%, #ffe8cc 100%);
+          background: var(--md-primary-container);
           color: var(--md-on-primary-container);
+          border-bottom: 1px solid var(--border);
         }
         .md3-header-top {
           display: flex; justify-content: space-between; gap: 16px; align-items: flex-start; flex-wrap: wrap;
         }
         .md3-badge {
           display: inline-flex; align-items: center; gap: 8px; padding: 6px 12px;
-          border-radius: var(--radius-full); background: rgba(255,255,255,0.5);
+          border-radius: var(--radius-full); background: var(--card);
+          border: 1px solid var(--border);
           font-size: 12px; font-weight: 700; margin-bottom: 16px;
           color: var(--md-on-primary-container);
         }
@@ -245,11 +245,12 @@ export default function Setup() {
         }
         .md3-header-desc {
           margin: 10px 0 0; max-width: 520px; font-size: 14px; line-height: 1.75;
-          color: rgba(124, 45, 18, 0.85);
+          color: var(--md-on-primary-container); opacity: 0.88;
         }
         
         .md3-lang-switcher {
-          display: flex; gap: 4px; background: rgba(255,255,255,0.4);
+          display: flex; gap: 4px; background: var(--card);
+          border: 1px solid var(--border);
           padding: 4px; border-radius: var(--radius-full);
         }
         .md3-lang-btn {
@@ -258,14 +259,13 @@ export default function Setup() {
           transition: all var(--transition-normal);
         }
         .md3-lang-btn.active {
-          background: #fff; color: var(--md-primary);
-          box-shadow: 0 2px 8px rgba(0,0,0,0.05);
+          background: var(--primary); color: var(--primary-foreground);
         }
         .md3-lang-btn:not(.active) {
-          background: transparent; color: var(--md-on-primary-container);
+          background: transparent; color: var(--md-on-surface-variant);
         }
         .md3-lang-btn:not(.active):hover {
-          background: rgba(255,255,255,0.2);
+          background: var(--muted); color: var(--foreground);
         }
         
         .md3-form {
@@ -299,21 +299,34 @@ export default function Setup() {
         .md3-input {
           width: 100%; padding: 13px 16px;
           border-radius: var(--radius-md);
-          border: 1px solid var(--md-outline-variant);
-          background: var(--md-surface-container-lowest);
-          font-size: 14px; color: var(--md-on-surface);
+          border: 1px solid var(--input);
+          background: var(--background);
+          font-size: 14px; color: var(--foreground);
           outline: none; box-sizing: border-box;
           transition: all var(--transition-normal);
           font-family: inherit;
         }
+        .md3-input::placeholder {
+          color: var(--muted-foreground);
+        }
         .md3-input:hover:not(:focus) {
-          border-color: var(--md-outline);
-          background: var(--md-surface-container-low);
+          border-color: var(--muted-foreground);
         }
         .md3-input:focus {
-          border-color: var(--md-primary);
-          box-shadow: 0 0 0 4px var(--md-primary-container);
-          background: #fff;
+          border-color: var(--ring);
+          box-shadow: 0 0 0 3px var(--md-primary-container);
+          background: var(--background);
+        }
+        .md3-input:-webkit-autofill,
+        .md3-input:-webkit-autofill:hover,
+        .md3-input:-webkit-autofill:focus {
+          -webkit-text-fill-color: var(--foreground);
+          box-shadow: 0 0 0 1000px var(--background) inset;
+          transition: background-color 5000s ease-in-out 0s;
+        }
+        select.md3-input option {
+          background: var(--card);
+          color: var(--foreground);
         }
         select.md3-input {
           appearance: none;
@@ -334,7 +347,7 @@ export default function Setup() {
         .md3-btn-primary:not(:disabled):hover {
           transform: translateY(-2px);
           box-shadow: 0 8px 24px rgba(249,115,22,0.3);
-          background: linear-gradient(0deg, rgba(255,255,255,0.1), rgba(255,255,255,0.1)), var(--md-primary);
+          filter: brightness(0.94);
         }
         .md3-btn-primary:not(:disabled):active {
           transform: scale(0.98) translateY(0);

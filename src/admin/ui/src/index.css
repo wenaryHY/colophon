@@ -364,7 +364,7 @@
   --info-foreground:    #0c1e3d;
 
   --border: #2a2a2a;
-  --input:  #000000;
+  --input:  #363636;
   --ring:   #fb923c;
 
   --chart-1: #fb923c;
@@ -408,10 +408,10 @@
   --md-elevation-2:              none;
   --md-elevation-3:              none;
 
-  --success-50:  rgba(74, 222, 128, 0.12);  --success-500: #4ade80;  --success-700: #4ade80;
-  --warning-50:  rgba(253, 224, 71, 0.12);  --warning-500: #fde047;  --warning-700: #fde047;
-  --danger-50:   rgba(248, 113, 113, 0.12); --danger-500: #f87171;   --danger-700: #f87171;
-  --info-50:     rgba(96, 165, 250, 0.12);  --info-500: #60a5fa;     --info-700: #60a5fa;
+  --success-50:  rgba(74, 222, 128, 0.12);  --success-100: rgba(74, 222, 128, 0.20);  --success-500: #4ade80;  --success-600: #4ade80;  --success-700: #4ade80;
+  --warning-50:  rgba(253, 224, 71, 0.12);  --warning-100: rgba(253, 224, 71, 0.20);  --warning-500: #fde047;  --warning-600: #fde047;  --warning-700: #fde047;
+  --danger-50:   rgba(248, 113, 113, 0.12); --danger-100:  rgba(248, 113, 113, 0.20); --danger-500:  #f87171;  --danger-600:  #f87171;  --danger-700:  #f87171;
+  --info-50:     rgba(96, 165, 250, 0.12);  --info-100:    rgba(96, 165, 250, 0.20);  --info-500:    #60a5fa;  --info-600:    #60a5fa;  --info-700:    #60a5fa;
 }
 
 /* ═══════════════════════════════════════
@@ -510,7 +510,8 @@ a:hover {
 .ProseMirror li p { margin: 0; }
 .ProseMirror hr { border: none; border-top: 2px solid var(--md-outline-variant); margin: 2em 0; }
 .ProseMirror a { color: var(--md-primary); text-decoration: underline; }
-.ProseMirror mark { background: #fef08a; color: inherit; padding: 0.1em 0.2em; border-radius: 2px; }
+.ProseMirror mark { background: #fef08a; color: #1c1917; padding: 0.1em 0.2em; border-radius: 2px; }
+.dark .ProseMirror mark { background: rgba(250, 204, 21, 0.28); color: var(--foreground); }
 .ProseMirror p.is-editor-empty:first-child::before { content: attr(data-placeholder); color: var(--md-outline); font-style: italic; pointer-events: none; float: left; height: 0; }
 
 /* ═══════════════════════════════════════
@@ -598,6 +599,13 @@ a:hover {
 .input:focus { border-color: var(--ring); }
 .input:disabled { background: var(--muted); cursor: not-allowed; opacity: 0.6; }
 .input-error { border-color: var(--destructive); }
+.input:-webkit-autofill,
+.input:-webkit-autofill:hover,
+.input:-webkit-autofill:focus {
+  -webkit-text-fill-color: var(--foreground);
+  box-shadow: 0 0 0 1000px var(--background) inset;
+  transition: background-color 5000s ease-in-out 0s;
+}
 
 /* ── 卡片 ── */
 .card {
