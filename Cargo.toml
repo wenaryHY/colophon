@@ -87,8 +87,8 @@ lettre = { version = "0.11", default-features = false, features = [
     "tokio1-rustls-tls",
 ] }
 
-axum-server = { version = "0.7", features = ["tls-rustls"] }
-rustls-acme = { version = "0.12", features = ["axum"] }
+axum-server = { version = "0.8", features = ["tls-rustls"] }
+rustls-acme = { version = "0.15", features = ["axum"] }
 
 rmcp = { version = "0.16.0", features = ["server"] }
 schemars = "0.8.21"

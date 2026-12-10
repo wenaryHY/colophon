@@ -159,7 +159,7 @@ pub async fn serve() -> anyhow::Result<()> {
 
     let app = build_router(state.clone()).await;
 
-    if state.config.acme.enabled {
+    if state.config.effective_tls().mode != config::TlsMode::Off {
         let acme_result = infra::acme::serve(state.clone(), app).await;
         crate::shutdown::run_shutdown_sequence(&state).await;
         acme_result?;
