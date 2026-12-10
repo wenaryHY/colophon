@@ -75,7 +75,8 @@ async function main() {
     await run('npm', ['run', 'build'], { cwd: uiDir, env });
   }
 
-  await run('cargo', ['build', '-p', 'colophon-server', '--bin', 'colophon'], {
+  // The E2E receiver listens on loopback. Release builds do not use test-mode.
+  await run('cargo', ['build', '-p', 'colophon-server', '--bin', 'colophon', '--features', 'test-mode'], {
     cwd: rootDir,
     env,
   });

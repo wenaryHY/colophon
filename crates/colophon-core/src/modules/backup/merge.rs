@@ -119,15 +119,14 @@ async fn validate_sqlite_image_bytes(state: &AppState, db_bytes: &[u8]) -> AppRe
 }
 
 async fn table_names(conn: &mut SqliteConnection, schema: &str) -> AppResult<Vec<String>> {
-    let sql = format!(
+    let rows = sqlx::query(
         "SELECT name
-         FROM pragma_table_list('{}')
-         WHERE type = 'table' AND name NOT LIKE 'sqlite_%'",
-        quote_sqlite_literal(schema)
-    );
-    let rows = sqlx::query(sqlx::AssertSqlSafe(sql.as_str()))
-        .fetch_all(conn)
-        .await?;
+         FROM pragma_table_list
+         WHERE schema = ? AND type = 'table' AND name NOT LIKE 'sqlite_%'",
+    )
+    .bind(schema)
+    .fetch_all(conn)
+    .await?;
     let mut out = Vec::with_capacity(rows.len());
     for row in rows {
         out.push(row.try_get::<String, _>("name")?);
@@ -219,7 +218,7 @@ async fn merge_upsert_table(
     let pk = quote_sqlite_ident(pk_col);
     let sql = format!(
         "INSERT INTO {quoted_table} ({column_list})
-         SELECT {column_list} FROM restore_db.{quoted_table}
+         SELECT {column_list} FROM restore_db.{quoted_table} WHERE 1
          ON CONFLICT({pk}) DO UPDATE
          SET {assignment_list}
          WHERE COALESCE(excluded.\"updated_at\", '') > COALESCE({quoted_table}.\"updated_at\", '')"
@@ -274,6 +273,8 @@ async fn merge_database(state: &AppState, db_bytes: &[u8]) -> AppResult<()> {
         let main_tables = table_names(&mut conn, "main").await?;
         let restore_tables = table_names(&mut conn, "restore_db").await?;
         let restore_set: HashSet<String> = restore_tables.into_iter().collect();
+        let restore_post_tags = main_tables.iter().any(|table| table == "post_tags")
+            && restore_set.contains("post_tags");
 
         for table in main_tables {
             if SYSTEM_SKIP_TABLES.contains(&table.as_str()) {
@@ -293,17 +294,21 @@ async fn merge_database(state: &AppState, db_bytes: &[u8]) -> AppResult<()> {
             }
 
             match table.as_str() {
-                "post_tags" => {
-                    merge_post_tags(&mut conn).await?;
-                }
+                "post_tags" => {}
                 "settings" => {
                     merge_upsert_table(&mut conn, &table, "key").await?;
+                }
+                "media_blobs" => {
+                    merge_upsert_table(&mut conn, &table, "storage_path").await?;
                 }
                 _ => {
                     // Default strategy: if a table has id + updated_at, treat it as entity upsert table.
                     merge_upsert_table(&mut conn, &table, "id").await?;
                 }
             }
+        }
+        if restore_post_tags {
+            merge_post_tags(&mut conn).await?;
         }
 
         sqlx::query("COMMIT").execute(&mut *conn).await?;
