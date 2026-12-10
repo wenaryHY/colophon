@@ -20,6 +20,8 @@ pub struct AppConfig {
     pub mail: MailConfig,
     #[serde(default)]
     pub acme: AcmeConfig,
+    #[serde(default)]
+    pub tls: TlsConfig,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -229,6 +231,76 @@ impl Default for AcmeConfig {
     }
 }
 
+/// TLS 工作模式
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum TlsMode {
+    /// 不启用 TLS（普通 HTTP，由外部反向代理终止 TLS）
+    #[default]
+    Off,
+    /// 使用内置 ACME（Let's Encrypt）自动申请与续期证书
+    Acme,
+    /// 使用手动提供的 PEM 证书与私钥文件
+    Manual,
+}
+
+/// ACME 质询校验方式
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Deserialize)]
+pub enum AcmeChallenge {
+    /// HTTP-01 质询（通过 `http_port` 的 `/.well-known/acme-challenge/` 响应）
+    #[default]
+    #[serde(rename = "http-01", alias = "http01")]
+    Http01,
+    /// TLS-ALPN-01 质询（直接通过 `https_port` 握手完成）
+    #[serde(rename = "tls-alpn-01", alias = "tls_alpn_01", alias = "tlsalpn01")]
+    TlsAlpn01,
+}
+
+/// 统一 TLS 配置（`[tls]`）。
+///
+/// 推荐替代旧 `[acme]` 配置段；当 `mode = "off"` 且 `[acme].enabled = true` 时，
+/// `AppConfig::effective_tls()` 会自动回退转换 `[acme]` 为 `TlsMode::Acme` + `TlsAlpn01`。
+#[derive(Debug, Clone, Deserialize)]
+pub struct TlsConfig {
+    #[serde(default)]
+    pub mode: TlsMode,
+    #[serde(default)]
+    pub challenge: AcmeChallenge,
+    #[serde(default)]
+    pub domains: Vec<String>,
+    #[serde(default)]
+    pub email: String,
+    #[serde(default = "default_acme_cache_dir")]
+    pub cache_dir: String,
+    #[serde(default)]
+    pub production: bool,
+    #[serde(default)]
+    pub cert_path: String,
+    #[serde(default)]
+    pub key_path: String,
+    #[serde(default = "default_acme_https_port")]
+    pub https_port: u16,
+    #[serde(default = "default_acme_http_port")]
+    pub http_port: u16,
+}
+
+impl Default for TlsConfig {
+    fn default() -> Self {
+        Self {
+            mode: TlsMode::Off,
+            challenge: AcmeChallenge::Http01,
+            domains: Vec::new(),
+            email: String::new(),
+            cache_dir: default_acme_cache_dir(),
+            production: false,
+            cert_path: String::new(),
+            key_path: String::new(),
+            https_port: default_acme_https_port(),
+            http_port: default_acme_http_port(),
+        }
+    }
+}
+
 /// 与 serde 默认值保持一致：配置中缺少 `[mail]` 段时不会退化成 `port = 0`。
 impl Default for MailConfig {
     fn default() -> Self {
@@ -281,9 +353,31 @@ impl AppConfig {
         self.runtime.mode.eq_ignore_ascii_case("production")
     }
 
-    /// cookie 是否加 Secure 标记（独立于 runtime.mode，由 COLOPHON__AUTH__COOKIE_SECURE 控制）
+    /// cookie 是否加 Secure 标记（显式开启或启用任意 TLS 模式时自动为 true）
     pub fn cookie_secure(&self) -> bool {
-        self.auth.cookie_secure
+        self.auth.cookie_secure || self.effective_tls().mode != TlsMode::Off
+    }
+
+    /// 解析最终生效的 TLS 配置：优先读取 `[tls]`，若为 `off` 且旧 `[acme].enabled = true` 则兼容转换。
+    pub fn effective_tls(&self) -> TlsConfig {
+        if self.tls.mode != TlsMode::Off {
+            return self.tls.clone();
+        }
+        if self.acme.enabled {
+            return TlsConfig {
+                mode: TlsMode::Acme,
+                challenge: AcmeChallenge::TlsAlpn01,
+                domains: self.acme.domains.clone(),
+                email: self.acme.email.clone(),
+                cache_dir: self.acme.cache_dir.clone(),
+                production: self.acme.production,
+                cert_path: String::new(),
+                key_path: String::new(),
+                https_port: self.acme.https_port,
+                http_port: self.acme.http_port,
+            };
+        }
+        self.tls.clone()
     }
 
     pub fn load() -> Result<Self> {
@@ -450,5 +544,51 @@ mod tests {
         unsafe {
             std::env::remove_var("COLOPHON__MCP__ENABLED");
         }
+    }
+
+    #[test]
+    #[serial]
+    fn tls_config_defaults_to_off_and_http01() {
+        let config = AppConfig::load().expect("failed to load config");
+        let tls = config.effective_tls();
+        assert_eq!(tls.mode, TlsMode::Off);
+        assert_eq!(tls.challenge, AcmeChallenge::Http01);
+        assert_eq!(tls.https_port, 443);
+        assert_eq!(tls.http_port, 80);
+        assert!(!config.cookie_secure());
+    }
+
+    #[test]
+    #[serial]
+    fn legacy_acme_enabled_maps_to_tls_alpn01_and_secure_cookie() {
+        let mut config = AppConfig::load().expect("failed to load config");
+        config.acme.enabled = true;
+        config.acme.domains = vec!["blog.example.com".to_string()];
+        config.acme.email = "admin@example.com".to_string();
+
+        let tls = config.effective_tls();
+        assert_eq!(tls.mode, TlsMode::Acme);
+        assert_eq!(tls.challenge, AcmeChallenge::TlsAlpn01);
+        assert_eq!(tls.domains, vec!["blog.example.com"]);
+        assert!(config.cookie_secure());
+    }
+
+    #[test]
+    #[serial]
+    fn explicit_tls_mode_overrides_legacy_acme_and_sets_secure_cookie() {
+        unsafe {
+            std::env::set_var("COLOPHON__TLS__MODE", "acme");
+            std::env::set_var("COLOPHON__TLS__CHALLENGE", "http-01");
+        }
+        let config = AppConfig::load().expect("failed to load config");
+        unsafe {
+            std::env::remove_var("COLOPHON__TLS__MODE");
+            std::env::remove_var("COLOPHON__TLS__CHALLENGE");
+        }
+
+        let tls = config.effective_tls();
+        assert_eq!(tls.mode, TlsMode::Acme);
+        assert_eq!(tls.challenge, AcmeChallenge::Http01);
+        assert!(config.cookie_secure());
     }
 }

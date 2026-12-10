@@ -84,6 +84,7 @@ mod tests {
             mcp: McpConfig::default(),
             mail: Default::default(),
             acme: Default::default(),
+            tls: Default::default(),
         };
 
         let (event_tx, _) = tokio::sync::broadcast::channel::<ServerEvent>(256);

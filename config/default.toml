@@ -241,3 +241,43 @@ production = false
 # 环境变量：COLOPHON__ACME__HTTPS_PORT / COLOPHON__ACME__HTTP_PORT
 https_port = 443
 http_port = 80
+
+[tls]
+# 统一 TLS 模式配置（推荐替代上方 [acme]；若 [acme] enabled = true 且此处为 "off"，仍兼容生效）
+# - "off"（默认）：普通 HTTP，由外部反向代理（Nginx / Caddy）终止 TLS
+# - "acme"：内置 Let's Encrypt 自动签发与续期（支持 HTTP-01 / TLS-ALPN-01）
+# - "manual"：加载本地 PEM 证书与私钥（cert_path + key_path）
+# 环境变量：COLOPHON__TLS__MODE
+mode = "off"
+
+# ACME 质询方式（仅 mode = "acme" 时使用）
+# - "http-01"（默认）：通过 http_port 的 /.well-known/acme-challenge/ 完成校验（穿透 Cloudflare 橙色云代理更友好）
+# - "tls-alpn-01"：直接通过 https_port ALPN 校验
+# 环境变量：COLOPHON__TLS__CHALLENGE
+challenge = "http-01"
+
+# 证书域名列表，第一个作为主域名（mode = "acme" 必填）
+# 环境变量：COLOPHON__TLS__DOMAINS
+domains = []
+
+# ACME 账户联系邮箱（mode = "acme" 必填）
+# 环境变量：COLOPHON__TLS__EMAIL
+email = ""
+
+# ACME 证书与账户缓存目录
+# 环境变量：COLOPHON__TLS__CACHE_DIR
+cache_dir = "acme-cache"
+
+# false = Let's Encrypt staging；true = 生产环境受信任证书
+# 环境变量：COLOPHON__TLS__PRODUCTION
+production = false
+
+# 手动证书与私钥 PEM 路径（仅 mode = "manual" 时使用）
+# 环境变量：COLOPHON__TLS__CERT_PATH / COLOPHON__TLS__KEY_PATH
+cert_path = ""
+key_path = ""
+
+# HTTPS / HTTP 监听端口（http_port = 0 表示不额外开启 HTTP 跳转/挑战端口）
+# 环境变量：COLOPHON__TLS__HTTPS_PORT / COLOPHON__TLS__HTTP_PORT
+https_port = 443
+http_port = 80
