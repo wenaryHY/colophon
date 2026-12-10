@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 use std::sync::Arc;
 
-use axum::{extract::State, Json};
+use axum::{Json, extract::State};
 
 use crate::{
     shared::{auth::AdminUser, error::AppResult, response::ApiResponse},

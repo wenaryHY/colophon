@@ -195,8 +195,8 @@ macro_rules! impl_sqlx_for_str_enum {
         impl<'q> sqlx::Encode<'q, sqlx::Sqlite> for $ty {
             fn encode_by_ref(
                 &self,
-                args: &mut Vec<sqlx::sqlite::SqliteArgumentValue<'q>>,
-            ) -> sqlx::encode::IsNull {
+                args: &mut sqlx::sqlite::SqliteArgumentsBuffer,
+            ) -> Result<sqlx::encode::IsNull, sqlx::error::BoxDynError> {
                 <String as sqlx::Encode<sqlx::Sqlite>>::encode(self.to_string(), args)
             }
         }

@@ -8,16 +8,18 @@ const SETUP_ADMIN_PASSWORD: &str = "admin123";
 
 /// 启动测试服务器并等待健康检查通过
 async fn start_server_and_wait_ready(port: u16) -> reqwest::Client {
-    std::env::set_var("COLOPHON__DATABASE__URL", "sqlite::memory:");
-    std::env::set_var("COLOPHON__SERVER__PORT", port.to_string());
-    std::env::set_var(
-        "COLOPHON__STORAGE__UPLOAD_DIR",
-        "target_tmp_test_api_key_uploads",
-    );
-    std::env::set_var(
-        "COLOPHON__THEME__THEME_DIR",
-        "target_tmp_test_api_key_themes",
-    );
+    unsafe {
+        std::env::set_var("COLOPHON__DATABASE__URL", "sqlite::memory:");
+        std::env::set_var("COLOPHON__SERVER__PORT", port.to_string());
+        std::env::set_var(
+            "COLOPHON__STORAGE__UPLOAD_DIR",
+            "target_tmp_test_api_key_uploads",
+        );
+        std::env::set_var(
+            "COLOPHON__THEME__THEME_DIR",
+            "target_tmp_test_api_key_themes",
+        );
+    }
 
     tokio::spawn(async {
         if let Err(e) = serve().await {

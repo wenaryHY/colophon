@@ -28,7 +28,7 @@ where
     }
     sql.push_str(" ORDER BY created_at DESC LIMIT ? OFFSET ?");
 
-    let mut q = sqlx::query_as::<_, MediaItem>(&sql);
+    let mut q = sqlx::query_as::<_, MediaItem>(sqlx::AssertSqlSafe(sql.as_str()));
     if let Some(k) = kind {
         q = q.bind(k);
     }
@@ -64,7 +64,7 @@ where
         sql.push_str(" AND category = ?");
     }
 
-    let mut q = sqlx::query_scalar::<_, i64>(&sql);
+    let mut q = sqlx::query_scalar::<_, i64>(sqlx::AssertSqlSafe(sql.as_str()));
     if let Some(k) = kind {
         q = q.bind(k);
     }

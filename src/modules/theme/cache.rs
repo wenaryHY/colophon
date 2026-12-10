@@ -36,18 +36,18 @@ impl TemplateContextCache {
     ) -> AppResult<TemplateContext> {
         {
             let read_guard = self.entry.read().await;
-            if let Some(entry) = read_guard.as_ref() {
-                if entry.created_at.elapsed() < self.ttl {
-                    return Ok(entry.context.clone());
-                }
+            if let Some(entry) = read_guard.as_ref()
+                && entry.created_at.elapsed() < self.ttl
+            {
+                return Ok(entry.context.clone());
             }
         }
 
         let mut write_guard = self.entry.write().await;
-        if let Some(entry) = write_guard.as_ref() {
-            if entry.created_at.elapsed() < self.ttl {
-                return Ok(entry.context.clone());
-            }
+        if let Some(entry) = write_guard.as_ref()
+            && entry.created_at.elapsed() < self.ttl
+        {
+            return Ok(entry.context.clone());
         }
 
         let context = TemplateContext::from_provider(provider).await?;

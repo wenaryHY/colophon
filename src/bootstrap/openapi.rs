@@ -10,8 +10,8 @@
 //! 编译期会为每个具体类型生成独立的具名 schema。
 
 use utoipa::{
-    openapi::security::{ApiKey, ApiKeyValue, SecurityScheme},
     Modify, OpenApi,
+    openapi::security::{ApiKey, ApiKeyValue, SecurityScheme},
 };
 
 #[derive(OpenApi)]

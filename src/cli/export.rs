@@ -3,8 +3,8 @@
 use std::path::{Path, PathBuf};
 
 use anyhow::{Context, Result};
-use sqlx::sqlite::SqlitePoolOptions;
 use sqlx::SqlitePool;
+use sqlx::sqlite::SqlitePoolOptions;
 
 /// 导出入口：连接数据库 → 查询各表 → 写 JSON → 复制媒体文件。
 pub async fn run(database: PathBuf, output_dir: PathBuf, upload_dir: PathBuf) -> Result<()> {
@@ -61,7 +61,7 @@ fn resolve_path(path: &Path) -> Result<PathBuf> {
 // 使用 SQLite 的 json_object() 直接在数据库层生成 JSON 字符串，
 // 避免 Rust 端枚举/bool 等类型映射问题，同时保持字段顺序可控。
 
-async fn query_json_rows(pool: &SqlitePool, sql: &str) -> Result<Vec<String>> {
+async fn query_json_rows(pool: &SqlitePool, sql: &'static str) -> Result<Vec<String>> {
     let rows: Vec<(String,)> = sqlx::query_as(sql)
         .fetch_all(pool)
         .await

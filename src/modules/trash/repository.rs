@@ -200,12 +200,24 @@ where
     E: sqlx::Executor<'e, Database = sqlx::Sqlite>,
 {
     let sql = match item_type {
-        "post" => "UPDATE posts SET deleted_at = NULL, updated_at = datetime('now') WHERE id = ? AND deleted_at IS NOT NULL",
-        "category" => "UPDATE categories SET deleted_at = NULL, updated_at = datetime('now') WHERE id = ? AND deleted_at IS NOT NULL",
-        "tag" => "UPDATE tags SET deleted_at = NULL, updated_at = datetime('now') WHERE id = ? AND deleted_at IS NOT NULL",
-        "media" => "UPDATE media SET deleted_at = NULL, updated_at = datetime('now') WHERE id = ? AND deleted_at IS NOT NULL",
-        "media_category" => "UPDATE media_categories SET deleted_at = NULL, updated_at = datetime('now') WHERE id = ? AND deleted_at IS NOT NULL",
-        "comment" => "UPDATE comments SET deleted_at = NULL, updated_at = datetime('now') WHERE id = ? AND deleted_at IS NOT NULL",
+        "post" => {
+            "UPDATE posts SET deleted_at = NULL, updated_at = datetime('now') WHERE id = ? AND deleted_at IS NOT NULL"
+        }
+        "category" => {
+            "UPDATE categories SET deleted_at = NULL, updated_at = datetime('now') WHERE id = ? AND deleted_at IS NOT NULL"
+        }
+        "tag" => {
+            "UPDATE tags SET deleted_at = NULL, updated_at = datetime('now') WHERE id = ? AND deleted_at IS NOT NULL"
+        }
+        "media" => {
+            "UPDATE media SET deleted_at = NULL, updated_at = datetime('now') WHERE id = ? AND deleted_at IS NOT NULL"
+        }
+        "media_category" => {
+            "UPDATE media_categories SET deleted_at = NULL, updated_at = datetime('now') WHERE id = ? AND deleted_at IS NOT NULL"
+        }
+        "comment" => {
+            "UPDATE comments SET deleted_at = NULL, updated_at = datetime('now') WHERE id = ? AND deleted_at IS NOT NULL"
+        }
         _ => return Ok(false),
     };
     let result = sqlx::query(sql).bind(id).execute(executor).await?;
@@ -261,7 +273,10 @@ where
             fk = fk_col,
             parent = parent_table,
         );
-        sqlx::query(&sql).bind(&threshold).execute(executor).await?;
+        sqlx::query(sqlx::AssertSqlSafe(sql.as_str()))
+            .bind(&threshold)
+            .execute(executor)
+            .await?;
     }
 
     let mut total_purged: i64 = 0;
@@ -278,7 +293,10 @@ where
             "DELETE FROM {} WHERE deleted_at IS NOT NULL AND deleted_at < datetime('now', ?)",
             table
         );
-        let result = sqlx::query(&sql).bind(&threshold).execute(executor).await?;
+        let result = sqlx::query(sqlx::AssertSqlSafe(sql.as_str()))
+            .bind(&threshold)
+            .execute(executor)
+            .await?;
         total_purged += result.rows_affected() as i64;
     }
     Ok(total_purged)

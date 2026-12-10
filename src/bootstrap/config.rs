@@ -1,4 +1,4 @@
-use anyhow::{bail, Result};
+use anyhow::{Result, bail};
 use serde::Deserialize;
 use std::path::{Path, PathBuf};
 
@@ -368,7 +368,9 @@ mod tests {
     #[serial]
     fn security_fix_m7_auth_config_has_refresh_token_ttl() {
         // 确保环境变量不存在，测试默认值
-        std::env::remove_var("COLOPHON__AUTH__REFRESH_TOKEN_TTL_SECONDS");
+        unsafe {
+            std::env::remove_var("COLOPHON__AUTH__REFRESH_TOKEN_TTL_SECONDS");
+        }
         let config = AppConfig::load().expect("failed to load config");
         // 字段应存在且有默认值
         let ttl = config.auth.refresh_token_ttl_seconds;
@@ -388,7 +390,9 @@ mod tests {
     #[serial]
     fn security_fix_m7_refresh_token_ttl_from_env() {
         // 设置环境变量
-        std::env::set_var("COLOPHON__AUTH__REFRESH_TOKEN_TTL_SECONDS", "86400");
+        unsafe {
+            std::env::set_var("COLOPHON__AUTH__REFRESH_TOKEN_TTL_SECONDS", "86400");
+        }
         let config = AppConfig::load().expect("failed to load config");
         assert_eq!(
             config.auth.refresh_token_ttl_seconds,
@@ -396,7 +400,9 @@ mod tests {
             "refresh_token_ttl_seconds should be overridable via env var"
         );
         // 清理
-        std::env::remove_var("COLOPHON__AUTH__REFRESH_TOKEN_TTL_SECONDS");
+        unsafe {
+            std::env::remove_var("COLOPHON__AUTH__REFRESH_TOKEN_TTL_SECONDS");
+        }
     }
 
     /// MCP config 应默认 disabled,allowed_origins 为空
@@ -404,8 +410,10 @@ mod tests {
     #[serial]
     fn mcp_config_defaults_to_disabled() {
         // 清理可能的环境变量
-        std::env::remove_var("COLOPHON__MCP__ENABLED");
-        std::env::remove_var("COLOPHON__MCP__ALLOWED_ORIGINS");
+        unsafe {
+            std::env::remove_var("COLOPHON__MCP__ENABLED");
+            std::env::remove_var("COLOPHON__MCP__ALLOWED_ORIGINS");
+        }
         let config = AppConfig::load().expect("failed to load config");
         assert!(!config.mcp.enabled, "mcp.enabled should default to false");
         assert!(
@@ -418,13 +426,17 @@ mod tests {
     #[test]
     #[serial]
     fn mcp_config_enabled_via_env() {
-        std::env::set_var("COLOPHON__MCP__ENABLED", "true");
+        unsafe {
+            std::env::set_var("COLOPHON__MCP__ENABLED", "true");
+        }
         let config = AppConfig::load().expect("failed to load config");
         assert!(
             config.mcp.enabled,
             "mcp.enabled should be settable via env var"
         );
         // 清理
-        std::env::remove_var("COLOPHON__MCP__ENABLED");
+        unsafe {
+            std::env::remove_var("COLOPHON__MCP__ENABLED");
+        }
     }
 }

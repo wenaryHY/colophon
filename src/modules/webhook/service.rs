@@ -87,10 +87,10 @@ pub async fn update_webhook(
         .ok_or(AppError::NotFound(format!("Webhook '{}' 未找到", id)))?;
 
     // 校验 name / url 非空
-    if let Some(ref name) = body.name {
-        if name.trim().is_empty() {
-            return Err(AppError::BadRequest("webhook name cannot be empty".into()));
-        }
+    if let Some(ref name) = body.name
+        && name.trim().is_empty()
+    {
+        return Err(AppError::BadRequest("webhook name cannot be empty".into()));
     }
     if let Some(ref url) = body.url {
         if url.trim().is_empty() {

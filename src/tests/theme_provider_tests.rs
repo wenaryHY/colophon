@@ -1,7 +1,7 @@
 #[cfg(test)]
 mod theme_provider_tests {
-    use std::sync::atomic::{AtomicU32, Ordering};
     use std::sync::Arc;
+    use std::sync::atomic::{AtomicU32, Ordering};
     use std::time::Duration;
 
     use async_trait::async_trait;
@@ -9,10 +9,10 @@ mod theme_provider_tests {
     use crate::modules::category::domain::Category;
     use crate::modules::post::domain::PublicPostSummary;
     use crate::modules::tag::domain::Tag;
+    use crate::modules::theme::ThemeConfig;
     use crate::modules::theme::cache::TemplateContextCache;
     use crate::modules::theme::context::TemplateContext;
     use crate::modules::theme::provider::TemplateDataProvider;
-    use crate::modules::theme::ThemeConfig;
     use crate::shared::error::AppResult;
 
     struct MockProvider {

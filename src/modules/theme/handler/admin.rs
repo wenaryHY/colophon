@@ -1,8 +1,8 @@
 use std::sync::Arc;
 
 use axum::{
-    extract::{Multipart, Path, State},
     Json,
+    extract::{Multipart, Path, State},
 };
 
 use crate::{
@@ -15,10 +15,10 @@ use crate::{
 };
 
 use crate::modules::theme::{
+    ThemeManifest,
     domain::ThemeSummary,
     dto::{SaveThemeConfigRequest, ThemeDetailResponse, ThemeUploadResponse},
     service::ThemeService,
-    ThemeManifest,
 };
 
 pub async fn active_theme(

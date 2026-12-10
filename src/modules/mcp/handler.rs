@@ -2,7 +2,7 @@
 
 use crate::modules::mcp::policy::AuthContext;
 use crate::modules::mcp::protocol::{
-    McpProtocolError, McpRequest, McpResponse, MCP_PROTOCOL_VERSION,
+    MCP_PROTOCOL_VERSION, McpProtocolError, McpRequest, McpResponse,
 };
 use crate::modules::mcp::registry::ToolRegistry;
 use crate::modules::mcp::tools::post_tools::PostTool;

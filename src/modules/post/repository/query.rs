@@ -438,7 +438,8 @@ where
         placeholders.join(",")
     );
 
-    let mut query = sqlx::query_as::<_, (String, String, String)>(&sql);
+    let mut query =
+        sqlx::query_as::<_, (String, String, String)>(sqlx::AssertSqlSafe(sql.as_str()));
     for id in post_ids {
         query = query.bind(id);
     }

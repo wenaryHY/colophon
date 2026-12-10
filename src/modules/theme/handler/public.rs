@@ -1,10 +1,10 @@
 use std::sync::Arc;
 
 use axum::{
-    extract::{Path, Query, State},
-    http::{header, HeaderMap, StatusCode},
-    response::{Html, IntoResponse, Redirect, Response},
     Extension,
+    extract::{Path, Query, State},
+    http::{HeaderMap, StatusCode, header},
+    response::{Html, IntoResponse, Redirect, Response},
 };
 use serde::Deserialize;
 
@@ -629,16 +629,17 @@ pub async fn render_post(
 
     // ── Check if this is a page with custom_html render mode → redirect to /pages/:slug ──
     let page_info = crate::modules::post::repository::get_page_by_slug(&state.pool, &slug).await?;
-    if let Some(ref p) = page_info {
-        if p.content_type == ContentType::Page && p.page_render_mode == "custom_html" {
-            tracing::info!(
-                module = "theme",
-                event = "redirect_page_to_custom",
-                slug = %slug,
-                "redirecting /posts/{} to /pages/{}", slug, slug
-            );
-            return Ok(Redirect::temporary(&format!("/pages/{}", slug)).into_response());
-        }
+    if let Some(ref p) = page_info
+        && p.content_type == ContentType::Page
+        && p.page_render_mode == "custom_html"
+    {
+        tracing::info!(
+            module = "theme",
+            event = "redirect_page_to_custom",
+            slug = %slug,
+            "redirecting /posts/{} to /pages/{}", slug, slug
+        );
+        return Ok(Redirect::temporary(&format!("/pages/{}", slug)).into_response());
     }
 
     let post =

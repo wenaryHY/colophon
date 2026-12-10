@@ -13,12 +13,12 @@
 use std::net::{IpAddr, SocketAddr};
 use std::sync::Arc;
 
-use axum::http::{header, HeaderMap, Uri};
-use axum::response::{IntoResponse, Redirect, Response};
 use axum::Router;
+use axum::http::{HeaderMap, Uri, header};
+use axum::response::{IntoResponse, Redirect, Response};
 use futures_util::StreamExt;
-use rustls_acme::caches::DirCache;
 use rustls_acme::AcmeConfig;
+use rustls_acme::caches::DirCache;
 
 use crate::bootstrap::config::AcmeConfig as AcmeSettings;
 use crate::shared::error::{AppError, AppResult};

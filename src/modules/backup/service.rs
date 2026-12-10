@@ -12,7 +12,7 @@ use cron::Schedule;
 use sha2::{Digest, Sha256};
 use sqlx::Row;
 use tokio::fs;
-use zip::{write::SimpleFileOptions, ZipArchive, ZipWriter};
+use zip::{ZipArchive, ZipWriter, write::SimpleFileOptions};
 
 use crate::{
     infra::backup::{BackupStorageBackend, LocalBackupStorage},
@@ -59,7 +59,7 @@ async fn export_consistent_db_snapshot_strict(state: &AppState) -> AppResult<Vec
     let _ = sqlx::query("PRAGMA wal_checkpoint(FULL)")
         .execute(&mut *conn)
         .await;
-    sqlx::query(&vacuum_sql)
+    sqlx::query(sqlx::AssertSqlSafe(vacuum_sql.as_str()))
         .execute(&mut *conn)
         .await
         .map_err(|e| AppError::Anyhow(anyhow::anyhow!("创建一致性数据库快照失败: {e}")))?;
@@ -87,7 +87,10 @@ async fn export_consistent_db_snapshot(state: &AppState) -> AppResult<Vec<u8>> {
         .execute(&mut *conn)
         .await;
 
-    if let Err(err) = sqlx::query(&vacuum_sql).execute(&mut *conn).await {
+    if let Err(err) = sqlx::query(sqlx::AssertSqlSafe(vacuum_sql.as_str()))
+        .execute(&mut *conn)
+        .await
+    {
         tracing::warn!(
             error = ?err,
             "failed to create consistent sqlite snapshot via VACUUM INTO, fallback to raw file read"
@@ -184,14 +187,14 @@ async fn restore_database_file(state: &AppState, db_bytes: &[u8]) -> AppResult<P
     }
 
     // Try to backup current database
-    if fs::try_exists(&state.db_path).await? {
-        if let Err(copy_err) = fs::copy(&state.db_path, &bak_path).await {
-            tracing::warn!(error = ?copy_err, "failed to backup current db during restore");
-            let _ = fs::remove_file(&restore_path).await;
-            return Err(AppError::Anyhow(anyhow::anyhow!(
-                "备份当前数据库失败: {copy_err}"
-            )));
-        }
+    if fs::try_exists(&state.db_path).await?
+        && let Err(copy_err) = fs::copy(&state.db_path, &bak_path).await
+    {
+        tracing::warn!(error = ?copy_err, "failed to backup current db during restore");
+        let _ = fs::remove_file(&restore_path).await;
+        return Err(AppError::Anyhow(anyhow::anyhow!(
+            "备份当前数据库失败: {copy_err}"
+        )));
     }
 
     // Try to replace database file with retries
@@ -264,7 +267,9 @@ async fn validate_sqlite_image_bytes(state: &AppState, db_bytes: &[u8]) -> AppRe
     let mut conn = state.pool.acquire().await?;
 
     let validation_result = async {
-        sqlx::query(&attach_sql).execute(&mut *conn).await?;
+        sqlx::query(sqlx::AssertSqlSafe(attach_sql.as_str()))
+            .execute(&mut *conn)
+            .await?;
         let check_result: String = sqlx::query_scalar("PRAGMA check_db.integrity_check")
             .fetch_one(&mut *conn)
             .await?;
@@ -283,7 +288,7 @@ async fn validate_sqlite_image_bytes(state: &AppState, db_bytes: &[u8]) -> AppRe
             return Err(AppError::BadRequest(format!(
                 "备份数据库镜像不可用（完整性检查失败）: {}",
                 e
-            )))
+            )));
         }
     };
 
@@ -369,8 +374,12 @@ async fn restore_database_logically(state: &AppState, restore_path: &Path) -> Ap
                 name = qname
             );
 
-            sqlx::query(&delete_sql).execute(&mut *conn).await?;
-            sqlx::query(&insert_sql).execute(&mut *conn).await?;
+            sqlx::query(sqlx::AssertSqlSafe(delete_sql.as_str()))
+                .execute(&mut *conn)
+                .await?;
+            sqlx::query(sqlx::AssertSqlSafe(insert_sql.as_str()))
+                .execute(&mut *conn)
+                .await?;
         }
 
         sqlx::query("COMMIT").execute(&mut *conn).await?;
