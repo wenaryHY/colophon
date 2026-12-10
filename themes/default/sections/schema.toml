@@ -1,0 +1,46 @@
+[hero]
+label = "Hero"
+[hero.fields.heading]
+label = "Heading"
+type = "text"
+required = true
+[hero.fields.description]
+label = "Description"
+type = "text"
+
+[post-grid]
+label = "Post grid"
+[post-grid.fields.heading]
+label = "Heading"
+type = "text"
+required = true
+[post-grid.fields.limit]
+label = "Number of posts"
+type = "post_limit"
+required = true
+
+[features]
+label = "Features"
+[features.fields.heading]
+label = "Heading"
+type = "text"
+required = true
+[features.fields.items]
+label = "Items"
+type = "text_list"
+required = true
+
+[cta]
+label = "Call to action"
+[cta.fields.heading]
+label = "Heading"
+type = "text"
+required = true
+[cta.fields.label]
+label = "Link label"
+type = "text"
+required = true
+[cta.fields.url]
+label = "Link URL"
+type = "url"
+required = true

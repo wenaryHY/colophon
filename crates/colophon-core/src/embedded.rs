@@ -32,16 +32,19 @@ pub fn get_default_theme_template(name: &str) -> Option<String> {
     String::from_utf8(file.data.into_owned()).ok()
 }
 
-/// List all UTF-8 template files bundled inside the embedded `default` theme,
-/// returning `(relative_template_name, content)` pairs without the `templates/` prefix.
+/// List the embedded default theme's templates by their loader names.
 #[must_use]
 pub fn list_default_theme_templates() -> Vec<(String, String)> {
     EmbeddedDefaultTheme::iter()
         .filter_map(|path| {
-            let rel = path.strip_prefix("templates/")?.to_string();
+            let rel = if path.starts_with("sections/") && path.ends_with(".html") {
+                path.as_ref()
+            } else {
+                path.strip_prefix("templates/")?
+            };
             let file = EmbeddedDefaultTheme::get(path.as_ref())?;
             let content = String::from_utf8(file.data.into_owned()).ok()?;
-            Some((rel, content))
+            Some((rel.to_string(), content))
         })
         .collect()
 }
