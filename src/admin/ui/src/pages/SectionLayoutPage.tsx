@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiClient } from '../lib/api';
 import { unwrapApiData } from '../api/client';
 import type { components } from '../api/schema';
+import { useParams } from 'react-router-dom';
 import { Button } from '../components/Button';
 import { PageHeader } from '../components/PageHeader';
 import { useToast } from '../contexts/ToastContext';
@@ -12,11 +13,12 @@ type LayoutData = components['schemas']['LayoutEditorData'];
 type Section = components['schemas']['SectionBlock'];
 type EditableSection = Section & { editorId: number };
 
-function LayoutForm({ layout, schema }: LayoutData) {
+function LayoutForm({ layout, schema, pageId }: LayoutData & { pageId?: string }) {
   const { lang, t } = useI18n();
   const toast = useToast();
   const queryClient = useQueryClient();
   const zh = lang === 'zh';
+  const queryKey = ['section-layout', pageId ?? 'home'];
   const [enabled, setEnabled] = useState(layout.enabled);
   const [blocks, setBlocks] = useState<EditableSection[]>(() =>
     layout.blocks.map((block, editorId) => ({ ...block, editorId }))
@@ -27,11 +29,15 @@ function LayoutForm({ layout, schema }: LayoutData) {
   const [previewError, setPreviewError] = useState('');
 
   const save = useMutation({
-    mutationFn: async () => unwrapApiData(await apiClient.PUT('/api/v1/admin/layouts/home', {
-      body: { enabled, blocks: blocks.map(({ type, props }) => ({ type, props })) },
-    })),
+    mutationFn: async () => {
+      const body = { enabled, blocks: blocks.map(({ type, props }) => ({ type, props })) };
+      return pageId
+        ? unwrapApiData(await apiClient.PUT('/api/v1/admin/layouts/pages/{id}', { params: { path: { id: pageId } }, body }))
+        : unwrapApiData(await apiClient.PUT('/api/v1/admin/layouts/home', { body }));
+    },
     onSuccess: (updated) => {
-      queryClient.setQueryData<LayoutData>(['home-layout'], { layout: updated, schema });
+      queryClient.setQueryData<LayoutData>(queryKey, { layout: updated, schema });
+      if (pageId) queryClient.removeQueries({ queryKey: ['post', pageId], exact: true });
       toast(t('saveSuccess'), 'success');
     },
     onError: (error) => toast(error.message, 'error'),
@@ -92,12 +98,12 @@ function LayoutForm({ layout, schema }: LayoutData) {
   return (
     <>
       <PageHeader
-        title={zh ? '首页区块' : 'Homepage sections'}
+        title={pageId ? t('pageLayout') : t('homeLayout')}
         actions={<Button onClick={() => save.mutate()} loading={save.isPending}>{t('save')}</Button>}
       />
       <label>
         <input type="checkbox" checked={enabled} onChange={event => setEnabled(event.target.checked)} />
-        {zh ? '启用首页区块布局' : 'Use sections on the homepage'}
+        {pageId ? t('usePageLayout') : zh ? '启用首页区块布局' : 'Use sections on the homepage'}
       </label>
       <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'start', gap: 16, marginTop: 16 }}>
         <div style={{ flex: '1 1 320px', minWidth: 0 }}>
@@ -182,7 +188,7 @@ function LayoutForm({ layout, schema }: LayoutData) {
           {previewError && <p role="alert">{previewError}</p>}
           <iframe
             sandbox=""
-            title={zh ? '首页区块实时预览' : 'Live homepage section preview'}
+            title={pageId ? t('pageLayoutPreview') : zh ? '首页区块实时预览' : 'Live homepage section preview'}
             srcDoc={`<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data: https:; style-src 'unsafe-inline'"><body>${preview}</body>`}
             style={{ width: '100%', minHeight: 420, border: '1px solid var(--md-outline-variant)', background: 'white' }}
           />
@@ -192,13 +198,16 @@ function LayoutForm({ layout, schema }: LayoutData) {
   );
 }
 
-export default function HomeLayout() {
+export default function SectionLayoutPage() {
+  const { id } = useParams<{ id: string }>();
   const { t } = useI18n();
   const { data, isPending, isError } = useQuery({
-    queryKey: ['home-layout'],
-    queryFn: async () => unwrapApiData(await apiClient.GET('/api/v1/admin/layouts/home')),
+    queryKey: ['section-layout', id ?? 'home'],
+    queryFn: async () => id
+      ? unwrapApiData(await apiClient.GET('/api/v1/admin/layouts/pages/{id}', { params: { path: { id } } }))
+      : unwrapApiData(await apiClient.GET('/api/v1/admin/layouts/home')),
   });
   if (isPending) return <p>{t('loading')}</p>;
   if (isError) return <p role="alert">{t('loadFailed')}</p>;
-  return <LayoutForm {...data} />;
+  return <LayoutForm key={id ?? 'home'} pageId={id} {...data} />;
 }

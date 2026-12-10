@@ -168,7 +168,9 @@ export function usePostEditor(id?: string) {
         content_type: contentType,
         allow_comment: contentType === 'post',
         pinned: false,
-        page_render_mode: renderMode,
+        page_render_mode: isPage && postData?.page_render_mode === 'sections' && !customHtmlFile
+          ? 'sections'
+          : renderMode,
       };
 
       const trimmedSlugOverride = userProvidedSlugOverride.trim();

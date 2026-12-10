@@ -49,6 +49,7 @@ fn normalize_page_render_mode(value: Option<&str>, is_page: bool) -> String {
     }
     match value.unwrap_or("editor") {
         "custom_html" => "custom_html".to_string(),
+        "sections" => "sections".to_string(),
         _ => "editor".to_string(),
     }
 }

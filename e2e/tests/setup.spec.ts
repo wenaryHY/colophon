@@ -236,4 +236,35 @@ test.describe.serial('Colophon Full Acceptance Flow', () => {
     ]);
     await expect(page.getByRole('link', { name: 'Read more' })).toHaveAttribute('href', '/posts');
   });
+
+  test('8. Publish page sections and switch back to the original Markdown', async () => {
+    const created = await page.request.post('/api/v1/admin/posts', {
+      data: {
+        title: 'Layout test page', slug: 'layout-test-page', content_md: 'Original Markdown body',
+        content_type: 'page', status: 'published', visibility: 'public',
+      },
+    });
+    expect(created.ok()).toBe(true);
+    const { data } = await created.json();
+    const endpoint = `/api/v1/admin/layouts/pages/${data.id}`;
+    await page.goto(`/admin/themes/page-layout/${data.id}`);
+    await page.getByLabel('启用页面区块布局').check();
+    await page.getByLabel('添加区块').selectOption('hero');
+    await page.getByRole('group', { name: 'Hero' }).getByLabel('Heading').fill('Published page hero');
+    await expect(page.frameLocator('iframe[title="页面区块实时预览"]').getByRole('heading')).toHaveText('Published page hero');
+
+    const saved = page.waitForResponse(res => res.url().endsWith(endpoint) && res.request().method() === 'PUT');
+    await page.getByRole('button', { name: '保存', exact: true }).click();
+    expect((await saved).ok()).toBe(true);
+    await page.goto('/pages/layout-test-page');
+    await expect(page.getByRole('heading', { name: 'Published page hero' })).toBeVisible();
+    await expect(page.getByText('Original Markdown body')).toHaveCount(0);
+
+    const existing = await page.request.get(endpoint);
+    const { data: { layout } } = await existing.json();
+    const disabled = await page.request.put(endpoint, { data: { ...layout, enabled: false } });
+    expect(disabled.ok()).toBe(true);
+    await page.reload();
+    await expect(page.getByText('Original Markdown body')).toBeVisible();
+  });
 });

@@ -1,6 +1,6 @@
 import { usePostEditor } from '../hooks/usePostEditor';
 import { useState, useEffect, useRef, useCallback } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import { esc, generateSlugPreviewFromTitle } from '../lib/utils';
 import type { Category, Tag } from '../types';
 
@@ -874,6 +874,9 @@ function MobilePostEditor({ id }: { id?: string }) {
         {/* 分隔线 */}
         <div style={{ width: '100%', height: 1, background: 'var(--md-outline-variant)', marginBottom: 24 }} />
 
+        {post?.content_type === 'page' && id && (
+          <Link to={`/themes/page-layout/${id}`} target="_blank" rel="noopener">{t('pageLayout')}</Link>
+        )}
         {/* 页面模式切换（仅页面类型） */}
         {contentType === 'page' && (
           <div style={{
