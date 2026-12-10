@@ -216,6 +216,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/layouts/home": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_home_layout"];
+        put: operations["put_home_layout"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/layouts/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["preview_layout"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/media": {
         parameters: {
             query?: never;
@@ -271,7 +303,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** GET /api/v1/admin/media/{id} — 获取单个媒体项详情（含 conversion_status） */
+        /** GET /api/v1/admin/media/{id} — 获取单个媒体项详情（含 `conversion_status`） */
         get: operations["get_media"];
         put?: never;
         post?: never;
@@ -412,7 +444,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** GET /api/v1/admin/posts/{id}/revisions/{rev_id} — 获取单个修订详情 */
+        /** GET /`api/v1/admin/posts/{id}/revisions/{rev_id`} — 获取单个修订详情 */
         get: operations["get_revision"];
         put?: never;
         post?: never;
@@ -431,7 +463,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** POST /api/v1/admin/posts/{id}/revisions/{rev_id}/restore — 回滚到指定修订 */
+        /** POST /`api/v1/admin/posts/{id}/revisions/{rev_id}/restore` — 回滚到指定修订 */
         post: operations["restore_revision"];
         delete?: never;
         options?: never;
@@ -761,24 +793,6 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /**
-         * GET /api/v1/health — 健康检查端点
-         * @description 用于监控系统检查服务存活状态。无需认证。
-         *     始终返回 200，DB 故障通过 body 表达，避免触发 5xx 告警。
-         *
-         *     # Response
-         *     ```json
-         *     {
-         *       "status": "ok",      // "ok" | "degraded"
-         *       "db": "ok"           // "ok" | "error"
-         *     }
-         *     ```
-         *
-         *     # Example
-         *     ```bash
-         *     curl http://localhost:2000/api/v1/health
-         *     ```
-         */
         get: operations["health_check"];
         put?: never;
         post?: never;
@@ -1031,10 +1045,26 @@ export interface components {
          *     utoipa 5 移除了 `#[aliases]` 支持，泛型 `ApiResponse<T>` 通过 `schemas()` 直接注册
          *     具体实例（如 `ApiResponse<LoginResponseData>`）来生成具名 schema。
          */
+        ApiResponse_LayoutEditorData: {
+            /** Format: int32 */
+            code: number;
+            data?: {
+                layout: components["schemas"]["SectionLayout"];
+                schema: components["schemas"]["BTreeMap"];
+            };
+            message: string;
+            request_id: string;
+        };
+        /**
+         * @description 通用 API 响应包装。
+         *
+         *     utoipa 5 移除了 `#[aliases]` 支持，泛型 `ApiResponse<T>` 通过 `schemas()` 直接注册
+         *     具体实例（如 `ApiResponse<LoginResponseData>`）来生成具名 schema。
+         */
         ApiResponse_LoginResponseData: {
             /** Format: int32 */
             code: number;
-            /** @description 登录/注册响应体：用户信息 + access_token */
+            /** @description 登录/注册响应体：用户信息 + `access_token` */
             data?: {
                 access_token: string;
                 user: components["schemas"]["AuthUserInfo"];
@@ -1228,6 +1258,37 @@ export interface components {
                 /** Format: int64 */
                 revision_number: number;
                 title: string;
+            };
+            message: string;
+            request_id: string;
+        };
+        /**
+         * @description 通用 API 响应包装。
+         *
+         *     utoipa 5 移除了 `#[aliases]` 支持，泛型 `ApiResponse<T>` 通过 `schemas()` 直接注册
+         *     具体实例（如 `ApiResponse<LoginResponseData>`）来生成具名 schema。
+         */
+        ApiResponse_SectionLayout: {
+            /** Format: int32 */
+            code: number;
+            data?: {
+                blocks: components["schemas"]["SectionBlock"][];
+                enabled: boolean;
+            };
+            message: string;
+            request_id: string;
+        };
+        /**
+         * @description 通用 API 响应包装。
+         *
+         *     utoipa 5 移除了 `#[aliases]` 支持，泛型 `ApiResponse<T>` 通过 `schemas()` 直接注册
+         *     具体实例（如 `ApiResponse<LoginResponseData>`）来生成具名 schema。
+         */
+        ApiResponse_SectionPreview: {
+            /** Format: int32 */
+            code: number;
+            data?: {
+                html: string;
             };
             message: string;
             request_id: string;
@@ -1458,7 +1519,7 @@ export interface components {
                  */
                 expires_in_days: number;
                 id: string;
-                /** @description 条目类型：post / category / tag / media / media_category */
+                /** @description 条目类型：post / category / tag / media / `media_category` */
                 item_type: string;
                 /** @description 显示名称（标题或名称） */
                 name: string;
@@ -1532,6 +1593,14 @@ export interface components {
             id: string;
             role: components["schemas"]["Role"];
             username: string;
+        };
+        BTreeMap: {
+            [key: string]: {
+                fields: {
+                    [key: string]: components["schemas"]["SectionField"];
+                };
+                label: string;
+            };
         };
         BackupListResponse: {
             created_at: string;
@@ -1727,6 +1796,10 @@ export interface components {
             /** @description 服务整体状态：`"ok"` | `"degraded"` */
             status: string;
         };
+        LayoutEditorData: {
+            layout: components["schemas"]["SectionLayout"];
+            schema: components["schemas"]["BTreeMap"];
+        };
         LoginRequest: {
             login: string;
             password: string;
@@ -1734,7 +1807,7 @@ export interface components {
             /** @description Cloudflare Turnstile token（前端 widget 回调产生的 token，为空则跳过验证） */
             turnstile_token?: string | null;
         };
-        /** @description 登录/注册响应体：用户信息 + access_token */
+        /** @description 登录/注册响应体：用户信息 + `access_token` */
         LoginResponseData: {
             access_token: string;
             user: components["schemas"]["AuthUserInfo"];
@@ -1952,6 +2025,26 @@ export interface components {
                 [key: string]: Record<string, never>;
             };
         };
+        SectionBlock: {
+            props?: {
+                [key: string]: unknown;
+            };
+            type: string;
+        };
+        SectionField: {
+            label: string;
+            required?: boolean;
+            type: components["schemas"]["SectionFieldKind"];
+        };
+        /** @enum {string} */
+        SectionFieldKind: "text" | "url" | "post_limit" | "text_list";
+        SectionLayout: {
+            blocks: components["schemas"]["SectionBlock"][];
+            enabled: boolean;
+        };
+        SectionPreview: {
+            html: string;
+        };
         SelectOption: {
             label: string;
             value: string;
@@ -2067,7 +2160,7 @@ export interface components {
              */
             expires_in_days: number;
             id: string;
-            /** @description 条目类型：post / category / tag / media / media_category */
+            /** @description 条目类型：post / category / tag / media / `media_category` */
             item_type: string;
             /** @description 显示名称（标题或名称） */
             name: string;
@@ -2539,6 +2632,71 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ApiResponse_Value"];
+                };
+            };
+        };
+    };
+    get_home_layout: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponse_LayoutEditorData"];
+                };
+            };
+        };
+    };
+    put_home_layout: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SectionLayout"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponse_SectionLayout"];
+                };
+            };
+        };
+    };
+    preview_layout: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SectionLayout"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponse_SectionPreview"];
                 };
             };
         };
