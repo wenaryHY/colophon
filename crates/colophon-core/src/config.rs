@@ -273,6 +273,8 @@ fn default_trusted_proxies() -> Vec<String> {
     vec!["127.0.0.1".to_string(), "::1".to_string()]
 }
 
+const EMBEDDED_DEFAULT_CONFIG: &str = include_str!("../../../config/default.toml");
+
 impl AppConfig {
     /// 是否为生产模式（运行时判断，非编译期）
     pub fn is_production(&self) -> bool {
@@ -285,26 +287,19 @@ impl AppConfig {
     }
 
     pub fn load() -> Result<Self> {
-        let default_cfg = if Path::new("config/default.toml").exists() {
-            "config/default".to_string()
-        } else {
-            Path::new(env!("CARGO_MANIFEST_DIR"))
-                .join("../../config/default")
-                .to_string_lossy()
-                .to_string()
-        };
-        let local_cfg = if Path::new("config/local.toml").exists() {
-            "config/local".to_string()
-        } else {
-            Path::new(env!("CARGO_MANIFEST_DIR"))
-                .join("../../config/local")
-                .to_string_lossy()
-                .to_string()
-        };
+        let mut builder = config::Config::builder().add_source(config::File::from_str(
+            EMBEDDED_DEFAULT_CONFIG,
+            config::FileFormat::Toml,
+        ));
 
-        Ok(config::Config::builder()
-            .add_source(config::File::with_name(&default_cfg).required(false))
-            .add_source(config::File::with_name(&local_cfg).required(false))
+        if Path::new("config/default.toml").exists() {
+            builder = builder.add_source(config::File::with_name("config/default"));
+        }
+        if Path::new("config/local.toml").exists() {
+            builder = builder.add_source(config::File::with_name("config/local"));
+        }
+
+        Ok(builder
             .add_source(config::Environment::with_prefix("COLOPHON").separator("__"))
             .set_default("server.host", "0.0.0.0")?
             .set_default("server.port", 2000)?

@@ -14,29 +14,42 @@ impl ThemeService {
         Self { themes_dir }
     }
 
-    /// 扫描主题目录，加载所有主题清单
+    /// 扫描主题目录，加载所有主题清单（若磁盘未覆盖 `default`，补充内置默认主题）
     pub fn scan_themes(&self) -> AppResult<Vec<ThemeManifest>> {
         let mut themes = Vec::new();
 
-        if !self.themes_dir.exists() {
-            return Ok(themes);
+        if self.themes_dir.exists() {
+            for entry in fs::read_dir(&self.themes_dir).map_err(AppError::Io)? {
+                let entry = entry.map_err(AppError::Io)?;
+                let path = entry.path();
+
+                if path.is_dir() {
+                    match self.load_manifest(&path) {
+                        Ok(manifest) => themes.push(manifest),
+                        Err(e) => {
+                            tracing::warn!(
+                                module = "theme",
+                                path = %path.display(),
+                                error = %e,
+                                "failed to load theme manifest, skipping"
+                            );
+                        }
+                    }
+                }
+            }
         }
 
-        for entry in fs::read_dir(&self.themes_dir).map_err(AppError::Io)? {
-            let entry = entry.map_err(AppError::Io)?;
-            let path = entry.path();
-
-            if path.is_dir() {
-                match self.load_manifest(&path) {
-                    Ok(manifest) => themes.push(manifest),
-                    Err(e) => {
-                        tracing::warn!(
-                            module = "theme",
-                            path = %path.display(),
-                            error = %e,
-                            "failed to load theme manifest, skipping"
-                        );
-                    }
+        if !themes.iter().any(|t| t.slug == "default")
+            && let Some(content) = crate::embedded::get_default_theme_manifest_str()
+        {
+            match toml::from_str::<ThemeManifest>(&content) {
+                Ok(manifest) => themes.push(manifest),
+                Err(e) => {
+                    tracing::warn!(
+                        module = "theme",
+                        error = %e,
+                        "failed to parse embedded default theme.toml"
+                    );
                 }
             }
         }
@@ -117,5 +130,21 @@ impl ThemeService {
 
         repository::set_active_theme(pool, slug).await?;
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::ThemeService;
+
+    #[test]
+    fn scan_themes_falls_back_to_embedded_default_when_disk_empty() {
+        let dir = tempfile::tempdir().unwrap();
+        let service = ThemeService::new(dir.path().to_path_buf());
+        let themes = service.scan_themes().unwrap();
+        assert!(
+            themes.iter().any(|t| t.slug == "default"),
+            "embedded default theme should be available even when themes_dir is empty"
+        );
     }
 }

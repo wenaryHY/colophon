@@ -207,7 +207,8 @@ fn validateThemeSlugIsInstalledAndSafeForPreviewRendering(
         return Err(AppError::BadRequest("invalid theme_slug".into()));
     }
     let manifest_path = theme_dir.join(slug).join("theme.toml");
-    if !manifest_path.exists() || !manifest_path.is_file() {
+    let has_disk_theme = manifest_path.exists() && manifest_path.is_file();
+    if !has_disk_theme && slug != "default" {
         return Err(AppError::BadRequest(format!(
             "theme '{}' not found or not installed",
             slug

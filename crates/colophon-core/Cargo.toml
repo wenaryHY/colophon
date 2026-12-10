@@ -25,6 +25,7 @@ aws-config = { workspace = true, optional = true }
 aws-sdk-s3 = { workspace = true, optional = true }
 
 anyhow.workspace = true
+rust-embed.workspace = true
 sqlx.workspace = true
 serde.workspace = true
 serde_json.workspace = true
