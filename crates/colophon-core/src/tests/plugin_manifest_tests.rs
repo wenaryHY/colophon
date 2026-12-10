@@ -66,10 +66,10 @@ version = "0.0.1"
         assert_eq!(manifest.plugin.title, "Hello World");
     }
 
-    // TODO: Wave 3.2 — restore version check logic once Wasm sandbox is in place
     #[test]
-    #[ignore]
     fn version_check_passes_when_host_newer() {
+        use crate::modules::plugin::loader::PluginLoader;
+
         let toml_str = r#"
 [plugin]
 id = "test"
@@ -79,14 +79,15 @@ version = "0.1.0"
 [engine]
 colophon = ">=0.3.0"
 "#;
-        let _manifest: PluginManifest = toml::from_str(toml_str).unwrap();
-        // version check requires PluginLoader which is unavailable until Wave 3.2
+        let manifest: PluginManifest = toml::from_str(toml_str).unwrap();
+        let loader = PluginLoader::new(PathBuf::from("."), "1.0.0");
+        assert!(loader.check_version(&manifest).unwrap());
     }
 
-    // TODO: Wave 3.2 — restore version check logic once Wasm sandbox is in place
     #[test]
-    #[ignore]
     fn version_check_fails_when_host_too_old() {
+        use crate::modules::plugin::loader::PluginLoader;
+
         let toml_str = r#"
 [plugin]
 id = "test"
@@ -94,23 +95,25 @@ title = "T"
 version = "0.1.0"
 
 [engine]
-colophon = ">=0.3.0"
+colophon = ">=1.2.0"
 "#;
-        let _manifest: PluginManifest = toml::from_str(toml_str).unwrap();
-        // version check requires PluginLoader which is unavailable until Wave 3.2
+        let manifest: PluginManifest = toml::from_str(toml_str).unwrap();
+        let loader = PluginLoader::new(PathBuf::from("."), "1.0.0");
+        assert!(!loader.check_version(&manifest).unwrap());
     }
 
-    // TODO: Wave 3.2 — restore version check logic once Wasm sandbox is in place
     #[test]
-    #[ignore]
     fn version_check_passes_with_no_engine_field() {
+        use crate::modules::plugin::loader::PluginLoader;
+
         let toml_str = r#"
 [plugin]
 id = "test"
 title = "T"
 version = "0.1.0"
 "#;
-        let _manifest: PluginManifest = toml::from_str(toml_str).unwrap();
-        // version check requires PluginLoader which is unavailable until Wave 3.2
+        let manifest: PluginManifest = toml::from_str(toml_str).unwrap();
+        let loader = PluginLoader::new(PathBuf::from("."), "0.1.0");
+        assert!(loader.check_version(&manifest).unwrap());
     }
 }
