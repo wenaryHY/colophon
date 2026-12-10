@@ -25,7 +25,7 @@ pub struct AssetManifest {
 impl AssetManifest {
     /// 从编译期嵌入的 JSON 加载 manifest
     pub fn load() -> Self {
-        const MANIFEST_JSON: &str = include_str!("../target/generated/asset-manifest.json");
+        const MANIFEST_JSON: &str = include_str!(concat!(env!("OUT_DIR"), "/asset-manifest.json"));
         let map: HashMap<String, String> = serde_json::from_str(MANIFEST_JSON).unwrap_or_default();
         Self { map }
     }

@@ -54,6 +54,8 @@ target-codex*
 .codebuddy/
 
 # Dev artifacts
+/articles/
+/memories/
 test-*.js
 
 # 主题开发文件(不应随主题发布)

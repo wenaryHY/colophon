@@ -12,8 +12,7 @@ fn main() {
     let manifest_json =
         serde_json::to_string_pretty(&manifest).expect("Failed to serialize asset manifest");
 
-    let out_dir = PathBuf::from("target/generated");
-    fs::create_dir_all(&out_dir).expect("Failed to create target/generated directory");
+    let out_dir = PathBuf::from(std::env::var_os("OUT_DIR").expect("Cargo must set OUT_DIR"));
 
     let manifest_path = out_dir.join("asset-manifest.json");
     let mut file = fs::File::create(&manifest_path).expect("Failed to create asset-manifest.json");
