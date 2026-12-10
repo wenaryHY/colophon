@@ -1,0 +1,12 @@
+[runtime]
+mode = "production"
+
+[auth]
+cookie_secure = true
+
+[tls]
+mode = "acme"
+challenge = "http-01"
+domains = ["blog.example.com"]
+email = "admin@example.com"
+production = true
