@@ -92,7 +92,8 @@ pub async fn serve_upload_static(
         return (StatusCode::FORBIDDEN, "403 Forbidden").into_response();
     }
 
-    let full_path = state.upload_dir.join(&file_path);
+    let normalized_key = file_path.replace('\\', "/");
+    let full_path = state.upload_dir.join(&normalized_key);
     let ext = full_path.extension().and_then(|s| s.to_str()).unwrap_or("");
     let mime = static_mime_type(ext);
 
@@ -101,22 +102,39 @@ pub async fn serve_upload_static(
         .and_then(|v| v.to_str().ok())
         .unwrap_or("");
     let supports_webp = accept_header.contains("image/webp");
-    let webp_path_str = format!("{}.webp", full_path.display());
-    let webp_exists = supports_webp && tokio::fs::metadata(&webp_path_str).await.is_ok();
-
-    if webp_exists && let Ok(d) = tokio::fs::read(&webp_path_str).await {
-        return (
-            [
-                (header::CONTENT_TYPE, "image/webp"),
-                (header::CACHE_CONTROL, "public, max-age=31536000, immutable"),
-            ],
-            d,
-        )
-            .into_response();
+    if supports_webp {
+        let webp_key = format!("{normalized_key}.webp");
+        if let Ok(Some(d)) = state.storage.read(&webp_key).await {
+            return (
+                [
+                    (header::CONTENT_TYPE, "image/webp"),
+                    (header::CACHE_CONTROL, "public, max-age=31536000, immutable"),
+                ],
+                d,
+            )
+                .into_response();
+        }
+        let webp_disk_path = state.upload_dir.join(&webp_key);
+        if let Ok(d) = tokio::fs::read(&webp_disk_path).await {
+            return (
+                [
+                    (header::CONTENT_TYPE, "image/webp"),
+                    (header::CACHE_CONTROL, "public, max-age=31536000, immutable"),
+                ],
+                d,
+            )
+                .into_response();
+        }
     }
 
-    match tokio::fs::read(&full_path).await {
-        Ok(d) => {
+    let storage_bytes = state.storage.read(&normalized_key).await.ok().flatten();
+    let payload = match storage_bytes {
+        Some(d) => Some(d),
+        None => tokio::fs::read(&full_path).await.ok(),
+    };
+
+    match payload {
+        Some(d) => {
             let mut resp = (
                 [
                     (header::CONTENT_TYPE, mime),
@@ -128,7 +146,7 @@ pub async fn serve_upload_static(
             apply_svg_sandbox_csp_if_svg(&mut resp);
             resp
         }
-        Err(_) => {
+        None => {
             let is_image = matches!(ext, "png" | "jpg" | "jpeg" | "gif" | "svg" | "webp");
             if is_image {
                 tracing::warn!(

@@ -1,4 +1,4 @@
-use std::{path::PathBuf, sync::Arc};
+use std::sync::Arc;
 
 use crate::{
     shared::{
@@ -165,15 +165,9 @@ pub async fn upload_media_raw(
             .await?;
 
     let stored_name = format!("{}.{}", uuid::Uuid::new_v4(), ext);
-    let relative_path = PathBuf::from("media").join(&stored_name);
-    let absolute_path = state.upload_dir.join(&relative_path);
-    if let Some(parent) = absolute_path.parent() {
-        tokio::fs::create_dir_all(parent).await?;
-    }
-    tokio::fs::write(&absolute_path, &bytes).await?;
-
-    let storage_path = relative_path.to_string_lossy().replace('\\', "/");
-    let public_url = format!("/uploads/{}", storage_path);
+    let relative_storage_path = format!("media/{}", stored_name);
+    let storage_path = state.storage.save(&bytes, &relative_storage_path).await?;
+    let public_url = state.storage.get_public_url(&storage_path);
 
     // 插入媒体记录
     let media_id = repository::insert_media(
@@ -209,7 +203,7 @@ pub async fn upload_media_raw(
         } else if let Some(tx) = state.converter_send.lock().await.as_ref() {
             let job = crate::modules::media::worker::ConversionJob {
                 media_id: media_id.clone(),
-                source_path: absolute_path.clone(),
+                storage_path: storage_path.clone(),
                 mime_type: mime_type.clone(),
                 file_size: bytes.len() as u64,
             };
@@ -241,10 +235,24 @@ pub async fn delete_media(state: Arc<AppState>, id: &str) -> AppResult<serde_jso
         .await?
         .ok_or(AppError::NotFound(format!("媒体文件 '{}' 未找到", id)))?;
 
-    let absolute_path = state.upload_dir.join(&media.storage_path);
-    if absolute_path.exists() {
-        tokio::fs::remove_file(&absolute_path).await?;
+    state.storage.delete(&media.storage_path).await?;
+    let _ = state
+        .storage
+        .delete(&format!("{}.webp", media.storage_path))
+        .await;
+
+    // 兼容清理遗留在本地 upload_dir 的旧文件（如未迁移的历史文件）
+    let legacy_path = state.upload_dir.join(&media.storage_path);
+    if legacy_path.exists() {
+        let _ = tokio::fs::remove_file(&legacy_path).await;
     }
+    let legacy_webp = state
+        .upload_dir
+        .join(format!("{}.webp", media.storage_path));
+    if legacy_webp.exists() {
+        let _ = tokio::fs::remove_file(&legacy_webp).await;
+    }
+
     repository::delete_media(&state.pool, id).await?;
     deleted_json()
 }

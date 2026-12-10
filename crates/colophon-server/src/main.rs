@@ -1,6 +1,24 @@
-use clap::{Parser, Subcommand};
+use clap::{Parser, Subcommand, ValueEnum};
+use colophon_core::config::StorageDriver;
 use std::path::PathBuf;
 use tracing_subscriber::{layer::SubscriberExt, util::SubscriberInitExt};
+
+#[derive(Clone, Copy, Debug, ValueEnum)]
+enum CliStorageDriver {
+    Sqlite,
+    Local,
+    S3,
+}
+
+impl From<CliStorageDriver> for StorageDriver {
+    fn from(value: CliStorageDriver) -> Self {
+        match value {
+            CliStorageDriver::Sqlite => StorageDriver::Sqlite,
+            CliStorageDriver::Local => StorageDriver::Local,
+            CliStorageDriver::S3 => StorageDriver::S3,
+        }
+    }
+}
 
 #[derive(Parser)]
 #[command(name = "colophon", about = "A personal blog engine")]
@@ -27,6 +45,36 @@ enum Commands {
     },
     /// 导出 OpenAPI JSON Schema
     Openapi,
+    /// 在不同媒体存储后端（sqlite / local / s3）之间迁移媒体文件
+    MigrateMedia {
+        /// 源存储驱动
+        #[arg(long, value_enum)]
+        from: CliStorageDriver,
+
+        /// 目标存储驱动
+        #[arg(long, value_enum)]
+        to: CliStorageDriver,
+
+        /// SQLite 数据库文件路径
+        #[arg(long, default_value = "colophon.db")]
+        database: PathBuf,
+
+        /// 本地上传目录（用于 local 后端读写）
+        #[arg(long, default_value = "uploads")]
+        upload_dir: PathBuf,
+
+        /// 仅演练统计，不写入目标后端、不删除源对象、不改库
+        #[arg(long, default_value_t = false)]
+        dry_run: bool,
+
+        /// 覆盖目标后端已存在的同路径对象
+        #[arg(long, default_value_t = false)]
+        overwrite: bool,
+
+        /// 迁移校验成功后删除源后端对象
+        #[arg(long, default_value_t = false)]
+        delete_source: bool,
+    },
 }
 
 fn init_tracing() {
@@ -72,6 +120,28 @@ async fn main() -> anyhow::Result<()> {
                 colophon_server::bootstrap::openapi::ApiDoc::openapi().to_pretty_json()?
             );
             Ok(())
+        }
+        Some(Commands::MigrateMedia {
+            from,
+            to,
+            database,
+            upload_dir,
+            dry_run,
+            overwrite,
+            delete_source,
+        }) => {
+            colophon_server::cli::migrate_media::run(
+                from.into(),
+                to.into(),
+                database,
+                upload_dir,
+                colophon_server::cli::migrate_media::MigrateOptions {
+                    dry_run,
+                    overwrite,
+                    delete_source,
+                },
+            )
+            .await
         }
         None => colophon_server::serve().await,
     }

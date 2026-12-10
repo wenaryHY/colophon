@@ -57,6 +57,7 @@ hmac.workspace = true
 extism.workspace = true
 tokio.workspace = true
 tokio-util.workspace = true
+walkdir.workspace = true
 tokio-cron-scheduler.workspace = true
 cron.workspace = true
 notify.workspace = true

@@ -51,6 +51,10 @@ mod tests {
             static_dir: std::path::PathBuf::from("static"),
             theme_dir: std::path::PathBuf::from("themes"),
             admin_dist_dir: std::path::PathBuf::from("admin/dist"),
+            storage: Arc::new(crate::infra::storage::sqlite::SqliteBlobStorage::new(
+                pool.clone(),
+                "/uploads".to_string(),
+            )),
             db_path: db_path.clone(),
             backup_dir: backup_dir.clone(),
             event_tx,
@@ -271,6 +275,10 @@ mod tests {
             static_dir: state.static_dir.clone(),
             theme_dir: state.theme_dir.clone(),
             admin_dist_dir: state.admin_dist_dir.clone(),
+            storage: Arc::new(crate::infra::storage::sqlite::SqliteBlobStorage::new(
+                new_pool.clone(),
+                "/uploads".to_string(),
+            )),
             db_path: state.db_path.clone(),
             backup_dir: state.backup_dir.clone(),
             event_tx: state.event_tx.clone(),
@@ -438,6 +446,10 @@ mod tests {
             static_dir: state.static_dir.clone(),
             theme_dir: state.theme_dir.clone(),
             admin_dist_dir: state.admin_dist_dir.clone(),
+            storage: Arc::new(crate::infra::storage::sqlite::SqliteBlobStorage::new(
+                new_pool.clone(),
+                "/uploads".to_string(),
+            )),
             db_path: state.db_path.clone(),
             backup_dir: state.backup_dir.clone(),
             event_tx: state.event_tx.clone(),
@@ -688,6 +700,10 @@ mod tests {
             static_dir: state.static_dir.clone(),
             theme_dir: state.theme_dir.clone(),
             admin_dist_dir: state.admin_dist_dir.clone(),
+            storage: Arc::new(crate::infra::storage::sqlite::SqliteBlobStorage::new(
+                new_pool.clone(),
+                "/uploads".to_string(),
+            )),
             db_path: state.db_path.clone(),
             backup_dir: state.backup_dir.clone(),
             event_tx: state.event_tx.clone(),

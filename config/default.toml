@@ -64,9 +64,16 @@ cookie_secure = false
 refresh_token_ttl_seconds = 604800
 
 [storage]
-# 上传文件存储目录
+# 媒体存储后端驱动
+# - "sqlite"（默认）：媒体存入 SQLite `media_blobs` 表，配合单库备份做到真单文件迁移/备份
+# - "local"：存入本地磁盘 upload_dir 目录
+# - "s3"：存入兼容 S3 的对象存储（需编译时启用 `--features s3`）
+# 环境变量：COLOPHON__STORAGE__DRIVER
+driver = "sqlite"
+
+# 上传文件存储目录（driver = "local" 以及自定义页面 HTML 使用）
 # 相对路径基于当前工作目录
-# 程序启动时自动创建（含子目录 media/ 用于按月归档）
+# 程序启动时自动创建
 # 环境变量：COLOPHON__STORAGE__UPLOAD_DIR
 upload_dir = "uploads"
 
@@ -76,6 +83,17 @@ upload_dir = "uploads"
 # 💡 上传 11MB 图片失败？把这个值改成 20 并重启服务
 # 环境变量：COLOPHON__STORAGE__MAX_UPLOAD_SIZE_MB
 max_upload_size_mb = 10
+
+[storage.s3]
+# S3 / Cloudflare R2 / MinIO 媒体存储配置（仅 driver = "s3" 且开启 feature s3 时使用）
+bucket = ""
+region = "us-east-1"
+endpoint = ""
+prefix = ""
+access_key_id = ""
+secret_access_key = ""
+public_url = ""
+force_path_style = false
 
 [media]
 # 是否启用 WebP 异步转换（关闭后所有图片保持原始格式）

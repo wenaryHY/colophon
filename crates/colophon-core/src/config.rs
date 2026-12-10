@@ -61,11 +61,53 @@ pub struct AuthConfig {
     pub refresh_token_ttl_seconds: Option<u64>,
 }
 
+/// 媒体存储后端驱动类型
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum StorageDriver {
+    /// SQLite BLOB 存储（默认：媒体存入 `media_blobs` 表，实现真单文件备份）
+    #[default]
+    Sqlite,
+    /// 本地文件系统存储（写入 `storage.upload_dir` 目录）
+    Local,
+    /// 兼容 S3 的对象存储（需要开启 Cargo feature `s3` 编译）
+    S3,
+}
+
+/// S3 / R2 / MinIO 媒体存储配置（`[storage.s3]`）
+#[derive(Debug, Clone, Default, Deserialize)]
+pub struct S3StorageConfig {
+    #[serde(default)]
+    pub bucket: String,
+    #[serde(default = "default_s3_region")]
+    pub region: String,
+    #[serde(default)]
+    pub endpoint: String,
+    #[serde(default)]
+    pub prefix: String,
+    #[serde(default)]
+    pub access_key_id: String,
+    #[serde(default)]
+    pub secret_access_key: String,
+    #[serde(default)]
+    pub public_url: String,
+    #[serde(default)]
+    pub force_path_style: bool,
+}
+
+fn default_s3_region() -> String {
+    "us-east-1".to_string()
+}
+
 #[derive(Debug, Clone, Deserialize)]
 pub struct StorageConfig {
+    #[serde(default)]
+    pub driver: StorageDriver,
     pub upload_dir: String,
     pub max_upload_size_mb: u64,
     pub static_dir: String,
+    #[serde(default)]
+    pub s3: S3StorageConfig,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -405,6 +447,7 @@ impl AppConfig {
             .set_default("auth.turnstile_site_key", "")?
             .set_default("auth.cookie_secure", false)?
             .set_default("auth.refresh_token_ttl_seconds", 604800)?
+            .set_default("storage.driver", "sqlite")?
             .set_default("storage.upload_dir", "uploads")?
             .set_default("storage.max_upload_size_mb", 10)?
             .set_default("storage.static_dir", "static")?
