@@ -8,6 +8,7 @@ import { useToast } from '../contexts/ToastContext';
 import { useI18n } from '../i18n';
 import { useNavigate } from 'react-router-dom';
 import { useResponsive } from '../hooks/useResponsive';
+import { useTheme } from '../themes/ThemeContext';
 
 type Tab = 'login' | 'register';
 
@@ -17,6 +18,7 @@ export default function Login() {
   const toast = useToast();
   const { t, lang, setLang } = useI18n();
   const { isMobile } = useResponsive();
+  const { theme } = useTheme();
 
   const [loginValue, setLoginValue] = useState('');
   const [loginPassword, setLoginPassword] = useState('');
@@ -76,7 +78,7 @@ export default function Login() {
       }
       widgetId = turnstileWidget.render('#turnstile-widget', {
         sitekey,
-        theme: 'dark',
+        theme,
         callback: (token: string) => {
           if (!cancelled) {
             turnstileRef.current = token;
@@ -104,7 +106,7 @@ export default function Login() {
       turnstileRef.current = null;
       setTurnstileReady(false);
     };
-  }, [turnstileSiteKey]);
+  }, [turnstileSiteKey, theme]);
 
   const { data: setupStatus, isLoading: setupLoading } = useQuery({
     queryKey: ['setup-status'],
@@ -304,6 +306,7 @@ export default function Login() {
       <div
         style={{
           background: 'var(--md-surface-container-lowest)',
+          border: '1px solid var(--border)',
           borderRadius: 'var(--radius-xl)',
           boxShadow: 'var(--elevation-2)',
           width: isMobile ? 'calc(100vw - 32px)' : '420px',
@@ -313,9 +316,9 @@ export default function Login() {
           overflow: 'hidden',
         }}
       >
-        {/* 渐变品牌区 — 使用 MD3 primary 变量 */}
+        {/* 渐变品牌区 */}
         <div style={{
-          background: 'linear-gradient(135deg, var(--md-primary) 0%, var(--md-primary) 60%, var(--md-primary-container) 100%)',
+          background: 'linear-gradient(135deg, #c2410c 0%, #ea580c 100%)',
           padding: '40px 32px 36px',
           textAlign: 'center',
           position: 'relative',
@@ -341,7 +344,7 @@ export default function Login() {
           </div>
           {/* 标题 — Manrope 字体 */}
           <h1 style={{ color: '#ffffff', fontSize: '22px', fontWeight: 800, margin: 0, letterSpacing: '-0.5px', lineHeight: 1.15, fontFamily: "'Manrope', sans-serif" }}>{t('title')}</h1>
-          <p style={{ color: 'rgba(255,255,255,0.7)', fontSize: '13px', marginTop: '6px', fontWeight: 500 }}>{t('subtitle')}</p>
+          <p style={{ color: 'rgba(255,255,255,0.88)', fontSize: '13px', marginTop: '6px', fontWeight: 500 }}>{t('subtitle')}</p>
         </div>
 
         {/* Tab 切换 — MD3: surface-container 背景, surface-container-lowest 活跃 pill, no border/shadow */}

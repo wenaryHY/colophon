@@ -89,7 +89,7 @@ export default function MobileEditorToolbar({
   return (
     <div style={{
       position: 'relative', zIndex: 20,
-      background: 'rgba(255, 248, 246, 0.92)',
+      background: 'color-mix(in srgb, var(--card) 92%, transparent)',
       backdropFilter: 'blur(20px)', WebkitBackdropFilter: 'blur(20px)',
       borderTop: '1px solid var(--md-outline-variant)',
       boxShadow: 'var(--md-elevation-2)',

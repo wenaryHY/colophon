@@ -241,7 +241,7 @@ export default function Tags() {
                   flexShrink: 0,
                 }}
               >
-                {selectedIds.size === items.length && <IconCheck size={12} color="#fff" />}
+                {selectedIds.size === items.length && <IconCheck size={12} color="var(--primary-foreground)" />}
               </button>
               <span style={{ fontSize: '12px', color: 'var(--md-outline)' }}>
                 {selectedIds.size > 0 ? format('selectedCount', { count: selectedIds.size }) : t('selectAll')}
@@ -293,7 +293,7 @@ export default function Tags() {
                         padding: 0, flexShrink: 0,
                       }}
                     >
-                      {isSelected && <IconCheck size={10} color="#fff" />}
+                      {isSelected && <IconCheck size={10} color="var(--primary-foreground)" />}
                     </button>
 
                     {/* 标签名 */}
@@ -312,7 +312,7 @@ export default function Tags() {
                         title={t('editTag')}
                         style={{
                           ...iconBtn,
-                          color: '#6b7280',
+                          color: 'var(--md-on-surface-variant)',
                         }}
                         onMouseEnter={(e: React.MouseEvent<HTMLButtonElement>) => {
                           e.currentTarget.style.background = 'var(--md-surface-container)';
@@ -321,7 +321,7 @@ export default function Tags() {
                         }}
                         onMouseLeave={(e: React.MouseEvent<HTMLButtonElement>) => {
                           e.currentTarget.style.background = 'var(--md-surface-container-low)';
-                          e.currentTarget.style.color = '#6b7280';
+                          e.currentTarget.style.color = 'var(--md-on-surface-variant)';
                           e.currentTarget.style.transform = 'scale(1)';
                         }}
                       ><IconPencil size={13} /></button>
@@ -330,7 +330,7 @@ export default function Tags() {
                         title={t('deleteTag')}
                         style={{
                           ...iconBtn,
-                          color: '#6b7280',
+                          color: 'var(--md-on-surface-variant)',
                         }}
                         onMouseEnter={(e: React.MouseEvent<HTMLButtonElement>) => {
                           e.currentTarget.style.background = 'var(--md-surface-container)';
@@ -339,7 +339,7 @@ export default function Tags() {
                         }}
                         onMouseLeave={(e: React.MouseEvent<HTMLButtonElement>) => {
                           e.currentTarget.style.background = 'var(--md-surface-container-low)';
-                          e.currentTarget.style.color = '#6b7280';
+                          e.currentTarget.style.color = 'var(--md-on-surface-variant)';
                           e.currentTarget.style.transform = 'scale(1)';
                         }}
                       ><IconTrash2 size={13} /></button>

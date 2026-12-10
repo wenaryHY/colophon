@@ -478,7 +478,7 @@ export default function Posts() {
                     }}
                   >
                     {selectedIds.size === posts.length && posts.length > 0 && (
-                      <IconCheck size={12} color="#fff" />
+                      <IconCheck size={12} color="var(--primary-foreground)" />
                     )}
                   </button>
                 </th>
@@ -515,7 +515,7 @@ export default function Posts() {
                           transition: 'all var(--transition-fast)',
                         }}
                       >
-                        {isSelected && <IconCheck size={12} color="#fff" />}
+                        {isSelected && <IconCheck size={12} color="var(--primary-foreground)" />}
                       </button>
                     </td>
                     <td style={{ ...T.td }}>

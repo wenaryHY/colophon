@@ -262,7 +262,7 @@ function BottomToolbar({
   return (
     <div style={{
       position: 'relative', zIndex: 20,
-      background: 'rgba(255, 248, 246, 0.92)',
+      background: 'color-mix(in srgb, var(--card) 92%, transparent)',
       backdropFilter: 'blur(20px)', WebkitBackdropFilter: 'blur(20px)',
       borderTop: '1px solid var(--md-outline-variant)',
       boxShadow: 'var(--md-elevation-2)',
@@ -962,7 +962,7 @@ export default function PostEditorMobile() {
       <header style={{
         display: 'flex', alignItems: 'center', justifyContent: 'space-between',
         height: 44, minHeight: 44, padding: '0 12px',
-        background: 'rgba(255, 248, 246, 0.75)',
+        background: 'color-mix(in srgb, var(--card) 85%, transparent)',
         backdropFilter: 'blur(16px)', WebkitBackdropFilter: 'blur(16px)',
         borderBottom: '1px solid var(--md-outline-variant)',
         position: 'sticky', top: 0, zIndex: 30, userSelect: 'none',

@@ -372,7 +372,7 @@ export default function CommentsV2() {
                       justifyContent: 'center',
                     }}
                   >
-                    {selectedIds.size === items.length && items.length > 0 && <IconCheck size={12} color="#fff" />}
+                    {selectedIds.size === items.length && items.length > 0 && <IconCheck size={12} color="var(--primary-foreground)" />}
                   </button>
                 </th>
                 <th style={TH}>{t('userLabel')}</th>
@@ -410,7 +410,7 @@ export default function CommentsV2() {
                             justifyContent: 'center',
                           }}
                         >
-                          {isSelected && <IconCheck size={12} color="#fff" />}
+                          {isSelected && <IconCheck size={12} color="var(--primary-foreground)" />}
                         </button>
                       </td>
 
