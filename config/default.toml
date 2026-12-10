@@ -162,3 +162,82 @@ enabled = false
 # 示例：["https://colophon.example.com", "https://admin.example.com"]
 # 环境变量：COLOPHON__MCP__ALLOWED_ORIGINS（逗号分隔）
 allowed_origins = []
+
+[mail]
+# 邮件通知（SMTP）
+# 默认关闭：未配置 SMTP 时所有发送调用都是空操作，不影响服务启动
+# 环境变量：COLOPHON__MAIL__ENABLED
+enabled = false
+
+# SMTP 服务器地址
+# 环境变量：COLOPHON__MAIL__HOST
+host = ""
+
+# SMTP 端口
+# - 587 = STARTTLS（默认，推荐）
+# - 465 = 隐式 TLS
+# - 25  = 不加密（不推荐）
+# 环境变量：COLOPHON__MAIL__PORT
+port = 587
+
+# SMTP 用户名（多数服务商为完整邮箱地址）
+# 环境变量：COLOPHON__MAIL__USERNAME
+username = ""
+
+# SMTP 密码或应用专用密码
+# 建议通过环境变量注入，不要写在配置文件
+# 环境变量：COLOPHON__MAIL__PASSWORD
+password = ""
+
+# 发件地址
+# 为空时即使 enabled = true 也会跳过发送
+# 环境变量：COLOPHON__MAIL__FROM_ADDRESS
+from_address = ""
+
+# 发件人显示名
+# 环境变量：COLOPHON__MAIL__FROM_NAME
+from_name = "Colophon"
+
+# 传输加密方式
+# - "starttls"（默认）：端口 587
+# - "tls"：端口 465
+# - "none"：不加密，仅限本机或内网可信 SMTP
+# 环境变量：COLOPHON__MAIL__ENCRYPTION
+encryption = "starttls"
+
+# 单个 SMTP 请求超时（秒）
+# 环境变量：COLOPHON__MAIL__TIMEOUT_SECONDS
+timeout_seconds = 10
+
+[acme]
+# 内置 ACME（Let's Encrypt）自动 HTTPS
+# 默认关闭：由反向代理（Nginx / Caddy）终止 TLS
+# 启用后 Colophon 自行申请并续期证书，可省去反向代理
+# ⚠️ 443/80 是特权端口，非 root 运行需授予 CAP_NET_BIND_SERVICE
+#     systemd 中加：AmbientCapabilities=CAP_NET_BIND_SERVICE
+# ⚠️ 站点在 Cloudflare 橙色云代理之后时 TLS-ALPN-01 无法穿透，请改用 DNS-01
+# 环境变量：COLOPHON__ACME__ENABLED
+enabled = false
+
+# 证书域名列表，第一个作为主域名
+# 环境变量：COLOPHON__ACME__DOMAINS（逗号分隔）
+domains = []
+
+# ACME 账户联系邮箱（用于证书到期通知）
+# 环境变量：COLOPHON__ACME__EMAIL
+email = ""
+
+# 证书缓存目录
+# 首次申请后会复用，避免频繁申请触发 Let's Encrypt 速率限制
+# 环境变量：COLOPHON__ACME__CACHE_DIR
+cache_dir = "acme-cache"
+
+# false = Let's Encrypt staging（调试用：无速率限制，但证书不被浏览器信任）
+# true  = 生产环境，签发受信任证书
+# 环境变量：COLOPHON__ACME__PRODUCTION
+production = false
+
+# HTTPS / HTTP 监听端口
+# 环境变量：COLOPHON__ACME__HTTPS_PORT / COLOPHON__ACME__HTTP_PORT
+https_port = 443
+http_port = 80
