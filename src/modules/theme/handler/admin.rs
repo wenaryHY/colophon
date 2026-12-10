@@ -31,6 +31,13 @@ pub async fn active_theme(
     )))
 }
 
+#[utoipa::path(
+    get,
+    path = "/api/v1/admin/themes",
+    tag = "admin.themes",
+    responses((status = 200, description = "主题列表", body = ApiResponse<Vec<ThemeSummary>>)),
+    security(("jwt" = []))
+)]
 pub async fn list_themes(
     State(state): State<Arc<AppState>>,
     _admin: AdminUser,
@@ -47,6 +54,14 @@ pub async fn list_themes(
     Ok(Json(ApiResponse::success(summaries)))
 }
 
+#[utoipa::path(
+    post,
+    path = "/api/v1/admin/themes/{slug}/activate",
+    tag = "admin.themes",
+    params(("slug" = String, Path, description = "主题 slug")),
+    responses((status = 200, description = "激活主题", body = ApiResponse<serde_json::Value>)),
+    security(("jwt" = []))
+)]
 pub async fn activate_theme(
     State(state): State<Arc<AppState>>,
     _admin: AdminUser,
@@ -60,6 +75,14 @@ pub async fn activate_theme(
     )))
 }
 
+#[utoipa::path(
+    get,
+    path = "/api/v1/admin/themes/{slug}/detail",
+    tag = "admin.themes",
+    params(("slug" = String, Path, description = "主题 slug")),
+    responses((status = 200, description = "主题详情", body = ApiResponse<ThemeDetailResponse>)),
+    security(("jwt" = []))
+)]
 pub async fn get_theme_detail(
     State(state): State<Arc<AppState>>,
     _admin: AdminUser,
@@ -75,6 +98,15 @@ pub async fn get_theme_detail(
     })))
 }
 
+#[utoipa::path(
+    patch,
+    path = "/api/v1/admin/themes/{slug}/config",
+    tag = "admin.themes",
+    params(("slug" = String, Path, description = "主题 slug")),
+    request_body = SaveThemeConfigRequest,
+    responses((status = 200, description = "保存主题配置", body = ApiResponse<serde_json::Value>)),
+    security(("jwt" = []))
+)]
 pub async fn save_theme_config(
     State(state): State<Arc<AppState>>,
     _admin: AdminUser,
@@ -201,6 +233,14 @@ fn validate_theme_slug_is_safe(slug: &str) -> AppResult<()> {
 }
 
 /// DELETE /api/v1/admin/themes/{slug}
+#[utoipa::path(
+    delete,
+    path = "/api/v1/admin/themes/{slug}",
+    tag = "admin.themes",
+    params(("slug" = String, Path, description = "主题 slug")),
+    responses((status = 200, description = "删除主题", body = ApiResponse<serde_json::Value>)),
+    security(("jwt" = []))
+)]
 pub async fn delete_theme(
     State(state): State<Arc<AppState>>,
     _admin: AdminUser,

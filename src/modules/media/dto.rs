@@ -2,7 +2,7 @@ use serde::Deserialize;
 
 use crate::shared::pagination::PaginationQuery;
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, utoipa::IntoParams)]
 pub struct MediaQuery {
     #[serde(default)]
     pub page: Option<i64>,
@@ -22,17 +22,17 @@ impl MediaQuery {
     }
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, utoipa::ToSchema)]
 pub struct RenameMediaRequest {
     pub name: String,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, utoipa::ToSchema)]
 pub struct UpdateCategoryRequest {
     pub category: Option<String>,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, utoipa::ToSchema)]
 pub struct CreateMediaCategoryRequest {
     pub name: String,
     pub slug: Option<String>,
@@ -42,7 +42,7 @@ pub struct CreateMediaCategoryRequest {
     pub sort_order: Option<i64>,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, utoipa::ToSchema)]
 pub struct UpdateMediaCategoryCrudRequest {
     pub name: Option<String>,
     pub slug: Option<String>,

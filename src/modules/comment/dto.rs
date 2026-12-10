@@ -2,13 +2,13 @@ use serde::Deserialize;
 
 use crate::shared::pagination::PaginationQuery;
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, utoipa::ToSchema)]
 pub struct CreateCommentRequest {
     pub content: String,
     pub parent_id: Option<String>,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, utoipa::IntoParams)]
 pub struct CommentQuery {
     #[serde(default)]
     pub page: Option<i64>,

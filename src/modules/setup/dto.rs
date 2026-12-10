@@ -2,7 +2,7 @@ use serde::{Deserialize, Serialize};
 
 use super::domain::SetupStage;
 
-#[derive(Debug, Serialize)]
+#[derive(Debug, Serialize, utoipa::ToSchema)]
 pub struct SetupStatusResponse {
     pub installed: bool,
     pub stage: SetupStage,
@@ -13,7 +13,7 @@ pub struct SetupStatusResponse {
     pub allow_register: bool,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, utoipa::ToSchema)]
 pub struct SetupInitializeRequest {
     pub site_title: String,
     pub site_description: String,
@@ -26,7 +26,7 @@ pub struct SetupInitializeRequest {
     pub display_name: Option<String>,
 }
 
-#[derive(Debug, Serialize)]
+#[derive(Debug, Serialize, utoipa::ToSchema)]
 pub struct SetupInitializeResponse {
     pub token: String,
     pub redirect_to: String,

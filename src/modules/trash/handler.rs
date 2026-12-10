@@ -13,13 +13,21 @@ use crate::{
 
 use super::service;
 
-#[derive(Deserialize)]
+#[derive(Deserialize, utoipa::IntoParams)]
 pub struct TrashQuery {
     #[serde(rename = "type")]
     pub item_type: Option<String>,
 }
 
 /// GET /api/admin/trash
+#[utoipa::path(
+    get,
+    path = "/api/v1/admin/trash",
+    tag = "admin.trash",
+    params(TrashQuery),
+    responses((status = 200, description = "回收站条目列表", body = ApiResponse<Vec<super::domain::TrashItem>>)),
+    security(("jwt" = []))
+)]
 pub async fn list_trash(
     State(state): State<Arc<AppState>>,
     _admin: AdminUser,
@@ -30,6 +38,17 @@ pub async fn list_trash(
 }
 
 /// POST /api/admin/trash/:type/:id/restore
+#[utoipa::path(
+    post,
+    path = "/api/v1/admin/trash/{item_type}/{id}/restore",
+    tag = "admin.trash",
+    params(
+        ("item_type" = String, Path, description = "条目类型"),
+        ("id" = String, Path, description = "条目 ID")
+    ),
+    responses((status = 200, description = "恢复回收站条目", body = ApiResponse<serde_json::Value>)),
+    security(("jwt" = []))
+)]
 pub async fn restore_item(
     State(state): State<Arc<AppState>>,
     _admin: AdminUser,
@@ -42,6 +61,17 @@ pub async fn restore_item(
 }
 
 /// DELETE /api/admin/trash/:type/:id
+#[utoipa::path(
+    delete,
+    path = "/api/v1/admin/trash/{item_type}/{id}",
+    tag = "admin.trash",
+    params(
+        ("item_type" = String, Path, description = "条目类型"),
+        ("id" = String, Path, description = "条目 ID")
+    ),
+    responses((status = 200, description = "彻底删除条目", body = ApiResponse<serde_json::Value>)),
+    security(("jwt" = []))
+)]
 pub async fn purge_item(
     State(state): State<Arc<AppState>>,
     _admin: AdminUser,
@@ -54,6 +84,13 @@ pub async fn purge_item(
 }
 
 /// POST /api/admin/trash/purge-expired
+#[utoipa::path(
+    post,
+    path = "/api/v1/admin/trash/purge-expired",
+    tag = "admin.trash",
+    responses((status = 200, description = "清理过期条目", body = ApiResponse<serde_json::Value>)),
+    security(("jwt" = []))
+)]
 pub async fn purge_expired(
     State(state): State<Arc<AppState>>,
     _admin: AdminUser,

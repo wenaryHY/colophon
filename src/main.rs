@@ -30,6 +30,8 @@ enum Commands {
         #[command(subcommand)]
         action: SchemaAction,
     },
+    /// 导出 OpenAPI JSON Schema
+    Openapi,
 }
 
 #[derive(Subcommand)]
@@ -94,6 +96,14 @@ async fn main() -> anyhow::Result<()> {
                 project_root,
             } => colophon::cli::schema::generate::run(&project_root, &schema_dir).await,
         },
+        Some(Commands::Openapi) => {
+            use utoipa::OpenApi;
+            println!(
+                "{}",
+                colophon::bootstrap::openapi::ApiDoc::openapi().to_pretty_json()?
+            );
+            Ok(())
+        }
         None => colophon::serve().await,
     }
 }

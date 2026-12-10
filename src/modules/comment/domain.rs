@@ -2,7 +2,7 @@ use crate::modules::post::post_types::ContentType;
 use serde::Serialize;
 use sqlx::FromRow;
 
-#[derive(Debug, Clone, Serialize, FromRow)]
+#[derive(Debug, Clone, Serialize, FromRow, utoipa::ToSchema)]
 pub struct CommentItem {
     pub id: String,
     pub post_id: String,
@@ -16,7 +16,7 @@ pub struct CommentItem {
     pub updated_at: String,
 }
 
-#[derive(Debug, Clone, Serialize, FromRow)]
+#[derive(Debug, Clone, Serialize, FromRow, utoipa::ToSchema)]
 pub struct AdminCommentItem {
     pub id: String,
     pub post_id: String,
