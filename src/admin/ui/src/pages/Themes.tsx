@@ -57,7 +57,7 @@ export default function Themes() {
 
   const deleteMutation = useMutation({
     mutationFn: (slug: string) => deleteTheme(slug),
-    onSuccess: (_data, _slug) => {
+    onSuccess: () => {
       toast(t('deleteThemeSuccess'), 'success');
       getQueryClient().invalidateQueries({ queryKey: ['themes'] });
     },

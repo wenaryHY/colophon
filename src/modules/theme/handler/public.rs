@@ -66,7 +66,7 @@ pub async fn render_home(
     let mut env = engine::build_template_engine(
         &ctx,
         &state.theme_dir,
-        &*plugin_guard,
+        &plugin_guard,
         &state.template_env_cache,
         &state.asset_manifest,
         Some(&current_lang),
@@ -144,7 +144,7 @@ pub async fn render_tags_list(
     let mut env = engine::build_template_engine(
         &ctx,
         &state.theme_dir,
-        &*plugin_guard,
+        &plugin_guard,
         &state.template_env_cache,
         &state.asset_manifest,
         Some(&current_lang),
@@ -236,7 +236,7 @@ pub async fn render_categories_list(
     let mut env = engine::build_template_engine(
         &ctx,
         &state.theme_dir,
-        &*plugin_guard,
+        &plugin_guard,
         &state.template_env_cache,
         &state.asset_manifest,
         Some(&current_lang),
@@ -383,7 +383,7 @@ pub async fn render_search(
     let mut env = engine::build_template_engine(
         &ctx,
         &state.theme_dir,
-        &*plugin_guard,
+        &plugin_guard,
         &state.template_env_cache,
         &state.asset_manifest,
         Some(&current_lang),
@@ -561,7 +561,7 @@ pub async fn render_author_archive(
     let mut env = engine::build_template_engine(
         &ctx,
         &state.theme_dir,
-        &*plugin_guard,
+        &plugin_guard,
         &state.template_env_cache,
         &state.asset_manifest,
         Some(&current_lang),
@@ -726,7 +726,7 @@ pub async fn render_post(
     let mut env = engine::build_template_engine(
         &ctx,
         &state.theme_dir,
-        &*plugin_guard,
+        &plugin_guard,
         &state.template_env_cache,
         &state.asset_manifest,
         Some(&current_lang),
@@ -1111,7 +1111,7 @@ pub async fn render_tag_archive(
     let mut env = engine::build_template_engine(
         &ctx,
         &state.theme_dir,
-        &*plugin_guard,
+        &plugin_guard,
         &state.template_env_cache,
         &state.asset_manifest,
         Some(&current_lang),
@@ -1273,7 +1273,7 @@ pub async fn render_category_archive(
     let mut env = engine::build_template_engine(
         &ctx,
         &state.theme_dir,
-        &*plugin_guard,
+        &plugin_guard,
         &state.template_env_cache,
         &state.asset_manifest,
         Some(&current_lang),
@@ -1345,7 +1345,7 @@ pub async fn render_cookie_policy(
     let mut env = engine::build_template_engine(
         &ctx,
         &state.theme_dir,
-        &*plugin_guard,
+        &plugin_guard,
         &state.template_env_cache,
         &state.asset_manifest,
         Some(&current_lang),
@@ -1413,7 +1413,7 @@ async fn try_render_error_template(
     let mut env = engine::build_template_engine(
         &ctx,
         &state.theme_dir,
-        &*plugin_guard,
+        &plugin_guard,
         &state.template_env_cache,
         &state.asset_manifest,
         Some(&current_lang),
@@ -1460,7 +1460,7 @@ fn is_safe_static_path(path: &str) -> bool {
     // 按组件检查，不允许 . 或 .. 组件，且 depth 不能为负
     let mut depth: i32 = 0;
     for component in path.split('/') {
-        if component == "." || component == "" {
+        if component == "." || component.is_empty() {
             continue;
         }
         if component == ".." {

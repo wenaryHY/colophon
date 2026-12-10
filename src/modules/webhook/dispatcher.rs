@@ -22,7 +22,9 @@ use crate::{
 };
 
 use super::{
-    dns::DnsResolver, domain::Webhook, repository,
+    dns::DnsResolver,
+    domain::Webhook,
+    repository,
     ssrf::{is_private_ip, ssrf_protection_enabled},
 };
 
@@ -267,11 +269,11 @@ async fn send_webhook_with_retry(
 
         match try_send_webhook(webhook, payload, resolver).await {
             Ok((status, body)) => {
-                if status >= 200 && status < 300 {
+                if (200..300).contains(&status) {
                     return (true, Some(status), body);
                 }
                 // 4xx 客户端错误不重试
-                if status >= 400 && status < 500 {
+                if (400..500).contains(&status) {
                     tracing::warn!(
                         module = "webhook",
                         webhook_id = %webhook.id,

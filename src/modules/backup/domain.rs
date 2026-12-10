@@ -16,6 +16,8 @@ impl BackupProvider {
         }
     }
 
+    // Preserve the public Option-returning parser used by backup callers.
+    #[allow(clippy::should_implement_trait)]
     pub fn from_str(s: &str) -> Option<Self> {
         match s {
             "local" => Some(BackupProvider::Local),
@@ -46,6 +48,8 @@ impl BackupStatus {
     }
 
     #[allow(dead_code)]
+    // Preserve the public Option-returning parser used by backup callers.
+    #[allow(clippy::should_implement_trait)]
     pub fn from_str(s: &str) -> Option<Self> {
         match s {
             "pending" => Some(BackupStatus::Pending),
@@ -76,6 +80,8 @@ impl BackupScheduleFrequency {
         }
     }
 
+    // Preserve the public Option-returning parser used by backup callers.
+    #[allow(clippy::should_implement_trait)]
     pub fn from_str(s: &str) -> Option<Self> {
         match s {
             "hourly" => Some(BackupScheduleFrequency::Hourly),

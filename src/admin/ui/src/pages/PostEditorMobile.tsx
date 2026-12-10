@@ -84,7 +84,7 @@ function formatRelativeTime(timestamp: number): string {
 
 /** 向 CodeMirror 编辑器插入文本 */
 function insertMarkdownToEditor(text: string) {
-  const fn = (window as any).colophonInsertMarkdown;
+  const fn = window.colophonInsertMarkdown;
   if (fn) fn(text);
 }
 
@@ -485,13 +485,14 @@ function PreviewSheet({
 }) {
   const [iframeReady, setIframeReady] = useState(false);
 
+  const { getRequestParams, getThemeParams } = preview;
+
   // 每次打开或切换模式时：先清旧 sessionStorage，写入新参数，再加载 iframe
   useEffect(() => {
-    setIframeReady(false);
     sessionStorage.removeItem(SESSION_STORAGE_KEY_FOR_PREVIEW_PARAMETERS_PASSED_TO_NEW_TAB);
 
-    const requestParams = preview.getRequestParams();
-    const themeParams = preview.getThemeParams();
+    const requestParams = getRequestParams();
+    const themeParams = getThemeParams();
     const previewData = {
       mode: previewMode,
       content: requestParams?.content || '',
@@ -508,7 +509,7 @@ function PreviewSheet({
     // 延迟一帧确保 sessionStorage 写入后再渲染 iframe
     const timer = setTimeout(() => setIframeReady(true), 50);
     return () => clearTimeout(timer);
-  }, [previewMode]);
+  }, [previewMode, getRequestParams, getThemeParams]);
 
   return (
     <>
@@ -651,18 +652,19 @@ export default function PostEditorMobile() {
 
   // 预览上下文
   const preview = usePreview();
+  const { registerScene, unregisterScene, refresh } = preview;
 
   // 用 ref 保持最新 content，避免频繁重新注册场景
   const contentRef = useRef(content);
-  contentRef.current = content;
+  useEffect(() => { contentRef.current = content; }, [content]);
 
   // 用 ref 保持 pageEditMode，getRequestParams 中判断是否自定义HTML模式
   const pageEditModeRef = useRef(pageEditMode);
-  pageEditModeRef.current = pageEditMode;
+  useEffect(() => { pageEditModeRef.current = pageEditMode; }, [pageEditMode]);
 
   // 注册预览场景
   useEffect(() => {
-    preview.registerScene('post-editor', {
+    registerScene('post-editor', {
       getRequestParams: () => {
         let previewContent = contentRef.current;
         if (!previewContent && contentType === 'page' && pageEditModeRef.current === 'custom_html') {
@@ -677,13 +679,13 @@ export default function PostEditorMobile() {
         theme_slug: 'default',
       }),
     });
-    return () => preview.unregisterScene();
-  }, [contentType, preview.registerScene, preview.unregisterScene]);
+    return () => unregisterScene();
+  }, [contentType, registerScene, unregisterScene]);
 
   // 内容变化时触发预览刷新
   useEffect(() => {
-    preview.refresh();
-  }, [content, preview.refresh]);
+    refresh();
+  }, [content, refresh]);
 
   // 字数统计
   const wordCountInfo = countWords(content);
@@ -707,7 +709,7 @@ export default function PostEditorMobile() {
       setCategoryId(draft.categoryId);
       setSelectedTagIds(draft.tagIds);
     }
-  }, []); // 仅在 mount 时执行一次
+  }, [isEdit, restoreDraft]);
 
   // 加载文章详情（编辑模式）
   const { data: postData, isLoading: postLoading, isError: postError } = useQuery({
@@ -1218,7 +1220,7 @@ export default function PostEditorMobile() {
 
       {/* ==================== Preview Bottom Sheet ==================== */}
       {showPreviewSheet && (
-        <PreviewSheet
+        <PreviewSheet key={previewMode}
           previewMode={previewMode}
           setPreviewMode={setPreviewMode}
           onClose={() => setShowPreviewSheet(false)}

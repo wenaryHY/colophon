@@ -649,9 +649,6 @@ pub async fn restore_backup_from_bytes(
     let media_dir = state.upload_dir.join("media");
     fs::create_dir_all(&media_dir).await?;
 
-    // 解析 media_dir 的绝对路径，用于目录穿越检测（canonicalize 要求文件已存在，改用 absolute）
-    let resolved_media_dir = std::path::absolute(&media_dir).unwrap_or_else(|_| media_dir.clone());
-
     const MAX_SINGLE_MEDIA_FILE_SIZE: u64 = 100 * 1024 * 1024; // 100MB 单文件上限，防 Zip Bomb
 
     let mut media_files: Vec<(PathBuf, Vec<u8>)> = Vec::new();
@@ -672,13 +669,17 @@ pub async fn restore_backup_from_bytes(
                 return Err(AppError::BadRequest("检测到非法的 ZIP 条目路径".into()));
             }
 
-            // 第2层防护：拼接目标路径后验证绝对路径仍在 media_dir 内
-            let dest_path = media_dir.join(relative_name);
-            let resolved_dest =
-                std::path::absolute(&dest_path).unwrap_or_else(|_| dest_path.clone());
-            if !resolved_dest.starts_with(&resolved_media_dir) {
+            // Only relative path components may be appended to the media directory.
+            let relative_path = Path::new(relative_name);
+            if relative_path.components().any(|part| {
+                !matches!(
+                    part,
+                    std::path::Component::Normal(_) | std::path::Component::CurDir
+                )
+            }) {
                 return Err(AppError::BadRequest("目录穿越攻击拦截".into()));
             }
+            let dest_path = media_dir.join(relative_path);
 
             // 第3层防护：限制单文件解压大小，防止 Zip Bomb
             let mut file_bytes = Vec::new();
@@ -742,7 +743,12 @@ pub fn local_time_to_utc_for_cron(hour: u32, minute: u32, tz: Tz) -> (u32, u32) 
     let now = Utc::now();
     let local_now = now.with_timezone(&tz);
     let local_result = tz.with_ymd_and_hms(
-        local_now.year(), local_now.month(), local_now.day(), hour, minute, 0,
+        local_now.year(),
+        local_now.month(),
+        local_now.day(),
+        hour,
+        minute,
+        0,
     );
     let utc_time = match local_result {
         chrono::LocalResult::Single(dt) => dt.with_timezone(&Utc),
@@ -754,7 +760,12 @@ pub fn local_time_to_utc_for_cron(hour: u32, minute: u32, tz: Tz) -> (u32, u32) 
             // DST 开始时时间被跳过，尝试第二天同一时间
             let next_day = local_now.date_naive() + chrono::Duration::days(1);
             match tz.with_ymd_and_hms(
-                next_day.year(), next_day.month(), next_day.day(), hour, minute, 0,
+                next_day.year(),
+                next_day.month(),
+                next_day.day(),
+                hour,
+                minute,
+                0,
             ) {
                 chrono::LocalResult::Single(dt) => dt.with_timezone(&Utc),
                 _ => {

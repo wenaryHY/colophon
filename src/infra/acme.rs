@@ -47,9 +47,10 @@ pub async fn serve(state: Arc<AppState>, app: Router) -> AppResult<()> {
     let settings = state.config.acme.clone();
     validate(&settings)?;
 
-    let host: IpAddr = state.config.server.host.parse().map_err(|_| {
-        AppError::Internal(format!("无效的监听地址: {}", state.config.server.host))
-    })?;
+    let host: IpAddr =
+        state.config.server.host.parse().map_err(|_| {
+            AppError::Internal(format!("无效的监听地址: {}", state.config.server.host))
+        })?;
 
     let contacts = settings
         .email

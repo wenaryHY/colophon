@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { apiData, API_PREFIX } from '../lib/api';
-import { SlotRenderer } from '../lib/slots';
+import { SlotRenderer } from '../components/SlotRenderer';
 import type { SetupStatusResponse } from '../types';
 import { useAuth } from '../contexts/AuthContext';
 import { useToast } from '../contexts/ToastContext';
@@ -56,13 +56,14 @@ export default function Login() {
       return;
     }
 
+    const sitekey = turnstileSiteKey;
     let widgetId: string | undefined;
     let cancelled = false;
 
     function tryRender() {
       if (cancelled) return;
       const el = document.getElementById('turnstile-widget');
-      const turnstileWidget = (window as any).turnstile;
+      const turnstileWidget = window.turnstile;
       if (!el || !turnstileWidget || typeof turnstileWidget.render !== 'function') {
         // 还没就绪，50ms 后重试
         setTimeout(tryRender, 50);
@@ -74,7 +75,7 @@ export default function Login() {
         turnstileWidget.remove('#turnstile-widget');
       }
       widgetId = turnstileWidget.render('#turnstile-widget', {
-        sitekey: turnstileSiteKey,
+        sitekey,
         theme: 'dark',
         callback: (token: string) => {
           if (!cancelled) {
@@ -96,7 +97,7 @@ export default function Login() {
     return () => {
       cancelled = true;
       // 销毁 Turnstile widget，防止下次挂载时残留
-      const turnstileWidget = (window as any).turnstile;
+      const turnstileWidget = window.turnstile;
       if (widgetId && turnstileWidget && typeof turnstileWidget.remove === 'function') {
         turnstileWidget.remove('#turnstile-widget');
       }

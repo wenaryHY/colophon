@@ -11,7 +11,7 @@ export function useWebSocket(onEvent?: WSHandler) {
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const attemptsRef = useRef(0);
   const onEventRef = useRef(onEvent);
-  onEventRef.current = onEvent;
+  useEffect(() => { onEventRef.current = onEvent; }, [onEvent]);
 
   const close = useCallback(() => {
     if (wsRef.current) {
@@ -25,7 +25,7 @@ export function useWebSocket(onEvent?: WSHandler) {
     attemptsRef.current = 0;
   }, []);
 
-  const connect = useCallback(() => {
+  const connect = useCallback(function connect() {
     close();
     if (!user) return;
 

@@ -14,7 +14,11 @@ where
 
     let id = Uuid::new_v4().to_string();
     let published_at = if params.status == PostStatus::Published {
-        Some(chrono::Utc::now().format(SQLITE_DATETIME_FORMAT).to_string())
+        Some(
+            chrono::Utc::now()
+                .format(SQLITE_DATETIME_FORMAT)
+                .to_string(),
+        )
     } else {
         None
     };
@@ -66,7 +70,11 @@ where
         Some(
             current_published_at
                 .map(|t| t.to_string())
-                .unwrap_or_else(|| chrono::Utc::now().format(SQLITE_DATETIME_FORMAT).to_string()),
+                .unwrap_or_else(|| {
+                    chrono::Utc::now()
+                        .format(SQLITE_DATETIME_FORMAT)
+                        .to_string()
+                }),
         )
     } else {
         None
@@ -163,9 +171,7 @@ fn assert_scheduled_has_scheduled_at(
 
 /// 原子发布所有到期的定时文章。
 /// 返回被发布的文章 ID 列表。
-pub async fn publish_scheduled_posts<'e, E>(
-    executor: E,
-) -> Result<Vec<String>, sqlx::Error>
+pub async fn publish_scheduled_posts<'e, E>(executor: E) -> Result<Vec<String>, sqlx::Error>
 where
     E: sqlx::Executor<'e, Database = sqlx::Sqlite>,
 {
@@ -186,10 +192,8 @@ mod tests {
 
     #[test]
     fn assert_scheduled_has_scheduled_at_ok_when_present() {
-        let result = assert_scheduled_has_scheduled_at(
-            PostStatus::Scheduled,
-            Some("2026-12-01 10:00:00"),
-        );
+        let result =
+            assert_scheduled_has_scheduled_at(PostStatus::Scheduled, Some("2026-12-01 10:00:00"));
         assert!(result.is_ok());
     }
 

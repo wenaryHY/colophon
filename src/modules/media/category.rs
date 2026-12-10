@@ -64,7 +64,7 @@ pub async fn update_category(
         .await?
         .ok_or(AppError::NotFound(format!("媒体分类 '{}' 未找到", id)))?;
 
-    let name = body.name.unwrap_or(current.name.clone());
+    let name = body.name.unwrap_or(current.name);
     let trimmed_name = name.trim().to_string();
     if trimmed_name.is_empty() {
         return Err(AppError::BadRequest(
@@ -72,7 +72,7 @@ pub async fn update_category(
         ));
     }
 
-    let slug = body.slug.unwrap_or(current.slug.clone()).trim().to_string();
+    let slug = body.slug.unwrap_or(current.slug).trim().to_string();
     if slug.is_empty() {
         return Err(AppError::BadRequest(
             "media category slug is required".into(),
@@ -85,19 +85,16 @@ pub async fn update_category(
         ));
     }
 
-    update_category_repo(
-        &state.pool,
-        id,
-        &trimmed_name,
-        &slug,
-        body.description
-            .as_deref()
-            .or(current.description.as_deref()),
-        body.icon.as_deref().or(current.icon.as_deref()),
-        body.color.as_deref().or(current.color.as_deref()),
-        body.sort_order.unwrap_or(current.sort_order),
-    )
-    .await?;
+    let updated = MediaCategory {
+        name: trimmed_name,
+        slug,
+        description: body.description.or(current.description),
+        icon: body.icon.or(current.icon),
+        color: body.color.or(current.color),
+        sort_order: body.sort_order.unwrap_or(current.sort_order),
+        ..current
+    };
+    update_category_repo(&state.pool, &updated).await?;
 
     get_category(&state.pool, id)
         .await?
@@ -342,13 +339,7 @@ where
 
 async fn update_category_repo<'e, E>(
     executor: E,
-    id: &str,
-    name: &str,
-    slug: &str,
-    description: Option<&str>,
-    icon: Option<&str>,
-    color: Option<&str>,
-    sort_order: i64,
+    category: &MediaCategory,
 ) -> Result<(), sqlx::Error>
 where
     E: sqlx::Executor<'e, Database = sqlx::Sqlite>,
@@ -358,13 +349,13 @@ where
          SET name = ?, slug = ?, description = ?, icon = ?, color = ?, sort_order = ?, updated_at = datetime('now')
          WHERE id = ?",
     )
-    .bind(name)
-    .bind(slug)
-    .bind(description)
-    .bind(icon)
-    .bind(color)
-    .bind(sort_order)
-    .bind(id)
+    .bind(&category.name)
+    .bind(&category.slug)
+    .bind(&category.description)
+    .bind(&category.icon)
+    .bind(&category.color)
+    .bind(category.sort_order)
+    .bind(&category.id)
     .execute(executor)
     .await?;
     Ok(())

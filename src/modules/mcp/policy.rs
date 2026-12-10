@@ -63,11 +63,7 @@ pub trait PolicyEvaluator {
     fn filter_tools(&self, tools: &[ToolVisibility], ctx: &AuthContext) -> Vec<ToolVisibility>;
 
     /// call 入口二次校验(defense in depth,防绕过 list 直接 call)。
-    fn evaluate_call(
-        &self,
-        tool: &ToolVisibility,
-        ctx: &AuthContext,
-    ) -> Result<(), PolicyDenied>;
+    fn evaluate_call(&self, tool: &ToolVisibility, ctx: &AuthContext) -> Result<(), PolicyDenied>;
 }
 
 /// 首版 RBAC 策略:基于 ApiKeyPermission 做工具级权限。
@@ -83,11 +79,7 @@ impl PolicyEvaluator for RbacPolicy {
         }
     }
 
-    fn evaluate_call(
-        &self,
-        tool: &ToolVisibility,
-        ctx: &AuthContext,
-    ) -> Result<(), PolicyDenied> {
+    fn evaluate_call(&self, tool: &ToolVisibility, ctx: &AuthContext) -> Result<(), PolicyDenied> {
         if tool.destructive && ctx.permission == ApiKeyPermission::ReadOnly {
             return Err(PolicyDenied(format!(
                 "read-only key cannot call destructive tool: {}",
@@ -111,8 +103,14 @@ mod tests {
             role: Role::Member,
         };
         let policy = RbacPolicy;
-        let destructive = ToolVisibility { name: "delete_post".into(), destructive: true };
-        let readonly_tool = ToolVisibility { name: "get_post".into(), destructive: false };
+        let destructive = ToolVisibility {
+            name: "delete_post".into(),
+            destructive: true,
+        };
+        let readonly_tool = ToolVisibility {
+            name: "get_post".into(),
+            destructive: false,
+        };
         let tools = vec![destructive, readonly_tool];
         let visible = policy.filter_tools(&tools, &ctx);
         assert!(visible.iter().all(|t| !t.destructive));
@@ -128,8 +126,14 @@ mod tests {
         };
         let policy = RbacPolicy;
         let tools = vec![
-            ToolVisibility { name: "delete_post".into(), destructive: true },
-            ToolVisibility { name: "get_post".into(), destructive: false },
+            ToolVisibility {
+                name: "delete_post".into(),
+                destructive: true,
+            },
+            ToolVisibility {
+                name: "get_post".into(),
+                destructive: false,
+            },
         ];
         let visible = policy.filter_tools(&tools, &ctx);
         assert_eq!(visible.len(), 2);
@@ -143,11 +147,17 @@ mod tests {
             role: Role::Member,
         };
         let policy = RbacPolicy;
-        let tool = ToolVisibility { name: "delete_post".into(), destructive: true };
+        let tool = ToolVisibility {
+            name: "delete_post".into(),
+            destructive: true,
+        };
         let result = policy.evaluate_call(&tool, &ctx);
         assert!(result.is_err());
         let err = result.unwrap_err();
-        assert!(err.0.contains("delete_post"), "error message should contain tool name");
+        assert!(
+            err.0.contains("delete_post"),
+            "error message should contain tool name"
+        );
     }
 
     #[test]
@@ -158,7 +168,10 @@ mod tests {
             role: Role::Member,
         };
         let policy = RbacPolicy;
-        let tool = ToolVisibility { name: "get_post".into(), destructive: false };
+        let tool = ToolVisibility {
+            name: "get_post".into(),
+            destructive: false,
+        };
         let result = policy.evaluate_call(&tool, &ctx);
         assert!(result.is_ok());
     }
@@ -171,7 +184,10 @@ mod tests {
             role: Role::Admin,
         };
         let policy = RbacPolicy;
-        let tool = ToolVisibility { name: "delete_post".into(), destructive: true };
+        let tool = ToolVisibility {
+            name: "delete_post".into(),
+            destructive: true,
+        };
         let result = policy.evaluate_call(&tool, &ctx);
         assert!(result.is_ok());
     }

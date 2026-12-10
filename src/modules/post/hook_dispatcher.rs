@@ -20,6 +20,8 @@ pub struct BeforeSaveHookResult {
 }
 
 /// 调度 post.before_save filter 钩子，返回可能被插件修改后的字段。
+// Keep the positional parameters of this public API compatible with existing callers.
+#[allow(clippy::too_many_arguments)]
 pub async fn dispatch_post_before_save(
     state: &AppState,
     title: String,

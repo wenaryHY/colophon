@@ -12,7 +12,7 @@
 //!
 //! 关闭时：CancellationToken 触发 → 排空队列中已投递的任务 → 退出
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -116,7 +116,7 @@ async fn run_conversion_loop(
 async fn process_one_job(
     semaphore: &Semaphore,
     pool: &SqlitePool,
-    upload_dir: &PathBuf,
+    upload_dir: &Path,
     job: ConversionJob,
     max_edge: u32,
     quality: f32,

@@ -128,6 +128,8 @@ where
 }
 
 /// 更新 webhook（逐字段更新）
+// Keep the positional parameters of this public API compatible with existing callers.
+#[allow(clippy::too_many_arguments)]
 pub async fn update_webhook<'e, E>(
     executor: E,
     id: &str,
@@ -224,6 +226,8 @@ where
 }
 
 /// 插入投递记录
+// Keep the positional parameters of this public API compatible with existing callers.
+#[allow(clippy::too_many_arguments)]
 pub async fn insert_delivery<'e, E>(
     executor: E,
     webhook_id: &str,

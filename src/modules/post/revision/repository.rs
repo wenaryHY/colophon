@@ -33,12 +33,11 @@ pub async fn insert_revision(
 
 /// 下一个版本号（每篇文章独立递增，从 1 开始）
 async fn next_revision_number(pool: &SqlitePool, post_id: &str) -> Result<i64, sqlx::Error> {
-    let max: Option<i64> = sqlx::query_scalar(
-        "SELECT MAX(revision_number) FROM post_revisions WHERE post_id = ?",
-    )
-    .bind(post_id)
-    .fetch_one(pool)
-    .await?;
+    let max: Option<i64> =
+        sqlx::query_scalar("SELECT MAX(revision_number) FROM post_revisions WHERE post_id = ?")
+            .bind(post_id)
+            .fetch_one(pool)
+            .await?;
     Ok(max.unwrap_or(0) + 1)
 }
 

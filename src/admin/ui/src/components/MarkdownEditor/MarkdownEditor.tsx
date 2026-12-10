@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import type { EditorView } from '@codemirror/view';
 import { CodeMirrorPanel } from './CodeMirrorPanel';
 import { TiptapPanel } from './TiptapPanel';
@@ -40,11 +40,11 @@ export function MarkdownEditor({ value, onChange, onHtmlChange, onModeChange, sh
   const cmViewRef = useRef<EditorView | null>(null);
 
   // 当外部 forcedMode 变化时，跟进切换
-  useEffect(() => {
-    if (forcedMode && forcedMode !== mode) {
-      setMode(forcedMode);
-    }
-  }, [forcedMode]);
+  const [previousForcedMode, setPreviousForcedMode] = useState(forcedMode);
+  if (forcedMode !== previousForcedMode) {
+    setPreviousForcedMode(forcedMode);
+    if (forcedMode) setMode(forcedMode);
+  }
 
   const handleModeChange = useCallback((newMode: EditorMode) => {
     setMode(newMode);
@@ -56,10 +56,10 @@ export function MarkdownEditor({ value, onChange, onHtmlChange, onModeChange, sh
   }, [onChange]);
 
   // Register CodeMirror instance for external content injection
-  const handleEditorReady = useCallback((view: any) => {
+  const handleEditorReady = useCallback((view: EditorView) => {
     if (view && 'state' in view) {
       cmViewRef.current = view;
-      (window as any).colophonInsertMarkdown = (text: string) => {
+      window.colophonInsertMarkdown = (text: string) => {
         if (!cmViewRef.current) return;
         const v = cmViewRef.current;
         const selection = v.state.selection.main;

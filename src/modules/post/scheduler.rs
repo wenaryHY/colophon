@@ -17,7 +17,10 @@ pub async fn start_post_scheduler(state: Arc<AppState>, cancel_token: Cancellati
     // 启动时跳过第一次 tick（避免重启时立即触发）
     tick.tick().await;
 
-    tracing::info!(module = "post_scheduler", "post scheduler started (interval: 60s)");
+    tracing::info!(
+        module = "post_scheduler",
+        "post scheduler started (interval: 60s)"
+    );
 
     loop {
         tokio::select! {

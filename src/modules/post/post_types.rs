@@ -21,17 +21,13 @@ use crate::shared::error::AppError;
     Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize, utoipa::ToSchema,
 )]
 #[serde(rename_all = "snake_case")]
+#[derive(Default)]
 pub enum PostStatus {
+    #[default]
     Draft,
     Published,
     Scheduled,
     Trashed,
-}
-
-impl Default for PostStatus {
-    fn default() -> Self {
-        Self::Draft
-    }
 }
 
 impl PostStatus {
@@ -125,15 +121,11 @@ impl FromStr for Visibility {
     Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize, utoipa::ToSchema,
 )]
 #[serde(rename_all = "snake_case")]
+#[derive(Default)]
 pub enum ContentType {
+    #[default]
     Post,
     Page,
-}
-
-impl Default for ContentType {
-    fn default() -> Self {
-        Self::Post
-    }
 }
 
 impl ContentType {

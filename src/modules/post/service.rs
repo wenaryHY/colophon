@@ -24,8 +24,7 @@ use super::{
     },
     hook_dispatcher,
     post_types::{ContentType, NewPostParams, PostStatus, UpdatePostParams, Visibility},
-    repository,
-    revision,
+    repository, revision,
 };
 
 /// SQLite datetime 格式，用于 scheduled_at 的 UTC 存储。
@@ -60,10 +59,7 @@ fn normalize_page_render_mode(value: Option<&str>, is_page: bool) -> String {
 /// - 不带时区的本地时间: "2026-06-27T20:00:00" → 按 site_timezone 转 UTC
 ///
 /// 返回格式: "2026-06-27 12:00:00" (SQLite datetime 格式)
-fn convert_scheduled_at_to_utc(
-    scheduled_at: &str,
-    site_timezone: &str,
-) -> AppResult<String> {
+fn convert_scheduled_at_to_utc(scheduled_at: &str, site_timezone: &str) -> AppResult<String> {
     // 尝试解析带时区的 ISO 8601
     if let Ok(dt) = DateTime::parse_from_rfc3339(scheduled_at) {
         let utc = dt.with_timezone(&Utc);
@@ -73,14 +69,16 @@ fn convert_scheduled_at_to_utc(
     // 尝试解析不带时区的本地时间
     let naive = NaiveDateTime::parse_from_str(scheduled_at, "%Y-%m-%dT%H:%M:%S")
         .or_else(|_| NaiveDateTime::parse_from_str(scheduled_at, SQLITE_DATETIME_FORMAT))
-        .map_err(|_| AppError::BadRequest(format!(
-            "无效的时间格式: '{}'。请使用 ISO 8601 格式，如 '2026-06-27T20:00:00'",
-            scheduled_at
-        )))?;
+        .map_err(|_| {
+            AppError::BadRequest(format!(
+                "无效的时间格式: '{}'。请使用 ISO 8601 格式，如 '2026-06-27T20:00:00'",
+                scheduled_at
+            ))
+        })?;
 
-    let tz: Tz = site_timezone.parse().map_err(|_| {
-        AppError::BadRequest(format!("无效的时区: '{}'", site_timezone))
-    })?;
+    let tz: Tz = site_timezone
+        .parse()
+        .map_err(|_| AppError::BadRequest(format!("无效的时区: '{}'", site_timezone)))?;
 
     let local_dt = match tz.from_local_datetime(&naive) {
         chrono::LocalResult::Single(dt) => dt,
@@ -102,27 +100,27 @@ fn convert_scheduled_at_to_utc(
 
 /// 验证 scheduled_at 是否在未来。
 fn validate_scheduled_at_is_future(scheduled_at_utc: &str) -> AppResult<()> {
-    let naive = NaiveDateTime::parse_from_str(scheduled_at_utc, SQLITE_DATETIME_FORMAT)
-        .map_err(|_| AppError::BadRequest(format!(
-            "无法解析定时发布时间: '{}'，请使用正确的时间格式",
-            scheduled_at_utc
-        )))?;
-    
+    let naive =
+        NaiveDateTime::parse_from_str(scheduled_at_utc, SQLITE_DATETIME_FORMAT).map_err(|_| {
+            AppError::BadRequest(format!(
+                "无法解析定时发布时间: '{}'，请使用正确的时间格式",
+                scheduled_at_utc
+            ))
+        })?;
+
     let scheduled = naive.and_utc();
     let now = Utc::now();
-    
+
     if scheduled <= now {
-        return Err(AppError::BadRequest(
-            "定时发布时间必须在未来".to_string()
-        ));
+        return Err(AppError::BadRequest("定时发布时间必须在未来".to_string()));
     }
-    
+
     if scheduled > now + chrono::Duration::days(365) {
         return Err(AppError::BadRequest(
-            "定时发布时间不能超过一年后".to_string()
+            "定时发布时间不能超过一年后".to_string(),
         ));
     }
-    
+
     Ok(())
 }
 
@@ -279,9 +277,10 @@ pub async fn create_post(
             .await?;
 
     // 读取 site_timezone 设置
-    let site_timezone = crate::modules::setting::repository::get_string(
-        &state.pool, "site_timezone", "UTC"
-    ).await.unwrap_or_else(|_| "UTC".to_string());
+    let site_timezone =
+        crate::modules::setting::repository::get_string(&state.pool, "site_timezone", "UTC")
+            .await
+            .unwrap_or_else(|_| "UTC".to_string());
 
     // 处理定时发布
     let (status, scheduled_at_utc) = if let Some(ref sa) = body.scheduled_at {
@@ -307,7 +306,7 @@ pub async fn create_post(
         // 如果没有 scheduled_at 但 status 是 Scheduled，报错
         if status == PostStatus::Scheduled {
             return Err(AppError::BadRequest(
-                "设置定时发布状态必须提供 scheduled_at 时间".to_string()
+                "设置定时发布状态必须提供 scheduled_at 时间".to_string(),
             ));
         }
         (status, None)
@@ -440,8 +439,11 @@ pub async fn update_post(
     let content_md_changed = body
         .content_md
         .as_ref()
-        .map_or(false, |md| md != &current.content_md);
-    let content_md = body.content_md.clone().unwrap_or(current.content_md.clone());
+        .is_some_and(|md| md != &current.content_md);
+    let content_md = body
+        .content_md
+        .clone()
+        .unwrap_or(current.content_md.clone());
     let mut content_html = if content_md_changed {
         markdown_to_html(&content_md)
     } else {
@@ -464,9 +466,10 @@ pub async fn update_post(
     let cover_media_id = body.cover_media_id.or(current.cover_media_id.clone());
 
     // 读取 site_timezone 设置
-    let site_timezone = crate::modules::setting::repository::get_string(
-        &state.pool, "site_timezone", "UTC"
-    ).await.unwrap_or_else(|_| "UTC".to_string());
+    let site_timezone =
+        crate::modules::setting::repository::get_string(&state.pool, "site_timezone", "UTC")
+            .await
+            .unwrap_or_else(|_| "UTC".to_string());
 
     // 处理定时发布状态机
     let (status, scheduled_at_utc) = if let Some(ref sa) = body.scheduled_at {
@@ -489,7 +492,7 @@ pub async fn update_post(
             PostStatus::Scheduled => {
                 // 从 Draft/Published 切换到 Scheduled 但没有提供时间，报错
                 return Err(AppError::BadRequest(
-                    "设置定时发布状态必须提供 scheduled_at 时间".to_string()
+                    "设置定时发布状态必须提供 scheduled_at 时间".to_string(),
                 ));
             }
             PostStatus::Draft => {
@@ -844,15 +847,13 @@ mod scheduled_at_tests {
     #[test]
     fn converts_naive_local_time_with_timezone_to_utc() {
         // 20:00 in Asia/Shanghai (UTC+8) = 12:00 UTC
-        let result =
-            convert_scheduled_at_to_utc("2026-06-27T20:00:00", "Asia/Shanghai").unwrap();
+        let result = convert_scheduled_at_to_utc("2026-06-27T20:00:00", "Asia/Shanghai").unwrap();
         assert_eq!(result, "2026-06-27 12:00:00");
     }
 
     #[test]
     fn converts_naive_local_time_space_format() {
-        let result =
-            convert_scheduled_at_to_utc("2026-06-27 20:00:00", "Asia/Shanghai").unwrap();
+        let result = convert_scheduled_at_to_utc("2026-06-27 20:00:00", "Asia/Shanghai").unwrap();
         assert_eq!(result, "2026-06-27 12:00:00");
     }
 
@@ -896,7 +897,9 @@ mod scheduled_at_tests {
 
     #[test]
     fn accepts_future_time_within_one_year() {
-        let future = (Utc::now() + chrono::Duration::days(30)).format(SQLITE_DATETIME_FORMAT).to_string();
+        let future = (Utc::now() + chrono::Duration::days(30))
+            .format(SQLITE_DATETIME_FORMAT)
+            .to_string();
         let result = validate_scheduled_at_is_future(&future);
         assert!(result.is_ok());
     }
@@ -923,16 +926,19 @@ mod scheduled_at_tests {
 
     #[test]
     fn future_rfc3339_converts_and_validates() {
-        let future = (Utc::now() + chrono::Duration::days(30)).format("%Y-%m-%dT%H:%M:%S+08:00").to_string();
+        let future = (Utc::now() + chrono::Duration::days(30))
+            .format("%Y-%m-%dT%H:%M:%S+08:00")
+            .to_string();
         let utc = convert_scheduled_at_to_utc(&future, "UTC").unwrap();
         validate_scheduled_at_is_future(&utc).unwrap();
     }
 
     #[test]
     fn future_naive_time_with_tz_converts_and_validates() {
-        let future = (Utc::now() + chrono::Duration::days(30)).format("%Y-%m-%dT%H:%M:%S").to_string();
-        let utc =
-            convert_scheduled_at_to_utc(&future, "Asia/Shanghai").unwrap();
+        let future = (Utc::now() + chrono::Duration::days(30))
+            .format("%Y-%m-%dT%H:%M:%S")
+            .to_string();
+        let utc = convert_scheduled_at_to_utc(&future, "Asia/Shanghai").unwrap();
         validate_scheduled_at_is_future(&utc).unwrap();
     }
 
@@ -956,7 +962,10 @@ mod scheduled_at_tests {
         // 验证转换结果格式与常量一致
         let result = convert_scheduled_at_to_utc("2026-06-27T20:00:00+08:00", "UTC").unwrap();
         let parsed = NaiveDateTime::parse_from_str(&result, SQLITE_DATETIME_FORMAT);
-        assert!(parsed.is_ok(), "convert_scheduled_at_to_utc 输出应匹配 SQLITE_DATETIME_FORMAT");
+        assert!(
+            parsed.is_ok(),
+            "convert_scheduled_at_to_utc 输出应匹配 SQLITE_DATETIME_FORMAT"
+        );
     }
 
     // ── DST 边界测试（H-2）──

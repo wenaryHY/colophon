@@ -22,8 +22,8 @@ impl ThemeService {
             return Ok(themes);
         }
 
-        for entry in fs::read_dir(&self.themes_dir).map_err(|e| AppError::Io(e))? {
-            let entry = entry.map_err(|e| AppError::Io(e))?;
+        for entry in fs::read_dir(&self.themes_dir).map_err(AppError::Io)? {
+            let entry = entry.map_err(AppError::Io)?;
             let path = entry.path();
 
             if path.is_dir() {
@@ -55,7 +55,7 @@ impl ThemeService {
             )));
         }
 
-        let content = fs::read_to_string(&manifest_path).map_err(|e| AppError::Io(e))?;
+        let content = fs::read_to_string(&manifest_path).map_err(AppError::Io)?;
 
         let manifest: ThemeManifest = toml::from_str(&content)
             .map_err(|e| AppError::Anyhow(anyhow::anyhow!("Failed to parse theme.toml: {}", e)))?;

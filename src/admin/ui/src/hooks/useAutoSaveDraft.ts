@@ -1,4 +1,4 @@
-import { useEffect, useCallback, useState, useRef } from 'react';
+import { useEffect, useEffectEvent, useCallback, useState } from 'react';
 
 export interface DraftData {
   title: string;
@@ -22,35 +22,27 @@ export function useAutoSaveDraft(
 ) {
   const key = postId ? `${DRAFT_PREFIX}${postId}` : `${DRAFT_PREFIX}new`;
   const [lastSavedAt, setLastSavedAt] = useState<number | null>(null);
-  const [isSaving, setIsSaving] = useState(false);
+  const content = JSON.stringify(formData);
+  const [lastAttempt, setLastAttempt] = useState<{ key: string; content: string; saved: boolean } | null>(null);
+  const isSaving = enabled && (key !== lastAttempt?.key || content !== lastAttempt.content);
 
-  // 记录上次已保存的内容指纹，避免重复保存（formData 每次渲染都是新对象引用）
-  const lastSavedContentRef = useRef<string>('');
+  const save = useEffectEvent(() => {
+    if (lastAttempt?.saved && key === lastAttempt.key && content === lastAttempt.content) return;
+    const savedAt = Date.now();
+    try {
+      sessionStorage.setItem(key, JSON.stringify({ ...formData, savedAt }));
+      setLastSavedAt(savedAt);
+      setLastAttempt({ key, content, saved: true });
+    } catch {
+      setLastAttempt({ key, content, saved: false });
+    }
+  });
 
-  // 自动保存：启用且内容有变化时，2 秒防抖后写入 sessionStorage
   useEffect(() => {
     if (!enabled) return;
-
-    // 序列化当前内容用于比较
-    const currentContent = JSON.stringify(formData);
-
-    // 内容未变化，跳过保存
-    if (currentContent === lastSavedContentRef.current) {
-      setIsSaving(false);
-      return;
-    }
-
-    setIsSaving(true);
-    const timer = setTimeout(() => {
-      try {
-        sessionStorage.setItem(key, JSON.stringify({ ...formData, savedAt: Date.now() }));
-        lastSavedContentRef.current = JSON.stringify(formData);
-        setLastSavedAt(Date.now());
-      } catch { /* 存储满或隐私模式下忽略 */ }
-      setIsSaving(false);
-    }, 2000);
+    const timer = setTimeout(() => save(), 2000);
     return () => clearTimeout(timer);
-  }, [formData, key, enabled]);
+  }, [content, key, enabled]);
 
   const restore = useCallback((): DraftData | null => {
     try {

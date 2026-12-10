@@ -47,6 +47,12 @@ pub struct WasmRuntime {
     pub manifests: HashMap<String, Manifest>,
 }
 
+impl Default for WasmRuntime {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 impl WasmRuntime {
     pub fn new() -> Self {
         Self {
@@ -130,7 +136,7 @@ impl HookHandler for WasmHookHandler {
             let output = result.map_err(|e| PluginError::RuntimeError(e.to_string()))?;
 
             // 纵深防御：拒绝超大返回值，防止 serde_json 解析时 OOM
-            const MAX_WASM_OUTPUT_BYTES: usize = 1 * 1024 * 1024; // 1MB
+            const MAX_WASM_OUTPUT_BYTES: usize = 1024 * 1024; // 1MB
             if output.len() > MAX_WASM_OUTPUT_BYTES {
                 return Err(PluginError::SerializationError(format!(
                     "Wasm 返回值过大: {} bytes (上限 {})",

@@ -7,7 +7,7 @@ fn bench_query_posts_list(c: &mut Criterion) {
     let rt = Runtime::new().unwrap();
     let pool = rt.block_on(async {
         let pool = SqlitePool::connect("sqlite::memory:").await.unwrap();
-        
+
         // 创建测试表结构
         sqlx::query(
             r#"
@@ -28,7 +28,7 @@ fn bench_query_posts_list(c: &mut Criterion) {
         .execute(&pool)
         .await
         .unwrap();
-        
+
         // 插入测试数据
         for i in 0..100 {
             sqlx::query(
@@ -45,7 +45,7 @@ fn bench_query_posts_list(c: &mut Criterion) {
             .await
             .unwrap();
         }
-        
+
         pool
     });
 
@@ -68,7 +68,7 @@ fn bench_query_post_by_id(c: &mut Criterion) {
     let rt = Runtime::new().unwrap();
     let pool = rt.block_on(async {
         let pool = SqlitePool::connect("sqlite::memory:").await.unwrap();
-        
+
         sqlx::query(
             r#"
             CREATE TABLE posts (
@@ -88,7 +88,7 @@ fn bench_query_post_by_id(c: &mut Criterion) {
         .execute(&pool)
         .await
         .unwrap();
-        
+
         // 插入测试数据
         for i in 1..=50 {
             sqlx::query(
@@ -105,7 +105,7 @@ fn bench_query_post_by_id(c: &mut Criterion) {
             .await
             .unwrap();
         }
-        
+
         pool
     });
 
@@ -129,7 +129,7 @@ fn bench_query_post_by_slug(c: &mut Criterion) {
     let rt = Runtime::new().unwrap();
     let pool = rt.block_on(async {
         let pool = SqlitePool::connect("sqlite::memory:").await.unwrap();
-        
+
         sqlx::query(
             r#"
             CREATE TABLE posts (
@@ -150,7 +150,7 @@ fn bench_query_post_by_slug(c: &mut Criterion) {
         .execute(&pool)
         .await
         .unwrap();
-        
+
         for i in 1..=100 {
             sqlx::query(
                 "INSERT INTO posts (uuid, title, slug, content, status, visibility, created_at, updated_at) 
@@ -166,7 +166,7 @@ fn bench_query_post_by_slug(c: &mut Criterion) {
             .await
             .unwrap();
         }
-        
+
         pool
     });
 

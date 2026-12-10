@@ -68,7 +68,7 @@ pub async fn render_profile_page(
     let mut env = crate::modules::theme::engine::build_template_engine(
         &ctx,
         &state.theme_dir,
-        &*plugin_guard,
+        &plugin_guard,
         &state.template_env_cache,
         &state.asset_manifest,
         Some(&current_lang),
@@ -131,7 +131,7 @@ pub async fn render_login_page(
     let mut env = crate::modules::theme::engine::build_template_engine(
         &ctx,
         &state.theme_dir,
-        &*plugin_guard,
+        &plugin_guard,
         &state.template_env_cache,
         &state.asset_manifest,
         Some(&current_lang),
@@ -194,7 +194,7 @@ pub async fn render_register_page(
     let mut env = crate::modules::theme::engine::build_template_engine(
         &ctx,
         &state.theme_dir,
-        &*plugin_guard,
+        &plugin_guard,
         &state.template_env_cache,
         &state.asset_manifest,
         Some(&current_lang),

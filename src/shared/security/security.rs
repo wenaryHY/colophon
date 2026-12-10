@@ -78,10 +78,7 @@ impl axum_governor::KeyExtractor for ForwardedIpExtractor {
 
         // 无 ConnectInfo，拒绝限流
         Err(axum_governor::ExtractionError::Other(Box::new(
-            std::io::Error::new(
-                std::io::ErrorKind::Other,
-                "无法提取客户端 IP：ConnectInfo 缺失",
-            ),
+            std::io::Error::other("无法提取客户端 IP：ConnectInfo 缺失"),
         )))
     }
 }

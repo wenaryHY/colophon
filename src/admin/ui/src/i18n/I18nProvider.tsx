@@ -1,11 +1,10 @@
-import { createContext, useContext, useState, useCallback, useMemo } from 'react';
+import { useState, useCallback, useMemo } from 'react';
 import type { ReactNode } from 'react';
-import type { Language, I18nContextValue, TFunction } from './types';
+import type { Language, TFunction } from './types';
 import { dictionary } from './dict';
 import { detectLanguage, saveLanguage } from './detector';
 
-// 创建 Context
-const I18nContext = createContext<I18nContextValue | null>(null);
+import { I18nContext } from './index';
 
 interface I18nProviderProps {
   children: ReactNode;
@@ -61,18 +60,3 @@ export function I18nProvider({ children, initialLang }: I18nProviderProps) {
     </I18nContext.Provider>
   );
 }
-
-/**
- * 使用 i18n 的 Hook
- */
-export function useI18n(): I18nContextValue {
-  const context = useContext(I18nContext);
-  if (!context) {
-    throw new Error('useI18n must be used within I18nProvider');
-  }
-  return context;
-}
-
-// 导出类型和工具
-export type { Language, TFunction } from './types';
-export { dictionary, detectLanguage, saveLanguage };

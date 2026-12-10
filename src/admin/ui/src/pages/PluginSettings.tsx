@@ -1,4 +1,4 @@
-import { useState, useMemo, useRef } from 'react';
+import { useState, useMemo } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useQuery, useMutation } from '@tanstack/react-query';
 import { apiData, API_PREFIX, getQueryClient } from '../lib/api';
@@ -174,7 +174,7 @@ export default function PluginSettings() {
 
   const [dirtyValues, setDirtyValues] = useState<Record<string, string>>({});
   const [error, setError] = useState('');
-  const lastDefaultsRef = useRef<string>('');
+  const [lastDefaultsKey, setLastDefaultsKey] = useState('');
 
   const { data: settingsData, isLoading } = useQuery({
     queryKey: ['pluginSettings', name],
@@ -197,8 +197,8 @@ export default function PluginSettings() {
 
   // 首次加载时重置 dirty values
   const defaultsKey = JSON.stringify(Object.keys(defaultValues).sort());
-  if (lastDefaultsRef.current !== defaultsKey) {
-    lastDefaultsRef.current = defaultsKey;
+  if (lastDefaultsKey !== defaultsKey) {
+    setLastDefaultsKey(defaultsKey);
     // 延迟到下一个微任务重置 state，避免在 render 中 setState
     queueMicrotask(() => setDirtyValues({}));
   }

@@ -169,37 +169,18 @@ describe('Bug Condition Exploration: Admin Routing Consistency', () => {
     )
   })
 
-  /**
-   * Property-Based Test: i18n Translation for ADMIN Button
-   * 
-   * **Validates: Requirements 2.4, 2.5, 2.6**
-   * 
-   * This property test verifies that the ADMIN button supports i18n translation
-   * for different language preferences.
-   */
-  it('property: ADMIN button should support i18n via server-side templates', () => {
-    fc.assert(
-      fc.property(
-        fc.constantFrom('zh', 'en', 'ja', 'es', 'fr'),
-        (language) => {
-          // For ANY language preference, the ADMIN button uses Jinja2 server-side
-          // i18n templates rather than client-side data-i18n attributes
-          
-          const headerPath = join(__dirname, '../../../../../themes/default/templates/_header.html')
-          const headerContent = readFileSync(headerPath, 'utf-8')
-          
-          const adminButtonMatch = headerContent.match(/<a[^>]*href=["']\/admin["'][^>]*class=["'][^"']*site-header__admin-link[^"']*["'][^>]*>/);
-          
-          expect(adminButtonMatch).toBeTruthy()
-          
-          // Verify i18n is handled server-side — the template contains
-          // {% if current_lang %} blocks for zh and en translations
-          expect(headerContent).toMatch(/\{%\s*if\s+current_lang/)
-          expect(headerContent).toContain('管理后台')
-          expect(headerContent).toContain('Admin')
-        }
-      ),
-      { numRuns: 5 } // Test with 5 different languages
-    )
+  it('ADMIN button supports i18n via server-side templates', () => {
+    const headerPath = join(__dirname, '../../../../../themes/default/templates/_header.html')
+    const headerContent = readFileSync(headerPath, 'utf-8')
+
+    const adminButtonMatch = headerContent.match(/<a[^>]*href=["']\/admin["'][^>]*class=["'][^"']*site-header__admin-link[^"']*["'][^>]*>/);
+
+    expect(adminButtonMatch).toBeTruthy()
+
+    // Verify i18n is handled server-side — the template contains
+    // {% if current_lang %} blocks for zh and en translations
+    expect(headerContent).toMatch(/\{%\s*if\s+current_lang/)
+    expect(headerContent).toContain('管理后台')
+    expect(headerContent).toContain('Admin')
   })
 })

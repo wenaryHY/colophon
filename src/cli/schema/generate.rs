@@ -363,7 +363,7 @@ fn module_already_exists(project_root: &Path, module_name: &str) -> bool {
         .map(|entries| {
             entries
                 .filter_map(|e| e.ok())
-                .any(|e| e.path().extension().map_or(false, |ext| ext == "rs"))
+                .any(|e| e.path().extension().is_some_and(|ext| ext == "rs"))
         })
         .unwrap_or(false)
 }

@@ -3,7 +3,6 @@ import { useAutoSaveDraft, clearAllDrafts } from '../hooks/useAutoSaveDraft';
 import type { DraftData } from '../hooks/useAutoSaveDraft';
 
 const DRAFT_PREFIX = 'colophon-autosave-post-';
-const MAX_DRAFT_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 
 /** 构造一个已过期的假草稿数据 */
 function buildExpiredDraftData(): DraftData {
@@ -40,7 +39,7 @@ describe('useAutoSaveDraft', () => {
     const formData = { title: 'Hello', content: 'World', contentHtml: '<p>World</p>', excerpt: '', categoryId: '', tagIds: [] };
     const key = `${DRAFT_PREFIX}new`;
 
-    const { result } = renderHook(() => useAutoSaveDraft(undefined, formData, true));
+    renderHook(() => useAutoSaveDraft(undefined, formData, true));
 
     // save 开始但尚未写入 (2 秒防抖)
     act(() => {
@@ -67,7 +66,7 @@ describe('useAutoSaveDraft', () => {
     const formData = { title: 'Same', content: 'Same', contentHtml: '<p>Same</p>', excerpt: '', categoryId: '', tagIds: [] };
     const key = `${DRAFT_PREFIX}new`;
 
-    const { result, rerender } = renderHook(
+    const { rerender } = renderHook(
       (props) => useAutoSaveDraft(undefined, props.formData, true),
       { initialProps: { formData } }
     );
@@ -114,6 +113,32 @@ describe('useAutoSaveDraft', () => {
     expect(restored!.tagIds).toEqual(['t1']);
 
     vi.useRealTimers();
+  });
+
+  it('retries an unsuccessful write when autosave is re-enabled', () => {
+    vi.useFakeTimers();
+    const formData = { title: 'Retry', content: '', contentHtml: '', excerpt: '', categoryId: '', tagIds: [] };
+    const write = vi.spyOn(jsdom.window.Storage.prototype, 'setItem').mockImplementationOnce(() => {
+      throw new DOMException('Storage full', 'QuotaExceededError');
+    });
+    try {
+      const { result, rerender } = renderHook(
+        (enabled: boolean) => useAutoSaveDraft(undefined, formData, enabled),
+        { initialProps: true },
+      );
+      act(() => vi.advanceTimersByTime(2000));
+      expect(result.current.lastSavedAt).toBeNull();
+      expect(result.current.restore()).toBeNull();
+
+      rerender(false);
+      rerender(true);
+      act(() => vi.advanceTimersByTime(2000));
+      expect(result.current.restore()?.title).toBe('Retry');
+      expect(write).toHaveBeenCalledTimes(2);
+    } finally {
+      write.mockRestore();
+      vi.useRealTimers();
+    }
   });
 
   it('restore returns null when no draft saved', () => {
@@ -168,7 +193,7 @@ describe('useAutoSaveDraft', () => {
     const formData = { title: 'Post 42', content: 'body', contentHtml: '<p>body</p>', excerpt: '', categoryId: '', tagIds: [] };
     const expectedKey = `${DRAFT_PREFIX}${postId}`;
 
-    const { result } = renderHook(() => useAutoSaveDraft(postId, formData, true));
+    renderHook(() => useAutoSaveDraft(postId, formData, true));
 
     act(() => {
       vi.advanceTimersByTime(2000);

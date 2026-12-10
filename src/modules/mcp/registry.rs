@@ -108,8 +108,7 @@ impl<E: ToolExecutor> ToolRegistry<E> {
 
     /// 列出当前 ctx 可见的工具(经 policy.filter_tools 过滤)。
     pub fn list_visible(&self, ctx: &AuthContext) -> Vec<&ToolDescriptor<E>> {
-        let visibilities: Vec<ToolVisibility> =
-            self.tools.iter().map(|t| t.visibility()).collect();
+        let visibilities: Vec<ToolVisibility> = self.tools.iter().map(|t| t.visibility()).collect();
         let policy = RbacPolicy;
         let visible_names: std::collections::HashSet<String> = policy
             .filter_tools(&visibilities, ctx)
@@ -248,7 +247,9 @@ mod tests {
             permission: ApiKeyPermission::ReadWrite,
             role: Role::Admin,
         };
-        let result = registry.invoke("nonexistent", serde_json::Value::Null, &ctx).await;
+        let result = registry
+            .invoke("nonexistent", serde_json::Value::Null, &ctx)
+            .await;
         assert!(result.is_err());
         let err = result.unwrap_err();
         assert_eq!(err.code(), -32601); // MethodNotFound
@@ -262,7 +263,9 @@ mod tests {
             permission: ApiKeyPermission::ReadOnly,
             role: Role::Member,
         };
-        let result = registry.invoke("delete_post", serde_json::Value::Null, &ctx).await;
+        let result = registry
+            .invoke("delete_post", serde_json::Value::Null, &ctx)
+            .await;
         assert!(result.is_err());
         let err = result.unwrap_err();
         assert_eq!(err.code(), -32050); // PolicyDenied
@@ -276,10 +279,14 @@ mod tests {
             permission: ApiKeyPermission::ReadWrite,
             role: Role::Admin,
         };
-        let result = registry.invoke("delete_post", serde_json::Value::Null, &ctx).await;
+        let result = registry
+            .invoke("delete_post", serde_json::Value::Null, &ctx)
+            .await;
         assert!(result.is_ok());
         let call_result = result.unwrap();
         assert!(!call_result.is_error);
-        assert!(matches!(call_result.content.first(), Some(crate::modules::mcp::protocol::ContentBlock::Text { text }) if text == "deleted"));
+        assert!(
+            matches!(call_result.content.first(), Some(crate::modules::mcp::protocol::ContentBlock::Text { text }) if text == "deleted")
+        );
     }
 }

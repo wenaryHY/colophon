@@ -202,6 +202,7 @@ export function useDraggable(options: UseDraggableOptions): UseDraggableReturn {
   const isDraggingRef = useRef(false);
   const dragRef = useRef<HTMLDivElement>(null);
   const hasMovedRef = useRef(false);
+  const [hasMoved, setHasMoved] = useState(false);
 
   // 使用 ref 存储拖拽过程中的中间状态，避免频繁 setState
   const dragStateRef = useRef({
@@ -244,6 +245,7 @@ export function useDraggable(options: UseDraggableOptions): UseDraggableReturn {
       state.startClientY = e.clientY;
 
       hasMovedRef.current = false;
+      setHasMoved(false);
       isDraggingRef.current = true;
       setIsDragging(true);
       // 初始化 latestX/Y 为当前位置，防止未 move 就 up 时闪现 (0,0)
@@ -276,6 +278,7 @@ export function useDraggable(options: UseDraggableOptions): UseDraggableReturn {
       const dy = Math.abs(e.clientY - state.startClientY);
       if (dx > DRAG_THRESHOLD || dy > DRAG_THRESHOLD) {
         hasMovedRef.current = true;
+        setHasMoved(true);
       }
 
       // 计算新位置 = 指针当前位置 - 指针在元素内的偏移量
@@ -356,8 +359,8 @@ export function useDraggable(options: UseDraggableOptions): UseDraggableReturn {
 
   // ---- 清理 rAF ----
   useEffect(() => {
+    const state = dragStateRef.current;
     return () => {
-      const state = dragStateRef.current;
       if (state.rafId) {
         cancelAnimationFrame(state.rafId);
       }
@@ -367,7 +370,7 @@ export function useDraggable(options: UseDraggableOptions): UseDraggableReturn {
   return {
     position,
     isDragging,
-    hasMoved: hasMovedRef.current,
+    hasMoved,
     hasMovedRef,
     dragRef,
     handlers: {

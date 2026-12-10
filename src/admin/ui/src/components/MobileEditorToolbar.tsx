@@ -6,7 +6,7 @@ import { useI18n } from '../i18n';
 
 /** 向 CodeMirror 编辑器插入文本 */
 function insertMarkdownToEditor(text: string) {
-  const fn = (window as any).colophonInsertMarkdown;
+  const fn = window.colophonInsertMarkdown;
   if (fn) fn(text);
 }
 

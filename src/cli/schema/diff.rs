@@ -253,7 +253,7 @@ pub fn generate_migration_sql(
 
 /// 生成 CREATE TABLE IF NOT EXISTS 语句。
 fn generate_create_table_sql(table_name: &str, fields: &[FieldDef]) -> String {
-    let column_defs: Vec<String> = fields.iter().map(|f| format_column_def(f)).collect();
+    let column_defs: Vec<String> = fields.iter().map(format_column_def).collect();
 
     format!(
         "CREATE TABLE IF NOT EXISTS {} (\n{}\n);",

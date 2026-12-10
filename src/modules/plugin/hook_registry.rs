@@ -13,6 +13,12 @@ pub struct HookRegistry {
     pub action_registry: Arc<ActionRegistry>,
 }
 
+impl Default for HookRegistry {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 impl HookRegistry {
     pub fn new() -> Self {
         Self {

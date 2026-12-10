@@ -12,6 +12,8 @@ import { useToast } from '../contexts/ToastContext';
 import { useI18n } from '../i18n';
 import { usePreview } from '../preview';
 
+const emptyConfig: Record<string, unknown> = {};
+
 const sectionStyle: React.CSSProperties = {
   background: 'var(--md-surface-container-lowest)',
   borderRadius: 'var(--radius-lg)',
@@ -29,7 +31,7 @@ export default function ThemeDetail() {
   const [formData, setFormData] = useState<Record<string, unknown>>({});
 
   // 预览上下文
-  const preview = usePreview();
+  const { registerScene, unregisterScene, refresh } = usePreview();
 
   const { data: detail, isLoading } = useQuery({
     queryKey: ['theme-detail', slug],
@@ -39,18 +41,18 @@ export default function ThemeDetail() {
   });
 
   // 当 detail 变化时初始化 formData
-  const currentFormData = detail ? detail.config ?? {} : formData;
+  const currentFormData = detail ? detail.config ?? emptyConfig : formData;
 
   // 用 ref 保持最新数据，避免频繁重新注册场景
   const currentFormDataRef = useRef(currentFormData);
-  currentFormDataRef.current = currentFormData;
+  useEffect(() => { currentFormDataRef.current = currentFormData; }, [currentFormData]);
   const slugRef = useRef(slug);
-  slugRef.current = slug;
+  useEffect(() => { slugRef.current = slug; }, [slug]);
 
   // 注册预览场景
   useEffect(() => {
     if (detail) {
-      preview.registerScene('theme-detail', {
+      registerScene('theme-detail', {
         getRequestParams: () => ({
           content: '# 主题预览\n\n这是预览文本，用于展示当前主题的渲染效果。\n\n## 标题示例\n\n这是一段正文内容。\n\n> 这是一段引用。\n\n- 列表项一\n- 列表项二\n- 列表项三',
           content_type: 'post',
@@ -61,15 +63,15 @@ export default function ThemeDetail() {
         }),
       });
     }
-    return () => preview.unregisterScene();
-  }, [detail, preview.registerScene]);
+    return () => unregisterScene();
+  }, [detail, registerScene, unregisterScene]);
 
   // formData 变化时触发预览刷新
   useEffect(() => {
     if (detail) {
-      preview.refresh();
+      refresh();
     }
-  }, [currentFormData, detail, preview.refresh]);
+  }, [currentFormData, detail, refresh]);
 
   const saveMutation = useMutation({
     mutationFn: async () => {

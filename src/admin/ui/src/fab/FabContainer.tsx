@@ -179,7 +179,7 @@ export function FabContainer() {
     if (dragRef.current) {
       setFabRect(dragRef.current.getBoundingClientRect());
     }
-  }, [position]);
+  }, [position, dragRef]);
 
   // ==================== 响应式 & FAB 位置监听（合并 window.resize） ====================
   useEffect(() => {
@@ -191,7 +191,7 @@ export function FabContainer() {
     };
     window.addEventListener('resize', handleResize);
     return () => window.removeEventListener('resize', handleResize);
-  }, []);
+  }, [dragRef]);
 
   // ==================== 关闭菜单定位 ====================
   const closeMenuPos = hasScene
@@ -208,7 +208,7 @@ export function FabContainer() {
     if (!isDragging && !hasMovedRef.current) {
       setShowPopover((prev) => !prev);
     }
-  }, [isDragging]);
+  }, [isDragging, hasMovedRef]);
 
   /** 隐藏 FAB（存入 localStorage 并触发重渲染） */
   const handleHideFab = useCallback(() => {

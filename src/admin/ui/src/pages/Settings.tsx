@@ -1,11 +1,11 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useQuery, useMutation } from '@tanstack/react-query';
 import {
   apiData,
   API_PREFIX,
 } from '../lib/api';
 import { getQueryClient } from '../lib/api';
-import { SlotRenderer } from '../lib/slots';
+import { SlotRenderer } from '../components/SlotRenderer';
 import type { Setting, ThemeSummary } from '../types';
 import { PageHeader } from '../components/PageHeader';
 import { Button } from '../components/Button';
@@ -141,16 +141,11 @@ export default function Settings() {
     staleTime: 60_000,
   });
 
-  // 从 query data 同步 kv 初始值（用 ref 确保只初始化一次）
-  const kvInitRef = useRef(false);
-  useEffect(() => {
-    if (!kvInitRef.current && settings.length > 0) {
-      const nextKv: Record<string, string> = {};
-      settings.forEach((item) => { nextKv[item.key] = item.value; });
-      setKv(nextKv);
-      kvInitRef.current = true;
-    }
-  }, [settings]);
+  const [initialized, setInitialized] = useState(false);
+  if (!initialized && settings.length > 0) {
+    setKv(Object.fromEntries(settings.map(({ key, value }) => [key, value])));
+    setInitialized(true);
+  }
 
   function update(key: string, value: string) { setKv((prev) => ({ ...prev, [key]: value })); }
 

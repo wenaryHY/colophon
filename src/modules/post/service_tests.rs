@@ -1461,10 +1461,7 @@ mod scheduled_publishing_tests {
             .unwrap();
 
         assert_eq!(post.status, PostStatus::Scheduled);
-        assert_eq!(
-            post.scheduled_at,
-            Some("2099-12-31 23:59:59".to_string())
-        );
+        assert_eq!(post.scheduled_at, Some("2099-12-31 23:59:59".to_string()));
         assert!(post.published_at.is_none());
     }
 
@@ -1674,16 +1671,10 @@ mod scheduled_publishing_tests {
         )
         .await;
 
-        let scheduled = repository::list_admin_posts(
-            &pool,
-            Some(PostStatus::Scheduled),
-            None,
-            None,
-            10,
-            0,
-        )
-        .await
-        .unwrap();
+        let scheduled =
+            repository::list_admin_posts(&pool, Some(PostStatus::Scheduled), None, None, 10, 0)
+                .await
+                .unwrap();
 
         assert_eq!(scheduled.len(), 1);
         assert_eq!(scheduled[0].status, PostStatus::Scheduled);
@@ -1827,13 +1818,7 @@ mod publish_scheduled_posts_tests {
         insert_test_author(&pool).await;
 
         // scheduled_at 在过去，应被发布
-        insert_scheduled_post_with_time(
-            &pool,
-            "Due Post",
-            "due-post",
-            "2020-01-01 00:00:00",
-        )
-        .await;
+        insert_scheduled_post_with_time(&pool, "Due Post", "due-post", "2020-01-01 00:00:00").await;
 
         let ids = repository::publish_scheduled_posts(&pool)
             .await
@@ -1854,13 +1839,8 @@ mod publish_scheduled_posts_tests {
         insert_test_author(&pool).await;
 
         // scheduled_at 在未来，不应被发布
-        insert_scheduled_post_with_time(
-            &pool,
-            "Future Post",
-            "future-post",
-            "2099-12-31 23:59:59",
-        )
-        .await;
+        insert_scheduled_post_with_time(&pool, "Future Post", "future-post", "2099-12-31 23:59:59")
+            .await;
 
         let ids = repository::publish_scheduled_posts(&pool)
             .await
@@ -1883,9 +1863,7 @@ mod publish_scheduled_posts_tests {
         .await;
 
         // 软删除
-        repository::delete_post(&pool, &id)
-            .await
-            .expect("delete");
+        repository::delete_post(&pool, &id).await.expect("delete");
 
         let ids = repository::publish_scheduled_posts(&pool)
             .await
@@ -1908,13 +1886,7 @@ mod publish_scheduled_posts_tests {
 
         let scheduled_time = "2020-06-15 10:30:00";
 
-        insert_scheduled_post_with_time(
-            &pool,
-            "Time Check",
-            "time-check",
-            scheduled_time,
-        )
-        .await;
+        insert_scheduled_post_with_time(&pool, "Time Check", "time-check", scheduled_time).await;
 
         let ids = repository::publish_scheduled_posts(&pool)
             .await
