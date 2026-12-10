@@ -16,7 +16,7 @@ pub fn run() {
             tauri::async_runtime::spawn(async move {
                 // 1. 启动 In-Process Axum 服务
                 tauri::async_runtime::spawn(async {
-                    if let Err(e) = colophon::serve().await {
+                    if let Err(e) = colophon_server::serve().await {
                         tracing::error!("Axum server exited with error: {}", e);
                     }
                 });

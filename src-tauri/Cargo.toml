@@ -1,7 +1,7 @@
 [package]
 name = "colophon-desktop"
-version = "1.0.0"
-edition = "2024"
+version.workspace = true
+edition.workspace = true
 
 [lib]
 name = "colophon_desktop_lib"
@@ -11,15 +11,14 @@ crate-type = ["staticlib", "cdylib", "rlib"]
 tauri-build = { version = "2.5.6", features = [] }
 
 [dependencies]
-colophon = { path = "../" }
+colophon-server.workspace = true
 tauri = { version = "2.10.3", features = [] }
 tauri-plugin-shell = "2.3.5"
-serde = { version = "1.0.228", features = ["derive"] }
-serde_json = "1.0.149"
-tokio = { version = "1.51.0", features = ["full"] }
+serde.workspace = true
+serde_json.workspace = true
+tokio.workspace = true
 reqwest = { version = "0.12.28", default-features = false, features = ["rustls-tls", "json"] }
-tracing = "0.1.44"
-
+tracing.workspace = true
 
 [features]
 default = ["custom-protocol"]
