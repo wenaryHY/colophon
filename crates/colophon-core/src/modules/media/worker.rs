@@ -122,7 +122,10 @@ async fn process_one_job(
     quality: f32,
 ) {
     // 获取信号量——阻塞直到有空余并发槽位
-    let _permit = semaphore.acquire().await.expect("semaphore closed");
+    let Ok(_permit) = semaphore.acquire().await else {
+        tracing::warn!(media_id = %job.media_id, "webp semaphore closed, skipping job");
+        return;
+    };
 
     // 防御性检查：如果上游遗漏了跳过条件，此处兜底并清除 pending
     if converter::should_skip_conversion(&job.mime_type, job.file_size) {

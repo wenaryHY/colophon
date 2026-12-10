@@ -64,9 +64,9 @@ pub async fn update_profile(
         let cookie_value = crate::infra::i18n_middleware::build_lang_cookie(&new_lang);
         response_headers.insert(
             axum::http::header::SET_COOKIE,
-            cookie_value
-                .parse()
-                .expect("cookie value must be valid HeaderValue"),
+            cookie_value.parse().map_err(|e| {
+                crate::shared::error::AppError::Internal(format!("invalid cookie header: {e}"))
+            })?,
         );
     }
 

@@ -784,7 +784,8 @@ pub fn local_time_to_utc_for_cron(hour: u32, minute: u32, tz: Tz) -> (u32, u32) 
                         "DST fallback: unable to resolve local time, using UTC"
                     );
                     Utc.with_ymd_and_hms(now.year(), now.month(), now.day(), hour, minute, 0)
-                        .unwrap()
+                        .single()
+                        .unwrap_or(now)
                 }
             }
         }
