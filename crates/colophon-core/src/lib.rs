@@ -1,5 +1,6 @@
 pub mod config;
 pub mod db;
+pub mod embedded;
 pub mod events;
 pub mod infra;
 pub mod modules;

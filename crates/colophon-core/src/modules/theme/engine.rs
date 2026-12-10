@@ -55,10 +55,17 @@ pub async fn build_template_engine(
         // 超过配额时引擎抛出错误，防止用户编写的恶意模板死循环耗尽 CPU。
         new_env.set_fuel(Some(50_000));
 
-        // Dynamic template loader with path traversal protection
+        // Dynamic template loader with path traversal protection (disk-first, embedded fallback for default)
         let loader_path =
             std::fs::canonicalize(&template_dir).unwrap_or_else(|_| template_dir.clone());
+        let is_default_theme = ctx.active_theme == "default";
         new_env.set_loader(move |name| {
+            if name.contains("..") || name.starts_with('/') || name.starts_with('\\') {
+                return Err(minijinja::Error::new(
+                    minijinja::ErrorKind::InvalidOperation,
+                    "path traversal detected".to_string(),
+                ));
+            }
             let raw_path = loader_path.join(name);
             match std::fs::canonicalize(&raw_path) {
                 Ok(canonical) => {
@@ -70,14 +77,26 @@ pub async fn build_template_engine(
                     }
                     match std::fs::read_to_string(&canonical) {
                         Ok(content) => Ok(Some(content)),
-                        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
+                        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+                            if is_default_theme {
+                                Ok(crate::embedded::get_default_theme_template(name))
+                            } else {
+                                Ok(None)
+                            }
+                        }
                         Err(e) => Err(minijinja::Error::new(
                             minijinja::ErrorKind::InvalidOperation,
                             format!("IO error reading template: {}", e),
                         )),
                     }
                 }
-                Err(_) => Ok(None),
+                Err(_) => {
+                    if is_default_theme {
+                        Ok(crate::embedded::get_default_theme_template(name))
+                    } else {
+                        Ok(None)
+                    }
+                }
             }
         });
 

@@ -3,9 +3,16 @@ use axum::{
     http::header,
     response::{IntoResponse, Response},
 };
+use rust_embed::RustEmbed;
 use std::{path::PathBuf, sync::Arc};
 
 use crate::state::AppState;
+
+/// Embedded fallback copy of the compiled Admin UI (`src/admin/dist`).
+/// Disk files under `state.admin_dist_dir` always take precedence when present.
+#[derive(RustEmbed)]
+#[folder = "../../src/admin/dist"]
+pub struct EmbeddedAdminDist;
 
 /// Serves /admin and /admin/* paths from the dist directory.
 /// index.html lives inside dist/ and is reused as the admin shell entry.
@@ -42,14 +49,19 @@ pub async fn admin_static(
 
     let full_path: PathBuf = state.admin_dist_dir.join(&path);
 
-    match tokio::fs::read(&full_path).await {
-        Ok(d) => {
+    let data = match tokio::fs::read(&full_path).await {
+        Ok(d) => Some(d),
+        Err(_) => EmbeddedAdminDist::get(&path).map(|file| file.data.into_owned()),
+    };
+
+    match data {
+        Some(d) => {
             let mut resp = ([(header::CONTENT_TYPE, mime)], d).into_response();
             // N-3: SVG sandbox — 与 M-4 (theme/handler/public.rs) 保持一致
             apply_svg_sandbox_csp_if_svg(&mut resp);
             resp
         }
-        Err(_) => (
+        None => (
             [(header::CONTENT_TYPE, "text/plain")],
             b"404 Not Found".to_vec(),
         )

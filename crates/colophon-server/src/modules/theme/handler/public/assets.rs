@@ -38,7 +38,8 @@ pub async fn serve_active_static(
     }
 
     let theme_manifest_path = state.theme_dir.join(&theme_slug).join("theme.toml");
-    if !theme_manifest_path.exists() || !theme_manifest_path.is_file() {
+    let has_disk_theme = theme_manifest_path.exists() && theme_manifest_path.is_file();
+    if !has_disk_theme && theme_slug != "default" {
         tracing::warn!(
             module = "theme",
             event = "static_theme_slug_invalid",
@@ -57,8 +58,16 @@ pub async fn serve_active_static(
     let ext = full_path.extension().and_then(|s| s.to_str()).unwrap_or("");
     let mime = static_mime_type(ext);
 
-    match tokio::fs::read(&full_path).await {
-        Ok(d) => {
+    let data = match tokio::fs::read(&full_path).await {
+        Ok(d) => Some(d),
+        Err(_) if theme_slug == "default" => {
+            colophon_core::embedded::get_default_theme_static(&file_path)
+        }
+        Err(_) => None,
+    };
+
+    match data {
+        Some(d) => {
             let mut resp = (
                 [
                     (header::CONTENT_TYPE, mime),
@@ -70,7 +79,7 @@ pub async fn serve_active_static(
             apply_svg_sandbox_csp_if_svg(&mut resp);
             resp
         }
-        Err(_) => (StatusCode::NOT_FOUND, "404 Not Found").into_response(),
+        None => (StatusCode::NOT_FOUND, "404 Not Found").into_response(),
     }
 }
 
@@ -198,8 +207,13 @@ pub async fn serve_global_static(
     let ext = full_path.extension().and_then(|s| s.to_str()).unwrap_or("");
     let mime = static_mime_type(ext);
 
-    match tokio::fs::read(&full_path).await {
-        Ok(d) => {
+    let data = match tokio::fs::read(&full_path).await {
+        Ok(d) => Some(d),
+        Err(_) => colophon_core::embedded::get_global_static(&file_path),
+    };
+
+    match data {
+        Some(d) => {
             let mut resp = (
                 [
                     (header::CONTENT_TYPE, mime),
@@ -211,7 +225,7 @@ pub async fn serve_global_static(
             apply_svg_sandbox_csp_if_svg(&mut resp);
             resp
         }
-        Err(_) => (StatusCode::NOT_FOUND, "404 Not Found").into_response(),
+        None => (StatusCode::NOT_FOUND, "404 Not Found").into_response(),
     }
 }
 
