@@ -613,7 +613,7 @@ function MobilePostEditor({ id }: { id?: string }) {
   const { t, format } = useI18n();
   const {
     isEdit, saving, post, title, setTitle, userProvidedSlugOverride, setUserProvidedSlugOverride,
-    content, setContent, setContentHtml, excerpt, setExcerpt, status, setStatus,
+    content, setContent, setContentHtml, contentDocument, setContentDocument, excerpt, setExcerpt, status, setStatus,
     categoryId, setCategoryId, selectedTagIds, toggleTag, contentType, setContentType,
     pageEditMode, setPageEditMode, customHtmlFile, setCustomHtmlFile, renderModeChoice,
     draftRecovery, recoverDraft, discardDraft, isAutoSaving : isSaving, lastSavedAt,
@@ -955,6 +955,8 @@ function MobilePostEditor({ id }: { id?: string }) {
             value={content}
             onChange={setContent}
             onHtmlChange={setContentHtml}
+            document={contentType === 'post' ? contentDocument : undefined}
+            onDocumentChange={contentType === 'post' ? setContentDocument : undefined}
             onModeChange={setEditorMode}
             showTabBar={true}
           />

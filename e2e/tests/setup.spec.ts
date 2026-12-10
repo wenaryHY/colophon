@@ -267,4 +267,31 @@ test.describe.serial('Colophon Full Acceptance Flow', () => {
     await page.reload();
     await expect(page.getByText('Original Markdown body')).toBeVisible();
   });
+
+  test('9. Save an article card, reopen the editor, and verify server-rendered HTML', async () => {
+    await page.goto('/admin/posts/new');
+    await page.getByPlaceholder('请输入文章标题...', { exact: true }).fill('Article card E2E');
+    await page.getByRole('button', { name: '可视化', exact: true }).click();
+    await page.getByLabel('插入卡片').selectOption('callout');
+    await page.getByRole('textbox', { name: '标题', exact: true }).fill('Test card');
+    await page.getByRole('textbox', { name: '正文', exact: true }).fill('Stored Tiptap document');
+    await page.getByRole('button', { name: '预览文章卡片' }).click();
+    await expect(page.frameLocator('iframe[title="预览文章卡片"]').locator('aside.article-callout'))
+      .toContainText('Stored Tiptap document');
+    const saved = page.waitForResponse(res =>
+      res.url().endsWith('/api/v1/admin/posts') && res.request().method() === 'POST'
+    );
+    await page.getByRole('button', { name: '保存', exact: true }).click();
+    const response = await saved;
+    expect(response.ok()).toBe(true);
+    const { data } = await response.json();
+    expect(data.content_document.version).toBe(1);
+    await page.goto(`/admin/posts/${data.id}/edit`);
+    await expect(page.getByRole('textbox', { name: '正文', exact: true })).toHaveValue('Stored Tiptap document');
+
+    const published = await page.request.patch(`/api/v1/admin/posts/${data.id}`, { data: { status: 'published' } });
+    expect(published.ok()).toBe(true);
+    await page.goto(`/posts/${data.slug}`);
+    await expect(page.locator('aside.article-callout')).toContainText('Stored Tiptap document');
+  });
 });

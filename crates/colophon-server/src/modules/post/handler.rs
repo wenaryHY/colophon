@@ -17,10 +17,32 @@ use crate::{
 };
 
 use super::{
+    document::{ArticleDocument, render_for_storage},
     dto::{AdminPostResponse, CreatePostRequest, PostQuery, PublicPostResponse, SearchQuery},
     post_types::{ContentType, PostStatus, Visibility},
     service,
 };
+
+#[derive(serde::Serialize, utoipa::ToSchema)]
+pub struct ArticlePreview {
+    pub html: String,
+}
+
+#[utoipa::path(
+    post, path = "/api/v1/admin/posts/document-preview", tag = "admin.posts",
+    request_body = ArticleDocument,
+    responses((status = 200, body = ApiResponse<ArticlePreview>)),
+    security(("jwt" = []))
+)]
+pub async fn preview_document(
+    _admin: AdminUser,
+    Json(document): Json<ArticleDocument>,
+) -> AppResult<Json<ApiResponse<ArticlePreview>>> {
+    let (rendered, _) = render_for_storage(document).await?;
+    Ok(Json(ApiResponse::success(ArticlePreview {
+        html: rendered.html,
+    })))
+}
 
 /// GET /api/v1/posts — 列出公开文章
 ///

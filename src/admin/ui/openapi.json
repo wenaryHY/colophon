@@ -1282,6 +1282,41 @@
         ]
       }
     },
+    "/api/v1/admin/posts/document-preview": {
+      "post": {
+        "tags": [
+          "admin.posts"
+        ],
+        "operationId": "preview_document",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ArticleDocument"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_ArticlePreview"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "jwt": []
+          }
+        ]
+      }
+    },
     "/api/v1/admin/posts/{id}": {
       "get": {
         "tags": [
@@ -2601,6 +2636,16 @@
               "tags"
             ],
             "properties": {
+              "content_document": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/components/schemas/ArticleDocument"
+                  }
+                ]
+              },
               "tags": {
                 "type": "array",
                 "items": {
@@ -2674,6 +2719,16 @@
                   "tags"
                 ],
                 "properties": {
+                  "content_document": {
+                    "oneOf": [
+                      {
+                        "type": "null"
+                      },
+                      {
+                        "$ref": "#/components/schemas/ArticleDocument"
+                      }
+                    ]
+                  },
                   "tags": {
                     "type": "array",
                     "items": {
@@ -2740,6 +2795,38 @@
                 "type": "string"
               },
               "permissions": {
+                "type": "string"
+              }
+            }
+          },
+          "message": {
+            "type": "string"
+          },
+          "request_id": {
+            "type": "string"
+          }
+        }
+      },
+      "ApiResponse_ArticlePreview": {
+        "type": "object",
+        "description": "通用 API 响应包装。\n\nutoipa 5 移除了 `#[aliases]` 支持，泛型 `ApiResponse<T>` 通过 `schemas()` 直接注册\n具体实例（如 `ApiResponse<LoginResponseData>`）来生成具名 schema。",
+        "required": [
+          "code",
+          "message",
+          "request_id"
+        ],
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "data": {
+            "type": "object",
+            "required": [
+              "html"
+            ],
+            "properties": {
+              "html": {
                 "type": "string"
               }
             }
@@ -3423,6 +3510,16 @@
                         "tags"
                       ],
                       "properties": {
+                        "content_document": {
+                          "oneOf": [
+                            {
+                              "type": "null"
+                            },
+                            {
+                              "$ref": "#/components/schemas/ArticleDocument"
+                            }
+                          ]
+                        },
                         "tags": {
                           "type": "array",
                           "items": {
@@ -3622,6 +3719,12 @@
             "properties": {
               "author_id": {
                 "type": "string"
+              },
+              "content_document": {
+                "type": [
+                  "string",
+                  "null"
+                ]
               },
               "content_html": {
                 "type": "string"
@@ -4512,6 +4615,34 @@
           }
         }
       },
+      "ArticleDocument": {
+        "type": "object",
+        "required": [
+          "version",
+          "root"
+        ],
+        "properties": {
+          "root": {
+            "$ref": "#/components/schemas/DocumentNode"
+          },
+          "version": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          }
+        }
+      },
+      "ArticlePreview": {
+        "type": "object",
+        "required": [
+          "html"
+        ],
+        "properties": {
+          "html": {
+            "type": "string"
+          }
+        }
+      },
       "AuthUserInfo": {
         "type": "object",
         "description": "登录/注册响应中返回的用户摘要信息",
@@ -4987,6 +5118,16 @@
               "null"
             ]
           },
+          "content_document": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ArticleDocument"
+              }
+            ]
+          },
           "content_html": {
             "type": [
               "string",
@@ -5195,6 +5336,60 @@
             "type": "string"
           },
           "username": {
+            "type": "string"
+          }
+        }
+      },
+      "DocumentMark": {
+        "type": "object",
+        "required": [
+          "type"
+        ],
+        "properties": {
+          "attrs": {
+            "type": "object",
+            "additionalProperties": {},
+            "propertyNames": {
+              "type": "string"
+            }
+          },
+          "type": {
+            "type": "string"
+          }
+        }
+      },
+      "DocumentNode": {
+        "type": "object",
+        "required": [
+          "type"
+        ],
+        "properties": {
+          "attrs": {
+            "type": "object",
+            "additionalProperties": {},
+            "propertyNames": {
+              "type": "string"
+            }
+          },
+          "content": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DocumentNode"
+            }
+          },
+          "marks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DocumentMark"
+            }
+          },
+          "text": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "type": {
             "type": "string"
           }
         }
@@ -5653,6 +5848,16 @@
                     "tags"
                   ],
                   "properties": {
+                    "content_document": {
+                      "oneOf": [
+                        {
+                          "type": "null"
+                        },
+                        {
+                          "$ref": "#/components/schemas/ArticleDocument"
+                        }
+                      ]
+                    },
                     "tags": {
                       "type": "array",
                       "items": {
@@ -6051,6 +6256,12 @@
         "properties": {
           "author_id": {
             "type": "string"
+          },
+          "content_document": {
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "content_html": {
             "type": "string"
@@ -6738,6 +6949,16 @@
             "type": [
               "string",
               "null"
+            ]
+          },
+          "content_document": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ArticleDocument"
+              }
             ]
           },
           "content_html": {

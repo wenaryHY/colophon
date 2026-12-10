@@ -37,6 +37,7 @@ use utoipa::{
         crate::modules::post::handler::list_admin_posts,
         crate::modules::post::handler::get_admin_post,
         crate::modules::post::handler::create_post,
+        crate::modules::post::handler::preview_document,
         crate::modules::post::handler::update_post,
         crate::modules::post::handler::delete_post,
         crate::modules::post::handler::list_revisions,

@@ -3,7 +3,9 @@ import type { EditorView } from '@codemirror/view';
 import { CodeMirrorPanel } from './CodeMirrorPanel';
 import { TiptapPanel } from './TiptapPanel';
 import { MediaPicker } from '../MediaPicker';
+import { ArticlePreview } from './ArticlePreview';
 import { useI18n } from '../../i18n';
+import type { components } from '../../api/schema';
 
 // 尝试从 Markdown 模板文本中提取对称包裹标记（如 **text** → { start: '**', end: '**' }）
 function guessMarker(template: string): { start: string; end: string } | null {
@@ -30,6 +32,8 @@ interface Props {
   value: string;
   onChange: (value: string) => void;
   onHtmlChange?: (html: string) => void;
+  document?: components['schemas']['ArticleDocument'];
+  onDocumentChange?: (document: components['schemas']['ArticleDocument'] | undefined) => void;
   /** 编辑器模式变化回调，用于父组件感知当前模式 */
   onModeChange?: (mode: EditorMode) => void;
   /** 是否显示顶部源码/可视化 Tab 栏，默认 true */
@@ -38,9 +42,11 @@ interface Props {
   forcedMode?: EditorMode;
 }
 
-export function MarkdownEditor({ ref, value, onChange, onHtmlChange, onModeChange, showTabBar = true, forcedMode }: Props) {
+export function MarkdownEditor({ ref, value, onChange, onHtmlChange, document, onDocumentChange, onModeChange, showTabBar = true, forcedMode }: Props) {
   const { t } = useI18n();
-  const [mode, setMode] = useState<EditorMode>(forcedMode || 'source');
+  const [requestedMode, setMode] = useState<EditorMode>(forcedMode || (document ? 'wysiwyg' : 'source'));
+  const mode = document ? 'wysiwyg' : requestedMode;
+  useEffect(() => { onModeChange?.(mode); }, [mode, onModeChange]);
   const [mediaOpen, setMediaOpen] = useState(false);
   const visualRef = useRef<MarkdownEditorHandle>(null);
   const cmViewRef = useRef<EditorView | null>(null);
@@ -54,8 +60,7 @@ export function MarkdownEditor({ ref, value, onChange, onHtmlChange, onModeChang
 
   const handleModeChange = useCallback((newMode: EditorMode) => {
     setMode(newMode);
-    onModeChange?.(newMode);
-  }, [onModeChange]);
+  }, []);
 
   const handleChange = useCallback((newValue: string) => {
     onChange(newValue);
@@ -126,7 +131,7 @@ export function MarkdownEditor({ ref, value, onChange, onHtmlChange, onModeChang
         padding: '8px 10px 0',
         borderBottom: '1px solid var(--border-light)',
       }}>
-        <TabButton active={mode === 'source'} onClick={() => handleModeChange('source')}>
+        <TabButton active={mode === 'source'} disabled={!!document} onClick={() => handleModeChange('source')}>
           <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
             <polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/>
           </svg>
@@ -172,7 +177,7 @@ export function MarkdownEditor({ ref, value, onChange, onHtmlChange, onModeChang
         </button>
 
         <span style={{ marginLeft: 'auto', fontSize: '12px', color: 'var(--text-muted)' }}>
-          {mode === 'source' ? t('markdownSource') : t('wysiwyg')}
+          {document ? t('cardsUseVisual') : mode === 'source' ? t('markdownSource') : t('wysiwyg')}
         </span>
       </div>
       )}
@@ -182,19 +187,22 @@ export function MarkdownEditor({ ref, value, onChange, onHtmlChange, onModeChang
         {mode === 'source' ? (
           <CodeMirrorPanel value={value} onChange={handleChange} onEditorReady={handleEditorReady} />
         ) : (
-          <TiptapPanel ref={visualRef} value={value} onChange={handleChange} onHtmlChange={onHtmlChange} />
+          <TiptapPanel ref={visualRef} value={value} onChange={handleChange} onHtmlChange={onHtmlChange}
+            document={document} onDocumentChange={onDocumentChange} />
         )}
       </div>
 
+      {document && <ArticlePreview document={document} />}
       <MediaPicker onInsert={insertMarkdown} open={mediaOpen} onClose={() => setMediaOpen(false)} />
     </div>
   );
 }
 
-function TabButton({ active, onClick, children }: { active: boolean; onClick: () => void; children: React.ReactNode }) {
+function TabButton({ active, disabled, onClick, children }: { active: boolean; disabled?: boolean; onClick: () => void; children: React.ReactNode }) {
   return (
     <button
       type="button"
+      disabled={disabled}
       onClick={onClick}
       style={{
         display: 'inline-flex',

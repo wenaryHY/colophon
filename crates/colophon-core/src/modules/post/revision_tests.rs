@@ -49,6 +49,7 @@ mod revision_tests {
                 excerpt: None,
                 content_md: "原始正文",
                 content_html: "<p>原始正文</p>",
+                content_document: None,
                 cover_media_id: None,
                 status: PostStatus::Draft,
                 visibility: Visibility::Public,
@@ -70,6 +71,7 @@ mod revision_tests {
             title: title.to_string(),
             content_md: md.to_string(),
             content_html: html.to_string(),
+            content_document: None,
         }
     }
 
@@ -93,6 +95,7 @@ mod revision_tests {
             &post_id,
             &before,
             "新正文",
+            None,
             &author_id,
         )
         .await
@@ -128,6 +131,7 @@ mod revision_tests {
             &post_id,
             &before,
             "原始正文",
+            None,
             &author_id,
         )
         .await
@@ -154,6 +158,7 @@ mod revision_tests {
             &post_id,
             &before,
             "新正文",
+            None,
             &author_id,
         )
         .await
@@ -164,6 +169,7 @@ mod revision_tests {
             "新标题",
             "新正文",
             "<p>新正文</p>",
+            None,
         )
         .await
         .expect("update content");
@@ -207,6 +213,7 @@ mod revision_tests {
                 &post_id,
                 &before,
                 "变化后的正文",
+                None,
                 &author_id,
             )
             .await
@@ -236,6 +243,7 @@ mod revision_tests {
                 &post_id,
                 &before,
                 "变化后的正文",
+                None,
                 &author_id,
             )
             .await

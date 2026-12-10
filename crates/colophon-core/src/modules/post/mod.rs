@@ -1,3 +1,4 @@
+pub mod document;
 pub mod domain;
 pub mod dto;
 pub mod hook_dispatcher;

@@ -26,6 +26,7 @@ pub struct Revision {
     pub title: String,
     pub content_md: String,
     pub content_html: String,
+    pub content_document: Option<String>,
     pub author_id: String,
     pub revision_number: i64,
     pub created_at: String,
@@ -49,6 +50,7 @@ pub struct PostSnapshot {
     pub title: String,
     pub content_md: String,
     pub content_html: String,
+    pub content_document: Option<String>,
 }
 
 impl Revision {
@@ -81,9 +83,11 @@ pub async fn record_revision_if_content_changed(
     post_id: &str,
     before: &PostSnapshot,
     after_content_md: &str,
+    after_document: Option<&str>,
     author_id: &str,
 ) -> AppResult<()> {
-    if before.content_md == after_content_md {
+    if before.content_md == after_content_md && before.content_document.as_deref() == after_document
+    {
         return Ok(());
     }
     repository::insert_revision(pool, post_id, before, author_id).await?;
@@ -129,6 +133,7 @@ pub async fn restore_revision(
         &revision.title,
         &revision.content_md,
         &revision.content_html,
+        revision.content_document.as_deref(),
     )
     .await?;
     prune_to_limit(pool, post_id).await

@@ -1,5 +1,5 @@
 import { useEffect, useImperativeHandle, useRef, useState, type Ref } from 'react';
-import { useEditor, EditorContent } from '@tiptap/react';
+import { useEditor, EditorContent, type JSONContent } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
 import TaskList from '@tiptap/extension-task-list';
 import TaskItem from '@tiptap/extension-task-item';
@@ -11,12 +11,19 @@ import TextAlign from '@tiptap/extension-text-align';
 import { Markdown } from '@tiptap/markdown';
 import type { MarkdownEditorHandle } from './MarkdownEditor';
 import { useI18n } from '../../i18n';
+import type { components } from '../../api/schema';
+import { ARTICLE_CARDS, isArticleCard } from './articleCardFields';
+import { articleCardExtensions } from './articleCardExtensions';
+
+type ArticleDocument = components['schemas']['ArticleDocument'];
 
 interface Props {
   ref?: Ref<MarkdownEditorHandle>;
   value: string;
   onChange: (value: string) => void;
   onHtmlChange?: (html: string) => void;
+  document?: ArticleDocument;
+  onDocumentChange?: (document: ArticleDocument | undefined) => void;
 }
 
 const PRESET_COLORS = [
@@ -25,8 +32,9 @@ const PRESET_COLORS = [
   '#4a86e8', '#0000ff', '#9900ff', '#ff00ff',
 ];
 
-export function TiptapPanel({ ref, value, onChange, onHtmlChange }: Props) {
-  const { t } = useI18n();
+export function TiptapPanel({ ref, value, onChange, onHtmlChange, document: articleDocument, onDocumentChange }: Props) {
+  const { t, lang } = useI18n();
+  const supportsCards = !!onDocumentChange;
   const isExternalUpdateRef = useRef(false);
   const [colorOpen, setColorOpen] = useState(false);
   const [linkDialogOpen, setLinkDialogOpen] = useState(false);
@@ -48,17 +56,24 @@ export function TiptapPanel({ ref, value, onChange, onHtmlChange }: Props) {
       Color,
       Highlight.configure({ multicolor: true }),
       TextAlign.configure({ types: ['heading', 'paragraph'] }),
+      ...(supportsCards ? articleCardExtensions : []),
       Markdown.configure({
         markedOptions: {
           gfm: true,
         },
       }),
     ],
-    content: value || '',
-    contentType: 'markdown',
+    content: articleDocument ? articleDocument.root as JSONContent : value || '',
+    contentType: articleDocument ? 'json' : 'markdown',
     onUpdate: ({ editor }) => {
       if (isExternalUpdateRef.current) return;
-      const md = editor.getMarkdown();
+      let hasCards = false;
+      editor.state.doc.descendants(node => {
+        if (isArticleCard(node.type.name)) hasCards = true;
+        return !hasCards;
+      });
+      onDocumentChange?.(hasCards ? { version: 1, root: editor.getJSON() as ArticleDocument['root'] } : undefined);
+      const md = hasCards ? editor.getText({ blockSeparator: '\n\n' }) : editor.getMarkdown();
       onChange(md);
       if (onHtmlChange) {
         onHtmlChange(editor.getHTML());
@@ -83,7 +98,7 @@ export function TiptapPanel({ ref, value, onChange, onHtmlChange }: Props) {
         },
       },
     },
-  });
+  }, [supportsCards]);
 
   /// 工具栏焦点导航：从当前焦点按钮移动到上一个或下一个按钮。
   /// 使用 `document.activeElement` 确定当前位置，避免 React state 闭包问题。
@@ -109,13 +124,18 @@ export function TiptapPanel({ ref, value, onChange, onHtmlChange }: Props) {
   // Sync external value changes (e.g. from CodeMirror source panel)
   useEffect(() => {
     if (!editor) return;
-    const currentMarkdown = editor.getMarkdown();
-    if (currentMarkdown !== value && value !== undefined) {
-      isExternalUpdateRef.current = true;
-      editor.commands.setContent(value || '', { contentType: 'markdown' });
-      isExternalUpdateRef.current = false;
+    if (articleDocument) {
+      const incoming = editor.schema.nodeFromJSON(articleDocument.root);
+      if (editor.state.doc.eq(incoming)) return;
+    } else if (editor.getMarkdown() === value) {
+      return;
     }
-  }, [value, editor]);
+    isExternalUpdateRef.current = true;
+    editor.commands.setContent(articleDocument ? articleDocument.root as JSONContent : value || '', {
+      contentType: articleDocument ? 'json' : 'markdown',
+    });
+    isExternalUpdateRef.current = false;
+  }, [value, articleDocument, editor]);
 
   useImperativeHandle(ref, () => ({
     insertMarkdown(text: string) {
@@ -134,6 +154,20 @@ export function TiptapPanel({ ref, value, onChange, onHtmlChange }: Props) {
 
   return (
     <div style={{ height: '100%', display: 'flex', flexDirection: 'column' }}>
+      {supportsCards && (
+        <label>
+          {t('insertArticleCard')}
+          <select value="" onChange={event => {
+            const kind = event.target.value;
+            if (isArticleCard(kind)) editor.chain().focus().insertContent({ type: kind }).run();
+          }}>
+            <option value="" disabled>{t('selectArticleCard')}</option>
+            {Object.entries(ARTICLE_CARDS).map(([name, label]) =>
+              <option key={name} value={name}>{label[lang === 'zh' ? 1 : 0]}</option>
+            )}
+          </select>
+        </label>
+      )}
       {/* 格式化工具栏 */}
       <div
         role="toolbar"

@@ -27,8 +27,8 @@ where
         "INSERT INTO posts (
             id, author_id, title, slug, excerpt, content_md, content_html, cover_media_id,
             status, visibility, category_id, allow_comment, pinned, content_type,
-            custom_html_path, page_render_mode, published_at, scheduled_at
-         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            custom_html_path, page_render_mode, published_at, scheduled_at, content_document
+         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
     )
     .bind(&id)
     .bind(params.author_id)
@@ -48,6 +48,7 @@ where
     .bind(params.page_render_mode)
     .bind(published_at)
     .bind(params.scheduled_at)
+    .bind(params.content_document)
     .execute(executor)
     .await?;
 
@@ -93,7 +94,7 @@ where
          SET title = ?, slug = ?, excerpt = ?, content_md = ?, content_html = ?, cover_media_id = ?,
              status = ?, visibility = ?, category_id = ?, allow_comment = ?, pinned = ?,
              content_type = ?, custom_html_path = ?, page_render_mode = ?, published_at = ?,
-             scheduled_at = ?, updated_at = datetime('now')
+             scheduled_at = ?, content_document = ?, updated_at = datetime('now')
          WHERE id = ?",
     )
     .bind(params.title)
@@ -112,6 +113,7 @@ where
     .bind(params.page_render_mode)
     .bind(published_at)
     .bind(scheduled_at)
+    .bind(params.content_document)
     .bind(params.post_id)
     .execute(executor)
     .await?;
