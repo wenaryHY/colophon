@@ -92,8 +92,7 @@ const continueListOnEnter = keymap.of([
 interface Props {
   value: string;
   onChange: (value: string) => void;
-  /** Called when the editor is ready with the EditorView instance */
-  onEditorReady?: (view: EditorView) => void;
+  onEditorReady?: (view: EditorView | null) => void;
 }
 
 export function CodeMirrorPanel({ value, onChange, onEditorReady }: Props) {
@@ -145,6 +144,7 @@ export function CodeMirrorPanel({ value, onChange, onEditorReady }: Props) {
     onEditorReady?.(view);
 
     return () => {
+      onEditorReady?.(null);
       view.destroy();
       viewRef.current = null;
     };

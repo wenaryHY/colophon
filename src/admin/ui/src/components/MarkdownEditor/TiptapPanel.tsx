@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useImperativeHandle, useRef, useState, type Ref } from 'react';
 import { useEditor, EditorContent } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
 import TaskList from '@tiptap/extension-task-list';
@@ -9,9 +9,11 @@ import { TextStyle, Color } from '@tiptap/extension-text-style';
 import Highlight from '@tiptap/extension-highlight';
 import TextAlign from '@tiptap/extension-text-align';
 import { Markdown } from '@tiptap/markdown';
+import type { MarkdownEditorHandle } from './MarkdownEditor';
 import { useI18n } from '../../i18n';
 
 interface Props {
+  ref?: Ref<MarkdownEditorHandle>;
   value: string;
   onChange: (value: string) => void;
   onHtmlChange?: (html: string) => void;
@@ -23,7 +25,7 @@ const PRESET_COLORS = [
   '#4a86e8', '#0000ff', '#9900ff', '#ff00ff',
 ];
 
-export function TiptapPanel({ value, onChange, onHtmlChange }: Props) {
+export function TiptapPanel({ ref, value, onChange, onHtmlChange }: Props) {
   const { t } = useI18n();
   const isExternalUpdateRef = useRef(false);
   const [colorOpen, setColorOpen] = useState(false);
@@ -115,10 +117,9 @@ export function TiptapPanel({ value, onChange, onHtmlChange }: Props) {
     }
   }, [value, editor]);
 
-  // Register global insert function for media library
-  useEffect(() => {
-    if (!editor) return;
-    window.colophonInsertMarkdown = (text: string) => {
+  useImperativeHandle(ref, () => ({
+    insertMarkdown(text: string) {
+      if (!editor) return;
       // If it's an image markdown syntax, insert as image node
       const imageMatch = text.match(/^!\[([^\]]*)\]\(([^)]+)\)$/);
       if (imageMatch) {
@@ -126,8 +127,8 @@ export function TiptapPanel({ value, onChange, onHtmlChange }: Props) {
       } else {
         editor.chain().focus().insertContent(text, { contentType: 'markdown' }).run();
       }
-    };
-  }, [editor]);
+    },
+  }), [editor]);
 
   if (!editor) return null;
 

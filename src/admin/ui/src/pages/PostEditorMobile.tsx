@@ -1,28 +1,21 @@
+import { usePostEditor } from '../hooks/usePostEditor';
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { useQuery } from '@tanstack/react-query';
-import { apiData, API, API_PREFIX, getQueryClient } from '../lib/api';
 import { esc, generateSlugPreviewFromTitle } from '../lib/utils';
-import type { AdminPost, Category, Tag } from '../types';
+import type { Category, Tag } from '../types';
 
 import { Button } from '../components/Button';
 import { Input } from '../components/Input';
 import { Modal } from '../components/Modal';
 import { MarkdownEditor } from '../components/MarkdownEditor';
-import type { EditorMode } from '../components/MarkdownEditor/MarkdownEditor';
+import type { EditorMode, MarkdownEditorHandle } from '../components/MarkdownEditor/MarkdownEditor';
 import { MediaPicker } from '../components/MediaPicker';
 import { RevisionPanel } from '../components/RevisionPanel';
 import { IconFileText, IconPencil } from '../components/Icons';
-import { useToast } from '../contexts/ToastContext';
 import { useI18n } from '../i18n';
-import { useAutoSaveDraft, type DraftData } from '../hooks/useAutoSaveDraft';
 import { usePreview, SESSION_STORAGE_KEY_FOR_PREVIEW_PARAMETERS_PASSED_TO_NEW_TAB } from '../preview';
 
-type PageEditMode = 'editor' | 'custom_html';
 
-interface RenderModeChoice {
-  resolve: (mode: 'editor' | 'custom_html') => void;
-}
 
 // —————————————————————————————— 样式常量 ——————————————————————————————
 
@@ -83,10 +76,7 @@ function formatRelativeTime(timestamp: number): string {
 }
 
 /** 向 CodeMirror 编辑器插入文本 */
-function insertMarkdownToEditor(text: string) {
-  const fn = window.colophonInsertMarkdown;
-  if (fn) fn(text);
-}
+
 
 // —————————————————————————————— 子组件 ——————————————————————————————
 
@@ -615,27 +605,23 @@ function PreviewSheet({
 
 export default function PostEditorMobile() {
   const { id } = useParams<{ id: string }>();
+  return <MobilePostEditor key={id ?? 'new'} id={id} />;
+}
+
+function MobilePostEditor({ id }: { id?: string }) {
   const navigate = useNavigate();
   const { t, format } = useI18n();
-  const toast = useToast();
+  const {
+    isEdit, saving, post, title, setTitle, userProvidedSlugOverride, setUserProvidedSlugOverride,
+    content, setContent, setContentHtml, excerpt, setExcerpt, status, setStatus,
+    categoryId, setCategoryId, selectedTagIds, toggleTag, contentType, setContentType,
+    pageEditMode, setPageEditMode, customHtmlFile, setCustomHtmlFile, renderModeChoice,
+    draftRecovery, recoverDraft, discardDraft, isAutoSaving : isSaving, lastSavedAt,
+    categories, tags, handleSave, reloadRevision, postLoading, postError,
+  } = usePostEditor(id);
 
-  const isEdit = !!id;
-  const [saving, setSaving] = useState(false);
-  const [post, setPost] = useState<AdminPost | null>(null);
-
-  // 表单字段
-  const [title, setTitle] = useState('');
-  const [userProvidedSlugOverride, setUserProvidedSlugOverride] = useState('');
-  const [content, setContent] = useState('');
-  const [contentHtml, setContentHtml] = useState('');
-  const [excerpt, setExcerpt] = useState('');
-  const [status, setStatus] = useState<'published' | 'draft'>('draft');
-  const [categoryId, setCategoryId] = useState('');
-  const [selectedTagIds, setSelectedTagIds] = useState<string[]>([]);
-  const [contentType, setContentType] = useState<'post' | 'page'>('post');
-  const [pageEditMode, setPageEditMode] = useState<PageEditMode>('editor');
-  const [customHtmlFile, setCustomHtmlFile] = useState<File | null>(null);
-  const [draftRecovery, setDraftRecovery] = useState<DraftData | null>(null);
+  const editorRef = useRef<MarkdownEditorHandle>(null);
+  const insertMarkdownToEditor = useCallback((text: string) => editorRef.current?.insertMarkdown(text), []);
 
   // 移动端特有 state
   const [editorMode, setEditorMode] = useState<EditorMode>('wysiwyg');
@@ -648,7 +634,6 @@ export default function PostEditorMobile() {
   const [previewMode, setPreviewMode] = useState<'content' | 'theme'>('content');
   const [mediaPickerOpen, setMediaPickerOpen] = useState(false);
   const [toolbarExpanded, setToolbarExpanded] = useState(false);
-  const [renderModeChoice, setRenderModeChoice] = useState<RenderModeChoice | null>(null);
 
   // 预览上下文
   const preview = usePreview();
@@ -690,203 +675,30 @@ export default function PostEditorMobile() {
   // 字数统计
   const wordCountInfo = countWords(content);
 
-  // 草稿自动保存
-  const { restore: restoreDraft, clear: clearDraft, isSaving, lastSavedAt } = useAutoSaveDraft(
-    id,
-    { title, content, contentHtml, excerpt, categoryId, tagIds: selectedTagIds },
-    !!title || !!content
-  );
-
-  // 新建文章时静默恢复草稿（编辑模式由 postData useEffect 处理）
-  useEffect(() => {
-    if (isEdit) return;
-    const draft = restoreDraft();
-    if (draft) {
-      setTitle(draft.title);
-      setContent(draft.content);
-      setContentHtml(draft.contentHtml);
-      setExcerpt(draft.excerpt);
-      setCategoryId(draft.categoryId);
-      setSelectedTagIds(draft.tagIds);
-    }
-  }, [isEdit, restoreDraft]);
-
-  // 加载文章详情（编辑模式）
-  const { data: postData, isLoading: postLoading, isError: postError } = useQuery({
-    queryKey: ['post', id],
-    queryFn: () => apiData<AdminPost>(`${API_PREFIX}/admin/posts/${id}`),
-    enabled: isEdit,
-    staleTime: 0,
-  });
-
-  useEffect(() => {
-    if (!postData) return;
-    setPost(postData);
-    setTitle(postData.title || '');
-    setContent(postData.content_md || '');
-    setContentHtml(postData.content_html || '');
-    setExcerpt(postData.excerpt || '');
-    setStatus(postData.status === 'published' ? 'published' : 'draft');
-    setCategoryId(postData.category_id || '');
-    setSelectedTagIds(postData.tags?.map((tag) => tag.id) || []);
-    setContentType(postData.content_type || 'post');
-    setPageEditMode(postData.page_render_mode === 'custom_html' ? 'custom_html' : 'editor');
-    setUserProvidedSlugOverride(postData.slug || '');
-    const draft = restoreDraft();
-    if (draft && (!postData.updated_at || draft.savedAt > new Date(postData.updated_at).getTime())) {
-      const isContentActuallyDifferent =
-        draft.title !== (postData.title || '') ||
-        draft.content !== (postData.content_md || '') ||
-        draft.excerpt !== (postData.excerpt || '') ||
-        draft.categoryId !== (postData.category_id || '');
-      if (isContentActuallyDifferent) {
-        setDraftRecovery(draft);
-      }
-    }
-  }, [postData, restoreDraft]);
-
-  // 加载分类
-  const { data: categories = [] } = useQuery({
-    queryKey: ['categories'],
-    queryFn: () => apiData<Category[]>(`${API_PREFIX}/categories`),
-  });
-
-  // 加载标签
-  const { data: tags = [] } = useQuery({
-    queryKey: ['tags'],
-    queryFn: () => apiData<Tag[]>(`${API_PREFIX}/tags`),
-  });
-
-  function toggleTag(tagId: string) {
-    setSelectedTagIds((prev) =>
-      prev.includes(tagId) ? prev.filter((item) => item !== tagId) : [...prev, tagId]
-    );
-  }
-
-  async function handleSave(chosenRenderMode?: 'editor' | 'custom_html') {
-    if (!title.trim()) { toast(t('titleRequired'), 'error'); return; }
-    setSaving(true);
-    try {
-      const isPage = contentType === 'page';
-      const hasCustomHtml = !!(post?.custom_html_path || customHtmlFile);
-      const hasMdContent = !!content.trim();
-
-      let renderMode: 'editor' | 'custom_html' = 'editor';
-      if (isPage) {
-        if (hasCustomHtml && hasMdContent) {
-          if (chosenRenderMode) {
-            renderMode = chosenRenderMode;
-          } else {
-            setSaving(false);
-            const mode = await new Promise<'editor' | 'custom_html'>((resolve) => {
-              setRenderModeChoice({ resolve });
-            });
-            setRenderModeChoice(null);
-            setSaving(true);
-            renderMode = mode;
-          }
-        } else if (hasCustomHtml) {
-          renderMode = 'custom_html';
-        } else {
-          renderMode = 'editor';
-        }
-      }
-
-      const body: Record<string, unknown> = {
-        title: title.trim(),
-        excerpt: excerpt.trim() || null,
-        content_md: content,
-        content_html: contentHtml || undefined,
-        status,
-        visibility: 'public',
-        category_id: categoryId || null,
-        content_type: contentType,
-        allow_comment: contentType === 'post',
-        pinned: false,
-        page_render_mode: renderMode,
-      };
-
-      const trimmedSlugOverride = userProvidedSlugOverride.trim();
-      if (trimmedSlugOverride) {
-        body.slug = trimmedSlugOverride;
-      }
-
-      if (contentType === 'post') {
-        body.tag_ids = selectedTagIds;
-      }
-
-      if (post?.custom_html_path && !customHtmlFile) {
-        body.custom_html_path = post.custom_html_path;
-      }
-
-      if (isEdit && post?.id) {
-        await apiData(`${API_PREFIX}/admin/posts/${post.id}`, { method: 'PATCH', body: JSON.stringify(body) });
-      } else {
-        await apiData(`${API_PREFIX}/admin/posts`, { method: 'POST', body: JSON.stringify(body) });
-      }
-
-      // 上传自定义HTML
-      if (isPage && customHtmlFile) {
-        const slug = post?.slug || title.trim().toLowerCase().replace(/[^a-z0-9\u4e00-\u9fff]+/g, '-').replace(/^-|-$/g, '');
-        const fd = new FormData();
-        fd.append('file', customHtmlFile);
-        fd.append('slug', slug);
-        const uploadRes = await fetch(`${API}${API_PREFIX}/admin/pages/upload`, {
-          method: 'POST',
-          body: fd,
-          credentials: 'include',
-        }).then(r => r.json());
-
-        if (uploadRes.code !== 0) throw new Error(uploadRes.message || '上传失败');
-
-        const postId = post?.id;
-        if (postId) {
-          await apiData(`${API_PREFIX}/admin/posts/${postId}`, {
-            method: 'PATCH',
-            body: JSON.stringify({
-              custom_html_path: uploadRes.data.custom_html_path,
-              page_render_mode: renderMode,
-            }),
-          });
-        }
-      }
-
-      toast(t('saveSuccess'), 'success');
-      getQueryClient().invalidateQueries({ queryKey: ['posts'] });
-      if (id) getQueryClient().invalidateQueries({ queryKey: ['post', id] });
-      clearDraft();
-      navigate('/posts');
-    } catch (error) {
-      toast(error instanceof Error ? error.message : t('saveFailed'), 'error');
-    } finally {
-      setSaving(false);
-    }
-  }
-
   // —————————————————————————————— 工具栏格式化回调 ——————————————————————————————
 
   const handleFormatBold = useCallback(() => {
     if (editorMode === 'source') return;
     insertMarkdownToEditor('**粗体文本**');
-  }, [editorMode]);
+  }, [editorMode, insertMarkdownToEditor]);
 
   const handleFormatItalic = useCallback(() => {
     if (editorMode === 'source') return;
     insertMarkdownToEditor('*斜体文本*');
-  }, [editorMode]);
+  }, [editorMode, insertMarkdownToEditor]);
 
   const handleFormatUnderline = useCallback(() => {
     if (editorMode === 'source') return;
     insertMarkdownToEditor('<u>下划线文本</u>');
-  }, [editorMode]);
+  }, [editorMode, insertMarkdownToEditor]);
 
   const handleInsertHeading = useCallback((level: number) => {
     insertMarkdownToEditor(`${'#'.repeat(level)} 标题`);
-  }, []);
+  }, [insertMarkdownToEditor]);
 
   const handleInsertQuote = useCallback(() => {
     insertMarkdownToEditor('\n> 引用文本\n');
-  }, []);
+  }, [insertMarkdownToEditor]);
 
   const handleInsertList = useCallback((type: 'unordered' | 'ordered') => {
     if (type === 'unordered') {
@@ -894,7 +706,7 @@ export default function PostEditorMobile() {
     } else {
       insertMarkdownToEditor('\n1. 列表项\n');
     }
-  }, []);
+  }, [insertMarkdownToEditor]);
 
   const handleInsertLink = useCallback(() => {
     // 链接插入已由 MobileEditorToolbar 内部处理（调用 insertMarkdownToEditor）
@@ -906,7 +718,7 @@ export default function PostEditorMobile() {
 
   const handleInsertCode = useCallback(() => {
     insertMarkdownToEditor('\n```\n代码块\n```\n');
-  }, []);
+  }, [insertMarkdownToEditor]);
 
   // —————————————————————————————— 渲染 ——————————————————————————————
 
@@ -940,20 +752,8 @@ export default function PostEditorMobile() {
         }}>
           <span>{format('draftRecoveryHint', { date: new Date(draftRecovery.savedAt).toLocaleString() })}</span>
           <div style={{ display: 'flex', gap: 8 }}>
-            <button className="md3-btn" onClick={() => {
-              setTitle(draftRecovery.title);
-              setContent(draftRecovery.content);
-              setContentHtml(draftRecovery.contentHtml);
-              setExcerpt(draftRecovery.excerpt);
-              setCategoryId(draftRecovery.categoryId);
-              setSelectedTagIds(draftRecovery.tagIds);
-              setDraftRecovery(null);
-              toast('已恢复上次编辑内容', 'info');
-            }}>{t('draftRecover')}</button>
-            <button className="md3-btn" onClick={() => {
-              clearDraft();
-              setDraftRecovery(null);
-            }}>{t('draftDiscard')}</button>
+            <button className="md3-btn" onClick={recoverDraft}>{t('draftRecover')}</button>
+            <button className="md3-btn" onClick={discardDraft}>{t('draftDiscard')}</button>
           </div>
         </div>
       )}
@@ -1148,6 +948,7 @@ export default function PostEditorMobile() {
         {/* MarkdownEditor — 移动端隐藏内部 Tab 栏 */}
         <div style={{ marginBottom: 16, minHeight: '40vh' }}>
           <MarkdownEditor
+            ref={editorRef}
             value={content}
             onChange={setContent}
             onHtmlChange={setContentHtml}
@@ -1294,16 +1095,14 @@ export default function PostEditorMobile() {
       </Modal>
 
       {/* MediaPicker */}
-      <MediaPicker open={mediaPickerOpen} onClose={() => setMediaPickerOpen(false)} />
+      <MediaPicker onInsert={insertMarkdownToEditor} open={mediaPickerOpen} onClose={() => setMediaPickerOpen(false)} />
 
       {/* 版本历史 */}
       <RevisionPanel
         open={revisionOpen}
         onClose={() => setRevisionOpen(false)}
         postId={id ?? ''}
-        onRestored={() => {
-          getQueryClient().invalidateQueries({ queryKey: ['post', id] });
-        }}
+        onRestored={reloadRevision}
       />
     </div>
   );
