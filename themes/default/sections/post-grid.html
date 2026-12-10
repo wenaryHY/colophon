@@ -1,0 +1,8 @@
+<section class="content-section content-section-post-grid">
+  <h2>{{ section.heading }}</h2>
+  <ul>
+    {% for post in get_recent_posts(section.limit) %}
+    <li><a href="/posts/{{ post.slug }}">{{ post.title }}</a></li>
+    {% endfor %}
+  </ul>
+</section>

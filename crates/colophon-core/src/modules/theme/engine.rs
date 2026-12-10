@@ -11,47 +11,52 @@ use crate::modules::plugin::manager::PluginManager;
 use crate::shared::error::{AppError, AppResult};
 use crate::state::AssetManifest;
 
-async fn preload_theme_templates(
-    template_dir: PathBuf,
-    is_default_theme: bool,
-) -> AppResult<HashMap<String, String>> {
-    let mut templates =
-        tokio::task::spawn_blocking(move || -> AppResult<HashMap<String, String>> {
-            let mut map = HashMap::new();
-            let Ok(root) = std::fs::canonicalize(&template_dir) else {
-                return Ok(map);
-            };
-
-            for entry in WalkDir::new(&root).into_iter().filter_map(Result::ok) {
-                if !entry.file_type().is_file() {
-                    continue;
-                }
-                let Ok(canonical) = std::fs::canonicalize(entry.path()) else {
-                    continue;
-                };
-                if !canonical.starts_with(&root) {
-                    continue;
-                }
-                let Ok(rel) = canonical.strip_prefix(&root) else {
-                    continue;
-                };
-                let key = rel.to_string_lossy().replace('\\', "/");
-                if let Ok(content) = std::fs::read_to_string(&canonical) {
-                    map.insert(key, content);
-                }
-            }
-            Ok(map)
-        })
-        .await
-        .map_err(|e| AppError::Anyhow(anyhow::anyhow!("preload templates join error: {e}")))??;
-
-    if is_default_theme {
-        for (name, content) in crate::embedded::list_default_theme_templates() {
-            templates.entry(name).or_insert(content);
+fn load_disk_templates(root: &Path, prefix: &str, templates: &mut HashMap<String, String>) {
+    let Ok(root) = std::fs::canonicalize(root) else {
+        return;
+    };
+    for entry in WalkDir::new(&root).into_iter().filter_map(Result::ok) {
+        if !entry.file_type().is_file() {
+            continue;
+        }
+        let Ok(canonical) = std::fs::canonicalize(entry.path()) else {
+            continue;
+        };
+        let Ok(relative) = canonical.strip_prefix(&root) else {
+            continue;
+        };
+        if prefix == "sections/"
+            && relative
+                .extension()
+                .and_then(|extension| extension.to_str())
+                != Some("html")
+        {
+            continue;
+        }
+        if let Ok(content) = std::fs::read_to_string(&canonical) {
+            let name = relative.to_string_lossy().replace('\\', "/");
+            templates.insert(format!("{prefix}{name}"), content);
         }
     }
+}
 
-    Ok(templates)
+async fn preload_theme_templates(
+    theme_path: PathBuf,
+    is_default_theme: bool,
+) -> AppResult<HashMap<String, String>> {
+    tokio::task::spawn_blocking(move || {
+        let mut templates = HashMap::new();
+        load_disk_templates(&theme_path.join("templates"), "", &mut templates);
+        load_disk_templates(&theme_path.join("sections"), "sections/", &mut templates);
+        if is_default_theme {
+            for (name, content) in crate::embedded::list_default_theme_templates() {
+                templates.entry(name).or_insert(content);
+            }
+        }
+        templates
+    })
+    .await
+    .map_err(|e| AppError::Anyhow(anyhow::anyhow!("preload templates join error: {e}")))
 }
 
 async fn build_base_template_env(
@@ -59,9 +64,8 @@ async fn build_base_template_env(
     theme_dir: &Path,
     asset_manifest: &Arc<AssetManifest>,
 ) -> AppResult<Environment<'static>> {
-    let template_dir = theme_dir.join(active_theme).join("templates");
-    let templates =
-        Arc::new(preload_theme_templates(template_dir, active_theme == "default").await?);
+    let theme_path = theme_dir.join(active_theme);
+    let templates = Arc::new(preload_theme_templates(theme_path, active_theme == "default").await?);
 
     let mut env = Environment::new();
     env.set_auto_escape_callback(|name| {
@@ -213,4 +217,36 @@ pub async fn build_template_engine<S: BuildHasher>(
     env.add_global("plugin_body", Value::from_safe_string(body_html));
 
     Ok(env)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn sections_use_disk_overrides_and_embedded_defaults() {
+        let themes = tempfile::tempdir().unwrap();
+        let directory = themes.path().join("default/sections");
+        tokio::fs::create_dir_all(&directory).await.unwrap();
+        tokio::fs::write(
+            directory.join("hero.html"),
+            "<h1>{{ section.heading }}</h1>",
+        )
+        .await
+        .unwrap();
+        let manifest = Arc::new(AssetManifest::load());
+        let env = build_base_template_env("default", themes.path(), &manifest)
+            .await
+            .unwrap();
+
+        assert_eq!(
+            env.get_template("sections/hero.html")
+                .unwrap()
+                .render(minijinja::context!(section => minijinja::context!(heading => "<test>")))
+                .unwrap(),
+            "<h1>&lt;test&gt;</h1>"
+        );
+        assert!(env.get_template("sections/cta.html").is_ok());
+        assert!(env.get_template("index.html").is_ok());
+    }
 }
