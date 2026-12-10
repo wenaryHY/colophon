@@ -1,0 +1,371 @@
+use std::sync::Arc;
+
+use axum::{
+    extract::{Path, State},
+    http::{HeaderMap, StatusCode, header},
+    response::{IntoResponse, Response},
+};
+
+use crate::state::AppState;
+
+fn static_mime_type(ext: &str) -> &'static str {
+    match ext {
+        "css" => "text/css",
+        "js" => "application/javascript",
+        "png" => "image/png",
+        "jpg" | "jpeg" => "image/jpeg",
+        "gif" => "image/gif",
+        "svg" => "image/svg+xml",
+        "webp" => "image/webp",
+        "woff" => "font/woff",
+        "woff2" => "font/woff2",
+        "ttf" => "font/ttf",
+        "ico" => "image/x-icon",
+        "mp3" => "audio/mpeg",
+        "ogg" => "audio/ogg",
+        "wav" => "audio/wav",
+        "m4a" => "audio/mp4",
+        _ => "application/octet-stream",
+    }
+}
+
+pub async fn serve_active_static(
+    State(state): State<Arc<AppState>>,
+    Path((theme_slug, file_path)): Path<(String, String)>,
+) -> impl IntoResponse {
+    if !is_safe_static_path(&file_path) {
+        return (StatusCode::FORBIDDEN, "403 Forbidden").into_response();
+    }
+
+    let theme_manifest_path = state.theme_dir.join(&theme_slug).join("theme.toml");
+    if !theme_manifest_path.exists() || !theme_manifest_path.is_file() {
+        tracing::warn!(
+            module = "theme",
+            event = "static_theme_slug_invalid",
+            theme_slug = %theme_slug,
+            "requested static file for non-existent theme slug"
+        );
+        return (StatusCode::NOT_FOUND, "404 Not Found").into_response();
+    }
+
+    let full_path = state
+        .theme_dir
+        .join(&theme_slug)
+        .join("static")
+        .join(&file_path);
+
+    let ext = full_path.extension().and_then(|s| s.to_str()).unwrap_or("");
+    let mime = static_mime_type(ext);
+
+    match tokio::fs::read(&full_path).await {
+        Ok(d) => {
+            let mut resp = (
+                [
+                    (header::CONTENT_TYPE, mime),
+                    (header::CACHE_CONTROL, "public, max-age=31536000, immutable"),
+                ],
+                d,
+            )
+                .into_response();
+            apply_svg_sandbox_csp_if_svg(&mut resp);
+            resp
+        }
+        Err(_) => (StatusCode::NOT_FOUND, "404 Not Found").into_response(),
+    }
+}
+
+pub async fn serve_upload_static(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+    Path(file_path): Path<String>,
+) -> impl IntoResponse {
+    if !is_safe_static_path(&file_path) {
+        return (StatusCode::FORBIDDEN, "403 Forbidden").into_response();
+    }
+
+    let full_path = state.upload_dir.join(&file_path);
+    let ext = full_path.extension().and_then(|s| s.to_str()).unwrap_or("");
+    let mime = static_mime_type(ext);
+
+    let accept_header = headers
+        .get(header::ACCEPT)
+        .and_then(|v| v.to_str().ok())
+        .unwrap_or("");
+    let supports_webp = accept_header.contains("image/webp");
+    let webp_path_str = format!("{}.webp", full_path.display());
+    let webp_exists = supports_webp && tokio::fs::metadata(&webp_path_str).await.is_ok();
+
+    if webp_exists && let Ok(d) = tokio::fs::read(&webp_path_str).await {
+        return (
+            [
+                (header::CONTENT_TYPE, "image/webp"),
+                (header::CACHE_CONTROL, "public, max-age=31536000, immutable"),
+            ],
+            d,
+        )
+            .into_response();
+    }
+
+    match tokio::fs::read(&full_path).await {
+        Ok(d) => {
+            let mut resp = (
+                [
+                    (header::CONTENT_TYPE, mime),
+                    (header::CACHE_CONTROL, "public, max-age=31536000, immutable"),
+                ],
+                d,
+            )
+                .into_response();
+            apply_svg_sandbox_csp_if_svg(&mut resp);
+            resp
+        }
+        Err(_) => {
+            let is_image = matches!(ext, "png" | "jpg" | "jpeg" | "gif" | "svg" | "webp");
+            if is_image {
+                tracing::warn!(
+                    module = "theme",
+                    event = "upload_static_not_found_fallback",
+                    file_path = %file_path,
+                    "upload static file missing, returning placeholder image"
+                );
+                let placeholder = r##"<svg xmlns="http://www.w3.org/2000/svg" width="640" height="360" viewBox="0 0 640 360"><rect width="640" height="360" fill="#f3f4f6"/><g fill="none" stroke="#d1d5db" stroke-width="2"><rect x="180" y="92" width="280" height="176" rx="12"/><path d="M210 236l72-74 52 52 44-40 52 62"/></g><circle cx="262" cy="150" r="16" fill="#d1d5db"/><text x="320" y="300" font-size="18" font-family="sans-serif" text-anchor="middle" fill="#6b7280">Media Not Found</text></svg>"##;
+                let mut resp =
+                    ([(header::CONTENT_TYPE, "image/svg+xml")], placeholder).into_response();
+                apply_svg_sandbox_csp_if_svg(&mut resp);
+                return resp;
+            }
+
+            (StatusCode::NOT_FOUND, "404 Not Found").into_response()
+        }
+    }
+}
+
+pub async fn serve_plugin_static(
+    State(state): State<Arc<AppState>>,
+    Path((plugin_slug, file_path)): Path<(String, String)>,
+) -> impl IntoResponse {
+    if !is_safe_static_path(&file_path) {
+        return (StatusCode::FORBIDDEN, "403 Forbidden").into_response();
+    }
+
+    let Ok(enabled) = crate::modules::plugin::status::get_enabled_ids(&state.pool).await else {
+        return (StatusCode::INTERNAL_SERVER_ERROR).into_response();
+    };
+    if !enabled.contains(&plugin_slug) {
+        return (StatusCode::NOT_FOUND, "404 Not Found").into_response();
+    }
+
+    let plugins_dir = if std::path::Path::new("plugins").exists() {
+        std::path::PathBuf::from("plugins")
+    } else {
+        std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../plugins")
+    };
+    let full_path = plugins_dir
+        .join(&plugin_slug)
+        .join("static")
+        .join(&file_path);
+
+    let ext = full_path.extension().and_then(|s| s.to_str()).unwrap_or("");
+    let mime = static_mime_type(ext);
+
+    match tokio::fs::read(&full_path).await {
+        Ok(d) => {
+            let mut resp = (
+                [
+                    (header::CONTENT_TYPE, mime),
+                    (header::CACHE_CONTROL, "public, max-age=31536000, immutable"),
+                ],
+                d,
+            )
+                .into_response();
+            apply_svg_sandbox_csp_if_svg(&mut resp);
+            resp
+        }
+        Err(_) => (StatusCode::NOT_FOUND, "404 Not Found").into_response(),
+    }
+}
+
+pub async fn serve_global_static(
+    State(state): State<Arc<AppState>>,
+    Path(file_path): Path<String>,
+) -> impl IntoResponse {
+    if !is_safe_static_path(&file_path) {
+        return (StatusCode::FORBIDDEN, "403 Forbidden").into_response();
+    }
+
+    let full_path = state.static_dir.join(&file_path);
+
+    let ext = full_path.extension().and_then(|s| s.to_str()).unwrap_or("");
+    let mime = static_mime_type(ext);
+
+    match tokio::fs::read(&full_path).await {
+        Ok(d) => {
+            let mut resp = (
+                [
+                    (header::CONTENT_TYPE, mime),
+                    (header::CACHE_CONTROL, "public, max-age=31536000, immutable"),
+                ],
+                d,
+            )
+                .into_response();
+            apply_svg_sandbox_csp_if_svg(&mut resp);
+            resp
+        }
+        Err(_) => (StatusCode::NOT_FOUND, "404 Not Found").into_response(),
+    }
+}
+
+/// L-6: 白名单校验静态文件路径安全性
+fn is_safe_static_path(path: &str) -> bool {
+    if path.is_empty() {
+        return false;
+    }
+
+    if path.starts_with('/') || path.starts_with('\\') {
+        return false;
+    }
+
+    if !path
+        .chars()
+        .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_' || c == '.' || c == '/')
+    {
+        return false;
+    }
+
+    let mut depth: i32 = 0;
+    for component in path.split('/') {
+        if component == "." || component.is_empty() {
+            continue;
+        }
+        if component == ".." {
+            depth -= 1;
+            if depth < 0 {
+                return false;
+            }
+        } else {
+            depth += 1;
+        }
+    }
+
+    depth > 0
+}
+
+/// M-4: 对 SVG 响应添加 Content-Security-Policy: sandbox header
+fn apply_svg_sandbox_csp_if_svg(response: &mut Response) {
+    let is_svg = response
+        .headers()
+        .get(header::CONTENT_TYPE)
+        .and_then(|v| v.to_str().ok())
+        .map(|v| v.starts_with("image/svg+xml"))
+        .unwrap_or(false);
+
+    if is_svg {
+        response.headers_mut().insert(
+            "content-security-policy",
+            header::HeaderValue::from_static("sandbox"),
+        );
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn security_fix_l6_rejects_dot_dot_traversal() {
+        assert!(!is_safe_static_path("../etc/passwd"));
+        assert!(!is_safe_static_path("foo/../../../etc/passwd"));
+    }
+
+    #[test]
+    fn security_fix_l6_rejects_backslash_traversal() {
+        assert!(!is_safe_static_path("foo\\..\\..\\etc\\passwd"));
+        assert!(!is_safe_static_path("..\\etc\\passwd"));
+    }
+
+    #[test]
+    fn security_fix_l6_rejects_absolute_path() {
+        assert!(!is_safe_static_path("/etc/passwd"));
+        assert!(!is_safe_static_path("\\windows\\system32"));
+    }
+
+    #[test]
+    fn security_fix_l6_rejects_hidden_file_access() {
+        assert!(!is_safe_static_path(""));
+        assert!(!is_safe_static_path("."));
+        assert!(!is_safe_static_path(".."));
+    }
+
+    #[test]
+    fn security_fix_l6_allows_valid_path() {
+        assert!(is_safe_static_path("css/style.css"));
+        assert!(is_safe_static_path("js/app.min.js"));
+        assert!(is_safe_static_path("images/logo.png"));
+        assert!(is_safe_static_path("fonts/roboto-regular.woff2"));
+    }
+
+    #[test]
+    fn security_fix_l6_rejects_percent_encoded_traversal() {
+        assert!(!is_safe_static_path("%2e%2e/etc/passwd"));
+        assert!(!is_safe_static_path("%2e%2e%2fetc%2fpasswd"));
+    }
+
+    #[test]
+    fn security_fix_m4_svg_response_has_csp_sandbox() {
+        use axum::response::IntoResponse;
+
+        let mime = "image/svg+xml";
+        let data = b"<svg xmlns='http://www.w3.org/2000/svg'><rect/></svg>";
+        let mut response = (
+            [
+                (header::CONTENT_TYPE, mime),
+                (header::CACHE_CONTROL, "public, max-age=31536000, immutable"),
+            ],
+            data.to_vec(),
+        )
+            .into_response();
+
+        apply_svg_sandbox_csp_if_svg(&mut response);
+
+        let headers = response.headers();
+        assert_eq!(
+            headers.get(header::CONTENT_TYPE).unwrap().to_str().unwrap(),
+            "image/svg+xml",
+            "Content-Type should be image/svg+xml"
+        );
+        assert!(
+            headers
+                .get("content-security-policy")
+                .and_then(|v| v.to_str().ok())
+                .map(|v| v.contains("sandbox"))
+                .unwrap_or(false),
+            "SVG response must include Content-Security-Policy with sandbox directive"
+        );
+    }
+
+    #[test]
+    fn security_fix_m4_non_svg_response_no_sandbox() {
+        use axum::response::IntoResponse;
+
+        let mime = "image/png";
+        let data = b"\x89PNG\r\n";
+        let mut response = (
+            [
+                (header::CONTENT_TYPE, mime),
+                (header::CACHE_CONTROL, "public, max-age=31536000, immutable"),
+            ],
+            data.to_vec(),
+        )
+            .into_response();
+
+        apply_svg_sandbox_csp_if_svg(&mut response);
+
+        let headers = response.headers();
+        let has_sandbox = headers
+            .get("content-security-policy")
+            .and_then(|v| v.to_str().ok())
+            .map(|v| v.contains("sandbox"))
+            .unwrap_or(false);
+        assert!(!has_sandbox, "Non-SVG response should not have sandbox CSP");
+    }
+}

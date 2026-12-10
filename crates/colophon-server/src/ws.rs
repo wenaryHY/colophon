@@ -3,8 +3,8 @@ use axum::{
         Query, State,
         ws::{Message, WebSocket, WebSocketUpgrade},
     },
-    http::HeaderMap,
-    response::Response,
+    http::{HeaderMap, StatusCode},
+    response::{IntoResponse, Response},
 };
 use futures_util::{SinkExt, stream::StreamExt};
 use serde::Deserialize;
@@ -43,23 +43,14 @@ pub async fn ws_admin_handler(
     };
 
     let Some(token) = token else {
-        return Response::builder()
-            .status(401)
-            .body("Unauthorized".into())
-            .unwrap();
+        return (StatusCode::UNAUTHORIZED, "Unauthorized").into_response();
     };
 
     let Ok(claims) = decode_token(&token, &state.config.auth.secret) else {
-        return Response::builder()
-            .status(401)
-            .body("Unauthorized".into())
-            .unwrap();
+        return (StatusCode::UNAUTHORIZED, "Unauthorized").into_response();
     };
     if !claims.role.can_access_admin() {
-        return Response::builder()
-            .status(403)
-            .body("Forbidden".into())
-            .unwrap();
+        return (StatusCode::FORBIDDEN, "Forbidden").into_response();
     }
 
     ws.on_upgrade(move |socket| handle_ws(socket, state.event_tx.subscribe(), None))
