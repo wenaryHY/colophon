@@ -82,3 +82,8 @@ test_backup_*.db
 test_backup_*.db.bak
 test_backups_*/
 *.db-journal
+
+# E2E artifacts
+target_tmp_e2e/
+e2e/node_modules/
+e2e/playwright-report/
