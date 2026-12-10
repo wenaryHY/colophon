@@ -65,11 +65,9 @@ function formatDate(dateStr: string | null | undefined): string {
   return dateStr?.slice(0, 10) || '—';
 }
 
-function buildPublicUrl(siteUrl: string, slug: string, contentType: 'post' | 'page', pageRenderMode: 'editor' | 'custom_html') {
+function buildPublicUrl(siteUrl: string, slug: string, contentType: 'post' | 'page') {
   const base = (siteUrl || window.location.origin).replace(/\/$/, '');
-  const path = contentType === 'page' && pageRenderMode === 'custom_html'
-    ? `/pages/${slug}`
-    : `/${contentType === 'page' ? 'pages' : 'posts'}/${slug}`;
+  const path = `/${contentType === 'page' ? 'pages' : 'posts'}/${slug}`;
   return `${base}${path}`;
 }
 
@@ -388,7 +386,7 @@ export default function Posts() {
                         }}>
                           <MenuItem onClick={(e) => {
                             e.stopPropagation();
-                            const url = buildPublicUrl(siteUrl, post.slug, post.content_type, post.page_render_mode);
+                            const url = buildPublicUrl(siteUrl, post.slug, post.content_type);
                             window.open(url, '_blank');
                           }}>{t('viewOnHomepage')}</MenuItem>
                           <MenuItem onClick={() => navigate(`/posts/${post.id}/edit`)}>{t('editPost')}</MenuItem>
@@ -546,7 +544,7 @@ export default function Posts() {
                           title={t('viewOnHomepage')}
                           style={T.iconBtn('var(--md-on-surface-variant)')}
                           onClick={() => {
-                            const url = buildPublicUrl(siteUrl, post.slug, post.content_type, post.page_render_mode);
+                            const url = buildPublicUrl(siteUrl, post.slug, post.content_type);
                             window.open(url, '_blank');
                           }}
                           onMouseEnter={e => { e.currentTarget.style.background = 'var(--md-surface-container)'; }}

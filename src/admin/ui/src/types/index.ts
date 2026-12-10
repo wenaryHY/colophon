@@ -25,7 +25,7 @@ export type AdminPost = Omit<
   'status' | 'page_render_mode' | 'scheduled_at' | 'deleted_at'
 > & {
   status: 'draft' | 'published' | 'trashed';
-  page_render_mode: 'editor' | 'custom_html';
+  page_render_mode: 'editor' | 'custom_html' | 'sections';
 };
 
 /** 修订历史列表项（不含正文全文） */

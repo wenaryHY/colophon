@@ -1,6 +1,9 @@
 use std::sync::Arc;
 
-use axum::{Json, extract::State};
+use axum::{
+    Json,
+    extract::{Path, State},
+};
 use serde::Serialize;
 use utoipa::ToSchema;
 
@@ -10,7 +13,10 @@ use crate::{
         engine, repository,
         sections::{
             SectionSchema,
-            layout::{SectionLayout, load_home_layout, save_home_layout},
+            layout::{
+                SectionLayout, load_home_layout, load_page_layout, save_home_layout,
+                save_page_layout,
+            },
             load_section_schema, render_sections, validate_sections,
         },
     },
@@ -69,7 +75,47 @@ pub async fn put_home_layout(
     Ok(Json(ApiResponse::success(layout)))
 }
 
-pub(super) async fn render_layout(
+#[utoipa::path(
+    get, path = "/api/v1/admin/layouts/pages/{id}", tag = "admin.themes",
+    params(("id" = String, Path)),
+    responses((status = 200, body = ApiResponse<LayoutEditorData>)),
+    security(("jwt" = []))
+)]
+pub async fn get_page_layout(
+    State(state): State<Arc<AppState>>,
+    _admin: AdminUser,
+    Path(id): Path<String>,
+) -> AppResult<Json<ApiResponse<LayoutEditorData>>> {
+    let active_theme = repository::get_active_theme(&state.pool).await?;
+    let schema = load_section_schema(&state.theme_dir, &active_theme).await?;
+    let layout = load_page_layout(&state.pool, &id).await?;
+    Ok(Json(ApiResponse::success(LayoutEditorData {
+        layout,
+        schema,
+    })))
+}
+
+#[utoipa::path(
+    put, path = "/api/v1/admin/layouts/pages/{id}", tag = "admin.themes",
+    params(("id" = String, Path)),
+    request_body = SectionLayout,
+    responses((status = 200, body = ApiResponse<SectionLayout>)),
+    security(("jwt" = []))
+)]
+pub async fn put_page_layout(
+    State(state): State<Arc<AppState>>,
+    _admin: AdminUser,
+    Path(id): Path<String>,
+    Json(layout): Json<SectionLayout>,
+) -> AppResult<Json<ApiResponse<SectionLayout>>> {
+    let active_theme = repository::get_active_theme(&state.pool).await?;
+    let schema = load_section_schema(&state.theme_dir, &active_theme).await?;
+    validate_sections(&layout.blocks, &schema)?;
+    save_page_layout(&state.pool, &id, &layout).await?;
+    Ok(Json(ApiResponse::success(layout)))
+}
+
+pub(crate) async fn render_layout(
     env: minijinja::Environment<'static>,
     layout: SectionLayout,
     schema: SectionSchema,

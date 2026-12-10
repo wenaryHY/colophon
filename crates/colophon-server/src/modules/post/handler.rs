@@ -418,6 +418,7 @@ pub async fn upload_custom_page(
 /// GET /pages/:slug — Render page based on `page_render_mode`
 /// - "`custom_html`" → serve custom HTML/ZIP directly
 /// - "editor" → render via theme template (like a post, but using page template)
+/// - "sections" → render the stored layout through the theme's section templates
 pub async fn render_custom_page(
     State(state): State<Arc<AppState>>,
     headers: axum::http::HeaderMap,
@@ -435,43 +436,41 @@ pub async fn render_custom_page(
     }
 
     if page.page_render_mode.as_str() == "custom_html" {
-        // Serve custom HTML file
-        let custom_html_path = page
+        let path = page
             .custom_html_path
-            .ok_or(AppError::NotFound("自定义HTML路径未设置".to_string()))?;
-        let index_path = state.upload_dir.join(&custom_html_path).join("index.html");
-        let content = match tokio::fs::read_to_string(&index_path).await {
-            Ok(c) => c,
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
-                return Err(AppError::NotFound("自定义HTML文件不存在".to_string()));
-            }
-            Err(e) => return Err(AppError::Io(e)),
-        };
-        let mut response = axum::response::Html(content).into_response();
-        crate::shared::security::mark_response_security_profile(
-            &mut response,
-            crate::shared::security::SECURITY_PROFILE_CUSTOM_HTML,
-        );
-        Ok(response)
+            .as_deref()
+            .ok_or_else(|| AppError::NotFound("自定义HTML路径未设置".to_string()))?;
+        serve_custom_page_file(&state, path).await
     } else {
         // "editor" mode — render via theme template using content_html
         let ctx = TemplateContext::load(&state).await?;
         let current_lang = crate::infra::i18n_middleware::resolve_language_from_headers(&headers);
-        let plugin_guard = state.plugin_manager.read().await;
-        let env = crate::modules::theme::engine::build_template_engine(
-            &ctx,
-            &state.theme_dir,
-            &plugin_guard,
-            &state.template_env_cache,
-            &state.asset_manifest,
-            Some(&current_lang),
+        let env = {
+            let plugin_guard = state.plugin_manager.read().await;
+            crate::modules::theme::engine::build_template_engine(
+                &ctx,
+                &state.theme_dir,
+                &plugin_guard,
+                &state.template_env_cache,
+                &state.asset_manifest,
+                Some(&current_lang),
+            )
+            .await?
+        };
+        let content_html = render_page_body(
+            &state,
+            &ctx.active_theme,
+            &env,
+            page.id.as_str(),
+            &page.page_render_mode,
+            page.content_html,
         )
         .await?;
         let tmpl = env
             .get_template("post.html")
             .map_err(|e| AppError::Anyhow(anyhow::anyhow!("template error: {e}")))?;
 
-        let description = seo::meta::extract_description(&page.content_html, "");
+        let description = seo::meta::extract_description(&content_html, "");
         let og_image = "";
         let seo_meta = seo::meta::build_post_meta_with_content_type(
             &ctx.site_title,
@@ -479,7 +478,7 @@ pub async fn render_custom_page(
             &page.title,
             &slug,
             Some(description.as_str()),
-            &page.content_html,
+            &content_html,
             "",
             og_image,
             page.content_type,
@@ -504,7 +503,7 @@ pub async fn render_custom_page(
                 json_ld => json_ld,
                 post => minijinja::context! {
                     title => page.title,
-                    content_html => page.content_html,
+                    content_html => content_html,
                     slug => slug,
                     id => page.id,
                     published_at => "",
@@ -524,4 +523,48 @@ pub async fn render_custom_page(
         );
         Ok(response)
     }
+}
+
+async fn serve_custom_page_file(
+    state: &AppState,
+    custom_html_path: &str,
+) -> AppResult<axum::response::Response> {
+    let index_path = state.upload_dir.join(custom_html_path).join("index.html");
+    let content = match tokio::fs::read_to_string(&index_path).await {
+        Ok(c) => c,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+            return Err(AppError::NotFound("自定义HTML文件不存在".to_string()));
+        }
+        Err(e) => return Err(AppError::Io(e)),
+    };
+    let mut response = axum::response::Html(content).into_response();
+    crate::shared::security::mark_response_security_profile(
+        &mut response,
+        crate::shared::security::SECURITY_PROFILE_CUSTOM_HTML,
+    );
+    Ok(response)
+}
+
+async fn render_page_body(
+    state: &AppState,
+    theme: &str,
+    env: &minijinja::Environment<'static>,
+    page_id: &str,
+    render_mode: &str,
+    markdown_html: String,
+) -> AppResult<String> {
+    use crate::modules::theme::{
+        handler::sections::render_layout,
+        sections::{layout::load_page_layout, load_section_schema},
+    };
+
+    if render_mode != "sections" {
+        return Ok(markdown_html);
+    }
+    let layout = load_page_layout(&state.pool, page_id).await?;
+    if !layout.enabled {
+        return Ok(markdown_html);
+    }
+    let schema = load_section_schema(&state.theme_dir, theme).await?;
+    render_layout(env.clone(), layout, schema).await
 }

@@ -87,6 +87,9 @@ export const contentDict = {
 
     themesTitle: '主题管理',
     homeLayout: '首页区块',
+    pageLayout: '页面区块',
+    usePageLayout: '启用页面区块布局',
+    pageLayoutPreview: '页面区块实时预览',
     themesSubtitle: '查看已安装主题，切换当前站点所使用的主题。支持上传 .zip 格式的主题包。',
     refreshThemes: '刷新主题',
     uploadThemeButton: '上传主题',
@@ -445,6 +448,9 @@ export const contentDict = {
 
     themesTitle: 'Themes',
     homeLayout: 'Homepage sections',
+    pageLayout: 'Page sections',
+    usePageLayout: 'Use sections on this page',
+    pageLayoutPreview: 'Live page section preview',
     themesSubtitle: 'View installed themes and switch the current site theme. Supports uploading .zip theme packages.',
     refreshThemes: 'Refresh Themes',
     uploadThemeButton: 'Upload Theme',

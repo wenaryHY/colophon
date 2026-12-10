@@ -1,6 +1,6 @@
 import { usePostEditor } from '../hooks/usePostEditor';
 import { useState, useEffect, useRef } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import { esc, generateSlugPreviewFromTitle } from '../lib/utils';
 import { SlotRenderer } from '../components/SlotRenderer';
 
@@ -198,6 +198,9 @@ function DesktopPostEditor({ id }: { id?: string }) {
               </button>
             </div>
           )}
+          {post?.content_type === 'page' && id && (
+            <Link to={`/themes/page-layout/${id}`} target="_blank" rel="noopener">{t('pageLayout')}</Link>
+          )}
           {/* 版本历史（仅已保存的文章有历史可看） */}
           {isEdit && id && (
             <Button variant="ghost" onClick={() => setRevisionOpen(true)}>
@@ -388,7 +391,11 @@ function DesktopPostEditor({ id }: { id?: string }) {
                     width: '6px', height: '6px', borderRadius: '50%',
                     background: post.page_render_mode === 'custom_html' ? 'var(--md-secondary)' : 'var(--md-primary)',
                   }} />
-                  {format('currentFrontDisplay', { mode: post.page_render_mode === 'custom_html' ? t('customHtml') : t('markdownEditor') })}
+                  {format('currentFrontDisplay', {
+                    mode: post.page_render_mode === 'sections'
+                      ? t('pageLayout')
+                      : post.page_render_mode === 'custom_html' ? t('customHtml') : t('markdownEditor'),
+                  })}
                 </div>
               )}
             </div>

@@ -183,6 +183,11 @@ fn admin_theme_routes() -> Router<Arc<AppState>> {
                 .put(modules::theme::handler::sections::put_home_layout),
         )
         .route(
+            "/api/v1/admin/layouts/pages/{id}",
+            get(modules::theme::handler::sections::get_page_layout)
+                .put(modules::theme::handler::sections::put_page_layout),
+        )
+        .route(
             "/api/v1/admin/layouts/preview",
             post(modules::theme::handler::sections::preview_layout),
         )

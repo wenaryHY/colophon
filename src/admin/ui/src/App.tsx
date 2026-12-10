@@ -25,7 +25,7 @@ const Settings = lazy(() => import('./pages/Settings'));
 const Upload = lazy(() => import('./pages/Upload'));
 const MediaCategories = lazy(() => import('./pages/MediaCategories'));
 const Themes = lazy(() => import('./pages/Themes'));
-const HomeLayout = lazy(() => import('./pages/HomeLayout'));
+const SectionLayoutPage = lazy(() => import('./pages/SectionLayoutPage'));
 const ThemeDetail = lazy(() => import('./pages/ThemeDetail'));
 const RecycleBin = lazy(() => import('./pages/RecycleBin'));
 const PluginSettings = lazy(() => import('./pages/PluginSettings'));
@@ -219,7 +219,8 @@ export default function App() {
           <Route path="upload" element={<Upload />} />
           <Route path="media-categories" element={<MediaCategories />} />
           <Route path="themes" element={<Themes />} />
-          <Route path="themes/home-layout" element={<HomeLayout />} />
+          <Route path="themes/home-layout" element={<SectionLayoutPage />} />
+          <Route path="themes/page-layout/:id" element={<SectionLayoutPage />} />
           <Route path="themes/:slug" element={<ThemeDetail />} />
           <Route path="trash" element={<RecycleBin />} />
           <Route path="backups" element={<Backups />} />

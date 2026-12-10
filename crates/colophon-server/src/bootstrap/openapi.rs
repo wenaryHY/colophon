@@ -64,6 +64,8 @@ use utoipa::{
         crate::modules::theme::handler::admin::delete_theme,
         crate::modules::theme::handler::sections::get_home_layout,
         crate::modules::theme::handler::sections::put_home_layout,
+        crate::modules::theme::handler::sections::get_page_layout,
+        crate::modules::theme::handler::sections::put_page_layout,
         crate::modules::theme::handler::sections::preview_layout,
         crate::modules::setting::handler::list_settings,
         crate::modules::setting::handler::update_setting,

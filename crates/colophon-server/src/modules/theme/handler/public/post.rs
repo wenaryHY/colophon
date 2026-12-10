@@ -64,7 +64,7 @@ pub async fn render_post(
     let page_info = crate::modules::post::repository::get_page_by_slug(&state.pool, &slug).await?;
     if let Some(ref p) = page_info
         && p.content_type == ContentType::Page
-        && p.page_render_mode == "custom_html"
+        && matches!(p.page_render_mode.as_str(), "custom_html" | "sections")
     {
         tracing::info!(
             module = "theme",
