@@ -10,10 +10,12 @@ function printDevUrlPlugin() {
     configureServer(server: ViteDevServer) {
       server.httpServer?.once('listening', () => {
         setTimeout(() => {
-          console.log('\n\x1b[43m\x1b[30m======================================================\x1b[0m')
-          console.log('\x1b[43m\x1b[30m ⚠️  [Colophon Dev] 注意: 请不要直接访问上方的 5173 端口 \x1b[0m')
-          console.log('\x1b[43m\x1b[30m 👉 本地开发与联调的唯一正确入口是: http://127.0.0.1:2000 \x1b[0m')
-          console.log('\x1b[43m\x1b[30m======================================================\x1b[0m\n')
+          console.log('\n\x1b[43m\x1b[30m==============================================================\x1b[0m')
+          console.log('\x1b[43m\x1b[30m  Colophon 全栈热更新开发环境已就绪:                          \x1b[0m')
+          console.log('\x1b[43m\x1b[30m  👉 管理后台 (Vite HMR 热更新): http://127.0.0.1:5173/admin   \x1b[0m')
+          console.log('\x1b[43m\x1b[30m  👉 博客前台 (主题模板热重载):  http://127.0.0.1:2000         \x1b[0m')
+          console.log('\x1b[43m\x1b[30m  👉 API 文档 (Swagger UI):     http://127.0.0.1:2000/api/docs \x1b[0m')
+          console.log('\x1b[43m\x1b[30m==============================================================\x1b[0m\n')
         }, 100)
       })
     }
@@ -72,6 +74,7 @@ export default defineConfig({
       '/api': 'http://127.0.0.1:2000',
       '/ws': { target: 'ws://127.0.0.1:2000', ws: true },
       '/uploads': 'http://127.0.0.1:2000',
+      '/static': 'http://127.0.0.1:2000',
     }
   },
   test: {
