@@ -74,9 +74,9 @@ pub async fn build_router(state: Arc<AppState>) -> Router {
         api,
     } = configure_rate_limits(trusted_proxies);
 
-    let auth = auth_routes(cors.clone(), state.clone(), register, login);
+    let auth = auth_routes(cors.clone(), &state, register, login);
     let unguarded = unguarded_routes();
-    let theme = theme_routes(state.clone());
+    let theme = theme_routes(&state);
 
     let trace_layer = {
         use crate::shared::request_id::current_request_id;
@@ -97,7 +97,8 @@ pub async fn build_router(state: Arc<AppState>) -> Router {
                  latency: std::time::Duration,
                  span: &tracing::Span| {
                     let status = response.status().as_u16();
-                    span.record("latency_ms", latency.as_millis() as u64);
+                    let latency_ms = u64::try_from(latency.as_millis()).unwrap_or(u64::MAX);
+                    span.record("latency_ms", latency_ms);
                     tracing::info!(
                         target: "colophon::http",
                         status = status,

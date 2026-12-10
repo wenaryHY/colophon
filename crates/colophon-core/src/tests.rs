@@ -93,12 +93,9 @@ mod domain_tests {
 
     #[test]
     fn backup_provider_roundtrips() {
-        assert_eq!(
-            BackupProvider::from_str("local"),
-            Some(BackupProvider::Local)
-        );
-        assert_eq!(BackupProvider::from_str("s3"), Some(BackupProvider::S3));
-        assert_eq!(BackupProvider::from_str("invalid"), None);
+        assert_eq!("local".parse::<BackupProvider>(), Ok(BackupProvider::Local));
+        assert_eq!("s3".parse::<BackupProvider>(), Ok(BackupProvider::S3));
+        assert!("invalid".parse::<BackupProvider>().is_err());
         assert_eq!(BackupProvider::Local.as_str(), "local");
         assert_eq!(BackupProvider::S3.as_str(), "s3");
     }

@@ -38,9 +38,8 @@ fn generate_asset_manifest(themes_dir: &Path) -> HashMap<String, String> {
     }
 
     for theme_entry in fs::read_dir(themes_dir).into_iter().flatten() {
-        let theme_entry = match theme_entry {
-            Ok(e) => e,
-            Err(_) => continue,
+        let Ok(theme_entry) = theme_entry else {
+            continue;
         };
 
         let theme_name = theme_entry.file_name();
@@ -57,28 +56,23 @@ fn generate_asset_manifest(themes_dir: &Path) -> HashMap<String, String> {
             .filter(|e| e.file_type().is_file())
         {
             let file_path = entry.path();
-            let content = match fs::read(file_path) {
-                Ok(c) => c,
-                Err(_) => continue,
+            let Ok(content) = fs::read(file_path) else {
+                continue;
             };
 
             let mut hasher = Sha256::new();
             hasher.update(&content);
             let hash = hasher.finalize();
-            let hash_short = format!("{:x}", hash)[..8].to_string();
+            let hash_short = format!("{hash:x}")[..8].to_string();
 
-            let relative_path = match file_path.strip_prefix(&static_dir) {
-                Ok(p) => p,
-                Err(_) => continue,
+            let Ok(relative_path) = file_path.strip_prefix(&static_dir) else {
+                continue;
             };
 
-            let relative_path_str = relative_path
-                .to_string_lossy()
-                .replace('\\', "/")
-                .to_string();
+            let relative_path_str = relative_path.to_string_lossy().replace('\\', "/").clone();
 
-            let key = format!("{}/{}", theme_name_str, relative_path_str);
-            let value = format!("{}?v={}", relative_path_str, hash_short);
+            let key = format!("{theme_name_str}/{relative_path_str}");
+            let value = format!("{relative_path_str}?v={hash_short}");
 
             manifest.insert(key, value);
         }

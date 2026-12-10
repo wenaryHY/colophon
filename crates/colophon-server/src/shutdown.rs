@@ -4,7 +4,7 @@
 //!   1. 等待 OS 信号（SIGTERM / SIGINT / Ctrl+C）—— lib.rs
 //!   2. 通知 axum 停止接受新连接，等待 drain —— lib.rs
 //!   3. drain 超时兜底 —— lib.rs
-//!   4. 调用本模块的 run_shutdown_sequence() 执行清理 —— 以下步骤在本模块：
+//!   4. 调用本模块的 `run_shutdown_sequence()` 执行清理 —— 以下步骤在本模块：
 //!      - cancel 全局 token，通知所有后台任务
 //!      - 停止备份调度器（shutdown）
 //!      - 等待 WebP worker 排空
@@ -17,7 +17,7 @@ use crate::state::AppState;
 use std::sync::Arc;
 use std::time::Duration;
 
-/// CancelToken 优雅退出等待时间
+/// `CancelToken` 优雅退出等待时间
 const CANCEL_TOKEN_GRACE_PERIOD: Duration = Duration::from_secs(2);
 
 /// 关闭序列完成后额外等待时间，确保日志刷新
@@ -55,10 +55,46 @@ pub async fn wait_for_shutdown_signal() {
     tracing::info!(module = "shutdown", "starting graceful shutdown sequence");
 }
 
+async fn drain_task_handle(
+    step: &str,
+    name: &str,
+    timeout: Duration,
+    handle: Option<tokio::task::JoinHandle<()>>,
+) {
+    let Some(handle) = handle else {
+        return;
+    };
+    tracing::info!(
+        module = "shutdown",
+        step = step,
+        "waiting for {name} to drain..."
+    );
+    let abort_handle = handle.abort_handle();
+    if tokio::time::timeout(timeout, async {
+        let _ = handle.await;
+    })
+    .await
+    .is_err()
+    {
+        tracing::warn!(
+            module = "shutdown",
+            step = step,
+            "{name} did not exit gracefully, aborting"
+        );
+        abort_handle.abort();
+    } else {
+        tracing::info!(
+            module = "shutdown",
+            step = step,
+            "{name} stopped gracefully"
+        );
+    }
+}
+
 /// 执行有序关闭清理序列。
 ///
 /// 应在 axum serve task 完成（或超时）后调用。
-/// 所有步骤使用 tokio::time::timeout 保护，防止单步卡死。
+/// 所有步骤使用 `tokio::time::timeout` 保护，防止单步卡死。
 pub async fn run_shutdown_sequence(state: &Arc<AppState>) {
     let step_timeout = Duration::from_secs(5);
 
@@ -72,108 +108,50 @@ pub async fn run_shutdown_sequence(state: &Arc<AppState>) {
         step = 2,
         "stopping backup scheduler..."
     );
-    match tokio::time::timeout(
+    if tokio::time::timeout(
         step_timeout,
         crate::modules::backup::scheduler::stop_backup_scheduler(state),
     )
     .await
+    .is_ok()
     {
-        Ok(()) => tracing::info!(module = "shutdown", step = 2, "backup scheduler stopped"),
-        Err(_) => tracing::warn!(
+        tracing::info!(module = "shutdown", step = 2, "backup scheduler stopped");
+    } else {
+        tracing::warn!(
             module = "shutdown",
             step = 2,
             "backup scheduler stop timed out"
-        ),
+        );
     }
 
-    // Step 2.5: 等待 WebP worker 排空（让当前正在转换的任务完成）
-    {
-        let mut guard = state.webp_worker_handle.lock().await;
-        if let Some(handle) = guard.take() {
-            tracing::info!(
-                module = "shutdown",
-                step = 2.5,
-                "waiting for webp worker to drain..."
-            );
-            let abort_handle = handle.abort_handle();
-            let drain_timeout = Duration::from_secs(60); // 给大图转换足够时间
-            if tokio::time::timeout(drain_timeout, async {
-                let _ = handle.await;
-            })
-            .await
-            .is_err()
-            {
-                tracing::warn!(
-                    module = "shutdown",
-                    step = 2.5,
-                    "webp worker drain timed out, aborting"
-                );
-                abort_handle.abort();
-            } else {
-                tracing::info!(module = "shutdown", step = 2.5, "webp worker drained");
-            }
-        }
-    }
+    // Step 2.5: 等待 WebP worker 排空（给大图转换足够时间）
+    let webp_handle = state.webp_worker_handle.lock().await.take();
+    drain_task_handle("2.5", "webp worker", Duration::from_mins(1), webp_handle).await;
 
     // Step 3: 停止垃圾清理调度器
-    tracing::info!(module = "shutdown", step = 3, "stopping trash scheduler...");
-    if let Some(handle) = state.trash_scheduler_handle.lock().await.take() {
-        // 提前获取 AbortHandle，避免 handle 被 move 后无法 abort
-        let abort_handle = handle.abort_handle();
-        if tokio::time::timeout(CANCEL_TOKEN_GRACE_PERIOD, async {
-            let _ = handle.await;
-        })
-        .await
-        .is_err()
-        {
-            tracing::warn!(
-                module = "shutdown",
-                step = 3,
-                "trash scheduler did not exit gracefully, aborting"
-            );
-            abort_handle.abort();
-        } else {
-            tracing::info!(
-                module = "shutdown",
-                step = 3,
-                "trash scheduler stopped gracefully"
-            );
-        }
-    }
+    let trash_handle = state.trash_scheduler_handle.lock().await.take();
+    drain_task_handle(
+        "3",
+        "trash scheduler",
+        CANCEL_TOKEN_GRACE_PERIOD,
+        trash_handle,
+    )
+    .await;
 
     // Step 4: 停止文件监听器
-    tracing::info!(
-        module = "shutdown",
-        step = 4,
-        "stopping theme file watcher..."
-    );
-    if let Some(handle) = state.theme_watcher_handle.lock().await.take() {
-        let abort_handle = handle.abort_handle();
-        if tokio::time::timeout(CANCEL_TOKEN_GRACE_PERIOD, async {
-            let _ = handle.await;
-        })
-        .await
-        .is_err()
-        {
-            tracing::warn!(
-                module = "shutdown",
-                step = 4,
-                "theme file watcher did not exit gracefully, aborting"
-            );
-            abort_handle.abort();
-        } else {
-            tracing::info!(
-                module = "shutdown",
-                step = 4,
-                "theme file watcher stopped gracefully"
-            );
-        }
-    }
+    let watcher_handle = state.theme_watcher_handle.lock().await.take();
+    drain_task_handle(
+        "4",
+        "theme file watcher",
+        CANCEL_TOKEN_GRACE_PERIOD,
+        watcher_handle,
+    )
+    .await;
 
     // Step 5: 关闭插件
     tracing::info!(module = "shutdown", step = 5, "shutting down plugins...");
     let manager = state.plugin_manager.read().await;
-    if let Err(e) = manager.shutdown_all().await {
+    if let Err(e) = manager.shutdown_all() {
         tracing::error!(module = "shutdown", step = 5, error = %e, "plugin shutdown_all failed");
     }
     drop(manager);
@@ -181,17 +159,17 @@ pub async fn run_shutdown_sequence(state: &Arc<AppState>) {
 
     // Step 6: 关闭数据库连接池
     tracing::info!(module = "shutdown", step = 6, "closing database pool...");
-    match tokio::time::timeout(step_timeout, async {
-        state.pool.close().await;
-    })
-    .await
+    if tokio::time::timeout(step_timeout, state.pool.close())
+        .await
+        .is_ok()
     {
-        Ok(()) => tracing::info!(module = "shutdown", step = 6, "database pool closed"),
-        Err(_) => tracing::warn!(
+        tracing::info!(module = "shutdown", step = 6, "database pool closed");
+    } else {
+        tracing::warn!(
             module = "shutdown",
             step = 6,
             "database pool close timed out"
-        ),
+        );
     }
 
     // 等待短暂清盘

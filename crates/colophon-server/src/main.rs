@@ -35,7 +35,7 @@ enum Commands {
         #[arg(long, default_value = "./export-data")]
         output: PathBuf,
 
-        /// SQLite 数据库文件路径
+        /// `SQLite` 数据库文件路径
         #[arg(long, default_value = "colophon.db")]
         database: PathBuf,
 
@@ -43,7 +43,7 @@ enum Commands {
         #[arg(long, default_value = "uploads")]
         upload_dir: PathBuf,
     },
-    /// 导出 OpenAPI JSON Schema
+    /// 导出 `OpenAPI` JSON Schema
     Openapi,
     /// 在不同媒体存储后端（sqlite / local / s3）之间迁移媒体文件
     MigrateMedia {
@@ -55,7 +55,7 @@ enum Commands {
         #[arg(long, value_enum)]
         to: CliStorageDriver,
 
-        /// SQLite 数据库文件路径
+        /// `SQLite` 数据库文件路径
         #[arg(long, default_value = "colophon.db")]
         database: PathBuf,
 

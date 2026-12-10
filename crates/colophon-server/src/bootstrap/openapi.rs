@@ -1,4 +1,4 @@
-//! OpenAPI 文档定义与 Swagger UI 挂载入口。
+//! `OpenAPI` 文档定义与 Swagger UI 挂载入口。
 //!
 //! ## 全局 JWT Security Scheme
 //! 通过 `#[openapi(security(("jwt" = [])))]` 为整个文档声明默认安全策略。
@@ -191,7 +191,7 @@ use utoipa::{
 )]
 pub struct ApiDoc;
 
-/// 为 OpenAPI 文档注入全局 JWT Security Scheme。
+/// 为 `OpenAPI` 文档注入全局 JWT Security Scheme。
 ///
 /// `security(("jwt" = []))` 仅声明某个接口需要名为 `jwt` 的安全策略，
 /// 策略本身的具体定义（HTTP header 名、认证方式）由本结构体的 `Modify` 实现提供。

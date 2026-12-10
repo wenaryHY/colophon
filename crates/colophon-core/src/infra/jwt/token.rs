@@ -11,11 +11,11 @@ pub struct Claims {
     pub role: Role,
     pub exp: i64,
     pub token_version: i32,
-    /// N-1: JWT issuer — 必须与 decode_token 中 set_issuer 的值一致
+    /// N-1: JWT issuer — 必须与 `decode_token` 中 `set_issuer` 的值一致
     pub iss: Option<String>,
 }
 
-/// 签发 JWT，不依赖 AppState — 解耦架构：infra 层不应了解 state 层
+/// 签发 JWT，不依赖 `AppState` — 解耦架构：infra 层不应了解 state 层
 pub fn issue_token(
     secret: &str,
     token_lifetime_seconds_in_seconds: u64,
@@ -25,7 +25,9 @@ pub fn issue_token(
     token_version: i32,
 ) -> Result<String, AppError> {
     // 此处是唯一一处 u64 → i64 转换：JWT exp 字段要求 i64
-    let exp = chrono::Utc::now().timestamp() + token_lifetime_seconds_in_seconds as i64;
+    let lifetime_secs = i64::try_from(token_lifetime_seconds_in_seconds)
+        .map_err(|_| AppError::BadRequest("token lifetime overflow".into()))?;
+    let exp = chrono::Utc::now().timestamp() + lifetime_secs;
     let claims = Claims {
         sub: user_id,
         username,
@@ -46,7 +48,7 @@ pub fn issue_token(
     .map_err(|err| AppError::Anyhow(anyhow::anyhow!("failed to issue token: {err}")))
 }
 
-/// 验证 JWT，不依赖 AppState
+/// 验证 JWT，不依赖 `AppState`
 /// 显式指定 HS256 算法，防止算法混淆攻击（alg:none / RS256 公钥混淆）
 pub fn decode_token(token: &str, secret: &str) -> Result<Claims, AppError> {
     let mut validation = Validation::new(jsonwebtoken::Algorithm::HS256);
@@ -61,12 +63,14 @@ pub fn decode_token(token: &str, secret: &str) -> Result<Claims, AppError> {
 }
 
 /// 生成 64 字符 hex 随机 refresh token
+#[must_use]
 pub fn generate_refresh_token() -> String {
     let random_bytes: [u8; 32] = rand::random();
     hex::encode(random_bytes)
 }
 
 /// 对 token 做 SHA-256 哈希后 hex 编码，用于安全存储
+#[must_use]
 pub fn hash_token(token: &str) -> String {
     let mut hasher = Sha256::new();
     hasher.update(token.as_bytes());

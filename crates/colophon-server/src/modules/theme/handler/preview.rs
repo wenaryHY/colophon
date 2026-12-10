@@ -15,21 +15,20 @@ use crate::modules::theme::{ThemeConfig, context::TemplateContext, engine};
 
 /// 在 HTML 中注入 CSP meta 标签，用于 iframe srcdoc 场景
 /// HTTP CSP 响应头在 srcdoc 中不生效，必须通过 meta 标签传递
-#[allow(non_snake_case)]
-fn injectCspMetaTagIntoHtmlForSrcdocProtection(html: &str) -> String {
+fn inject_srcdoc_csp_meta(html: &str) -> String {
     let csp_meta = format!(
         "<meta http-equiv=\"Content-Security-Policy\" content=\"{}\">",
         crate::shared::security::PREVIEW_CSP_TEMPLATE
     );
     if let Some(pos) = html.find("<html") {
         let (before, after) = html.split_at(pos);
-        format!("{}{}{}", before, csp_meta, after)
+        format!("{before}{csp_meta}{after}")
     } else {
-        format!("{}{}", csp_meta, html)
+        format!("{csp_meta}{html}")
     }
 }
 
-/// 裸 HTML 预览：纯 Markdown→HTML，不经过 MiniJinja 渲染
+/// 裸 HTML 预览：纯 Markdown→HTML，不经过 `MiniJinja` 渲染
 pub async fn preview_content(
     State(_state): State<Arc<AppState>>,
     _admin: AdminUser,
@@ -45,13 +44,50 @@ pub async fn preview_content(
 
     let html = crate::shared::content::markdown_to_html(&content);
     // HTTP CSP 头在 iframe srcdoc 中不生效，通过 meta 标签注入 CSP
-    let secured_html = injectCspMetaTagIntoHtmlForSrcdocProtection(&html);
+    let secured_html = inject_srcdoc_csp_meta(&html);
     let mut response = Html(secured_html).into_response();
     crate::shared::security::mark_response_security_profile(
         &mut response,
         crate::shared::security::SECURITY_PROFILE_PREVIEW,
     );
     Ok(response)
+}
+
+async fn render_preview_template_with_timeout(
+    env: minijinja::Environment<'static>,
+    template_name: &str,
+    fake_post: crate::modules::post::domain::PublicPostDetail,
+) -> Result<String, AppError> {
+    let template_name_owned = template_name.to_string();
+    let fake_current_user = crate::shared::auth::AuthUser {
+        id: "_preview_".into(),
+        username: "(Preview)".into(),
+        role: Role::Admin,
+    };
+    let rendered = tokio::time::timeout(
+        std::time::Duration::from_secs(10),
+        tokio::task::spawn_blocking(move || {
+            let tmpl = env
+                .get_template(&template_name_owned)
+                .map_err(|e| anyhow::anyhow!("Template error: {e}"))?;
+            tmpl.render(minijinja::context! {
+                post => fake_post,
+                seo_meta => "",
+                json_ld => "",
+                image => "",
+                comments => Vec::<()>::new(),
+                current_user => fake_current_user,
+                plugins => serde_json::Value::Object(serde_json::Map::new()),
+                post_excerpt => "",
+            })
+            .map_err(|e| anyhow::anyhow!("Render error: {e}"))
+        }),
+    )
+    .await
+    .map_err(|_elapsed| AppError::Anyhow(anyhow::anyhow!("Preview render timeout")))?
+    .map_err(|join_err| AppError::Anyhow(anyhow::anyhow!("Render spawn error: {join_err}")))?
+    .map_err(AppError::Anyhow)?;
+    Ok(rendered)
 }
 
 /// 主题渲染预览：Markdown→HTML→MiniJinja 渲染为完整的主题页面
@@ -69,29 +105,17 @@ pub async fn preview_theme(
     }
     let content_type = req.content_type;
 
-    // TODO(security): 添加预览端点的速率限制（每用户每分钟最多 30 次）
-    // 参考 src/shared/security.rs 中的 LoginRateLimiter 模式实现
-
-    // Markdown → HTML
     let content_html = crate::shared::content::markdown_to_html(&content);
-
-    // 加载 TemplateContext
     let mut ctx = TemplateContext::load(&state).await?;
 
-    // 覆写主题 slug（如果指定）
     if let Some(ref slug) = req.theme_slug {
-        validateThemeSlugIsInstalledAndSafeForPreviewRendering(slug, &state.theme_dir)?;
+        validate_preview_theme_slug(slug, &state.theme_dir).await?;
         ctx.active_theme = slug.clone();
     }
 
-    // 覆写主题配置（如果指定）
-    // 注意：theme_config 值在 MiniJinja 模板中自动转义。
-    // 主题作者不得对 theme_config 值使用 | safe 过滤器。
     if let Some(ref cfg_str) = req.theme_config {
         match serde_json::from_str::<ThemeConfig>(cfg_str) {
-            Ok(cfg) => {
-                ctx.theme_config = Some(cfg);
-            }
+            Ok(cfg) => ctx.theme_config = Some(cfg),
             Err(e) => {
                 tracing::warn!(
                     module = "theme",
@@ -103,7 +127,6 @@ pub async fn preview_theme(
         }
     }
 
-    // 构造虚拟 post（不存库）
     let now = chrono::Utc::now().to_rfc3339();
     let fake_post = crate::modules::post::domain::PublicPostDetail {
         id: "_preview_".into(),
@@ -121,9 +144,8 @@ pub async fn preview_theme(
         cover_media_id: None,
     };
 
-    // 构建模板引擎
     let plugin_guard = state.plugin_manager.read().await;
-    let current_lang = crate::infra::i18n_middleware::DEFAULT_LANG; // 预览页面使用默认语言
+    let current_lang = crate::infra::i18n_middleware::DEFAULT_LANG;
     let env = engine::build_template_engine(
         &ctx,
         &state.theme_dir,
@@ -133,62 +155,16 @@ pub async fn preview_theme(
         Some(current_lang),
     )
     .await?;
+    drop(plugin_guard);
 
-    // 选择模板
     let template_name = if content_type.is_page() && env.get_template("page.html").is_ok() {
         "page.html"
     } else {
         "post.html"
     };
 
-    // 渲染（带超时保护，防止模板死循环）
-    // clone Environment 避免生命周期问题（内部 Arc 包装，开销很小）
-    let env_for_blocking = env.clone();
-    let template_name_owned = template_name.to_string();
-    let fake_current_user = crate::shared::auth::AuthUser {
-        id: "_preview_".into(),
-        username: "(Preview)".into(),
-        role: Role::Admin,
-    };
-    let rendered = match tokio::time::timeout(
-        std::time::Duration::from_secs(10),
-        tokio::task::spawn_blocking(move || {
-            let tmpl = env_for_blocking
-                .get_template(&template_name_owned)
-                .map_err(|e| anyhow::anyhow!("Template error: {}", e))?;
-            tmpl.render(minijinja::context! {
-                post => fake_post,
-                seo_meta => "",
-                json_ld => "",
-                image => "",
-                comments => Vec::<()>::new(),
-                current_user => fake_current_user,
-                plugins => serde_json::Value::Object(Default::default()),
-                post_excerpt => "",
-            })
-            .map_err(|e| anyhow::anyhow!("Render error: {}", e))
-        }),
-    )
-    .await
-    {
-        // timeout → JoinHandle → anyhow::Result
-        Ok(Ok(Ok(html))) => html,
-        Ok(Ok(Err(e))) => {
-            return Err(AppError::Anyhow(e));
-        }
-        Ok(Err(join_err)) => {
-            return Err(AppError::Anyhow(anyhow::anyhow!(
-                "Render spawn error: {}",
-                join_err
-            )));
-        }
-        Err(_elapsed) => {
-            return Err(AppError::Anyhow(anyhow::anyhow!("Preview render timeout")));
-        }
-    };
-
-    // HTTP CSP 头在 iframe srcdoc 中不生效，通过 meta 标签注入 CSP
-    let secured_html = injectCspMetaTagIntoHtmlForSrcdocProtection(&rendered);
+    let rendered = render_preview_template_with_timeout(env, template_name, fake_post).await?;
+    let secured_html = inject_srcdoc_csp_meta(&rendered);
     let mut response = Html(secured_html).into_response();
     crate::shared::security::mark_response_security_profile(
         &mut response,
@@ -198,8 +174,7 @@ pub async fn preview_theme(
 }
 
 /// 验证主题 slug 是否为合法且已安装的主题标识符
-#[allow(non_snake_case)]
-fn validateThemeSlugIsInstalledAndSafeForPreviewRendering(
+async fn validate_preview_theme_slug(
     slug: &str,
     theme_dir: &std::path::Path,
 ) -> Result<(), AppError> {
@@ -207,11 +182,12 @@ fn validateThemeSlugIsInstalledAndSafeForPreviewRendering(
         return Err(AppError::BadRequest("invalid theme_slug".into()));
     }
     let manifest_path = theme_dir.join(slug).join("theme.toml");
-    let has_disk_theme = manifest_path.exists() && manifest_path.is_file();
+    let has_disk_theme = tokio::fs::metadata(&manifest_path)
+        .await
+        .is_ok_and(|m| m.is_file());
     if !has_disk_theme && slug != "default" {
         return Err(AppError::BadRequest(format!(
-            "theme '{}' not found or not installed",
-            slug
+            "theme '{slug}' not found or not installed"
         )));
     }
     Ok(())

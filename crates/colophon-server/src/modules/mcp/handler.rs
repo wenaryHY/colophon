@@ -16,6 +16,7 @@ pub struct McpHandler {
 }
 
 impl McpHandler {
+    #[must_use]
     pub fn new(registry: ToolRegistry<PostTool>) -> Self {
         Self { registry }
     }
@@ -23,8 +24,8 @@ impl McpHandler {
     /// 分发 JSON-RPC 请求。
     pub async fn dispatch(&self, req: McpRequest, ctx: &AuthContext) -> McpResponse {
         let result = match req.method.as_str() {
-            "initialize" => Ok(self.handle_initialize().await),
-            "tools/list" => self.handle_tools_list(ctx).await,
+            "initialize" => Ok(self.handle_initialize()),
+            "tools/list" => Ok(self.handle_tools_list(ctx)),
             "tools/call" => self.handle_tools_call(req.params, ctx).await,
             _ => Err(McpProtocolError::MethodNotFound),
         };
@@ -45,7 +46,8 @@ impl McpHandler {
         }
     }
 
-    async fn handle_initialize(&self) -> serde_json::Value {
+    #[allow(clippy::unused_self)]
+    fn handle_initialize(&self) -> serde_json::Value {
         serde_json::json!({
             "protocolVersion": MCP_PROTOCOL_VERSION,
             "capabilities": {
@@ -58,10 +60,7 @@ impl McpHandler {
         })
     }
 
-    async fn handle_tools_list(
-        &self,
-        ctx: &AuthContext,
-    ) -> Result<serde_json::Value, McpProtocolError> {
+    fn handle_tools_list(&self, ctx: &AuthContext) -> serde_json::Value {
         let visible = self.registry.list_visible(ctx);
         let tools: Vec<serde_json::Value> = visible
             .iter()
@@ -73,7 +72,7 @@ impl McpHandler {
                 })
             })
             .collect();
-        Ok(serde_json::json!({ "tools": tools }))
+        serde_json::json!({ "tools": tools })
     }
 
     async fn handle_tools_call(

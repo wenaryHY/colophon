@@ -33,7 +33,7 @@ mod plugin_manager_tests {
             .await
             .expect("in-memory sqlite pool should open");
         let (event_tx, _) = broadcast::channel(16);
-        let plugin_manager = Arc::new(RwLock::new(PluginManager::load().await));
+        let plugin_manager = Arc::new(RwLock::new(PluginManager::load()));
         let state = AppState::new(
             config,
             pool,
@@ -49,7 +49,7 @@ mod plugin_manager_tests {
 
     #[tokio::test]
     async fn manager_loads_discovered_wasm_plugins() {
-        let empty = PluginManager::load().await;
+        let empty = PluginManager::load();
         assert!(empty.is_empty());
 
         let dir = hello_world_plugin_dir();
@@ -63,7 +63,7 @@ mod plugin_manager_tests {
             manifest,
             dir_path: dir,
         };
-        let manager = PluginManager::load_with(vec![discovered]).await;
+        let manager = PluginManager::load_with(vec![discovered]);
 
         assert!(!manager.is_empty());
         assert_eq!(manager.plugin_names(), vec!["hello-world-a3f9b2c1"]);
@@ -80,7 +80,7 @@ mod plugin_manager_tests {
             dir_path: dir,
         };
 
-        let manager = PluginManager::load_with(vec![discovered]).await;
+        let manager = PluginManager::load_with(vec![discovered]);
         let state = build_test_state().await;
 
         manager
@@ -135,15 +135,14 @@ version = "0.1.0"
             PluginManager::load_with(vec![crate::modules::plugin::loader::DiscoveredPlugin {
                 manifest: missing_wasm_manifest,
                 dir_path: temp_dir.path().to_path_buf(),
-            }])
-            .await;
+            }]);
         assert!(missing_manager.init_all(&state).await.is_ok());
     }
 
     #[cfg(feature = "axum")]
     #[tokio::test]
     async fn manager_collect_routes_returns_router() {
-        let manager = PluginManager::load().await;
+        let manager = PluginManager::load();
         let state = build_test_state().await;
         let _router = manager.collect_routes(&state);
     }
@@ -157,12 +156,11 @@ version = "0.1.0"
             PluginManager::load_with(vec![crate::modules::plugin::loader::DiscoveredPlugin {
                 manifest,
                 dir_path: dir,
-            }])
-            .await;
+            }]);
         let state = build_test_state().await;
 
         manager.init_all(&state).await.unwrap();
-        assert!(manager.shutdown_all().await.is_ok());
+        assert!(manager.shutdown_all().is_ok());
 
         let mut env = minijinja::Environment::new();
         assert!(manager.extend_template_env(&mut env).is_ok());

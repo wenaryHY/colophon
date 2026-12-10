@@ -8,7 +8,11 @@ use uuid::Uuid;
 use crate::{
     infra::jwt,
     shared::{
-        auth::cookie::*,
+        auth::cookie::{
+            REGISTER_DEFAULT_REFRESH_MAX_AGE_SECONDS, REMEMBER_ME_MAX_AGE_SECONDS,
+            SHORT_MAX_AGE_SECONDS, build_clear_refresh_cookie, build_clear_session_cookie,
+            build_refresh_cookie, build_session_cookie,
+        },
         error::{AppError, AppResult},
         json::AppJson,
         response::ApiResponse,
@@ -55,7 +59,7 @@ pub async fn register(
         client_request_id = %client_request_id,
         username = %body.username,
         email_hash = %hex::encode(&Sha256::digest(body.email.as_bytes())[..4]),
-        has_display_name = body.display_name.as_deref().map(|value| !value.trim().is_empty()).unwrap_or(false),
+        has_display_name = body.display_name.as_deref().is_some_and(|value| !value.trim().is_empty()),
         "received registration request"
     );
     let expires_in_seconds = state.config.auth.expires_in_seconds;
@@ -271,9 +275,9 @@ pub async fn refresh_token(
         .config
         .auth
         .refresh_token_ttl_seconds
-        .unwrap_or(604800);
-    let expires_at =
-        (chrono::Utc::now() + chrono::Duration::seconds(refresh_ttl_seconds as i64)).to_rfc3339();
+        .unwrap_or(604_800);
+    let refresh_ttl_i64 = i64::try_from(refresh_ttl_seconds).unwrap_or(i64::MAX);
+    let expires_at = (chrono::Utc::now() + chrono::Duration::seconds(refresh_ttl_i64)).to_rfc3339();
 
     repository::save_refresh_token(
         &state.pool,

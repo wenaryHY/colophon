@@ -21,13 +21,19 @@ pub async fn start_backup_scheduler(state: Arc<AppState>) -> Result<(), AppError
         return Ok(());
     }
 
-    let frequency = BackupScheduleFrequency::from_str(&schedule.frequency)
-        .ok_or_else(|| AppError::BadRequest("invalid backup frequency".into()))?;
-    let provider = BackupProvider::from_str(&schedule.provider)
-        .ok_or_else(|| AppError::BadRequest("invalid backup provider".into()))?;
+    let frequency: BackupScheduleFrequency = schedule
+        .frequency
+        .parse()
+        .map_err(|_| AppError::BadRequest("invalid backup frequency".into()))?;
+    let provider: BackupProvider = schedule
+        .provider
+        .parse()
+        .map_err(|_| AppError::BadRequest("invalid backup provider".into()))?;
 
-    let schedule_hour = schedule.hour as u32;
-    let schedule_minute = schedule.minute as u32;
+    let schedule_hour = u32::try_from(schedule.hour)
+        .map_err(|_| AppError::BadRequest("invalid backup schedule hour".into()))?;
+    let schedule_minute = u32::try_from(schedule.minute)
+        .map_err(|_| AppError::BadRequest("invalid backup schedule minute".into()))?;
 
     // 读取站点时区，将用户本地时间转换为 UTC 再生成 cron 表达式
     let tz_str =

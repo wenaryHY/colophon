@@ -38,10 +38,8 @@ pub fn run() {
                     if let Err(e) = window::open_admin_window(&app_handle) {
                         tracing::error!("failed to open admin window: {}", e);
                     }
-                } else {
-                    if let Err(e) = window::open_setup_window(&app_handle) {
-                        tracing::error!("failed to open setup window: {}", e);
-                    }
+                } else if let Err(e) = window::open_setup_window(&app_handle) {
+                    tracing::error!("failed to open setup window: {}", e);
                 }
             });
 

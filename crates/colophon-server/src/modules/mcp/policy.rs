@@ -1,8 +1,8 @@
-//! PolicyEvaluator trait + RbacPolicy。
+//! `PolicyEvaluator` trait + `RbacPolicy`。
 
 use crate::shared::auth::role::Role;
 
-/// API Key 权限范围(复用 api_key 模块的 permissions 字段)。
+/// API Key 权限范围(复用 `api_key` 模块的 permissions 字段)。
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ApiKeyPermission {
     /// 只读:不可调用 destructive 工具
@@ -12,7 +12,7 @@ pub enum ApiKeyPermission {
 }
 
 impl ApiKeyPermission {
-    /// 从 api_key.permissions 字段解析。未知值降级为只读并记录日志。
+    /// 从 `api_key.permissions` 字段解析。未知值降级为只读并记录日志。
     pub fn from_db_str(s: &str) -> Self {
         match s {
             "read_only" => Self::ReadOnly,
@@ -25,7 +25,7 @@ impl ApiKeyPermission {
     }
 }
 
-/// MCP 鉴权上下文(从 api_key Bearer Token 解析)。
+/// MCP 鉴权上下文(从 `api_key` Bearer Token 解析)。
 ///
 /// `role` 字段首版 RBAC 未读,留作未来 ABAC 解耦权限范围与用户角色。
 #[derive(Debug, Clone)]
@@ -35,7 +35,7 @@ pub struct AuthContext {
     pub role: Role,
 }
 
-/// 工具可见性信息(用于 filter_tools 测试)。
+/// 工具可见性信息(用于 `filter_tools` 测试)。
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ToolVisibility {
     pub name: String,
@@ -55,9 +55,9 @@ impl From<PolicyDenied> for crate::modules::mcp::protocol::McpProtocolError {
 
 /// 策略评估器 trait。
 ///
-/// 首版 RbacPolicy 基于 ApiKeyPermission 做 RBAC。
-/// 未来 AbacPolicy 可检查 user/resource/env/action 四元组,
-/// trait 接口预留扩展,届时需扩 ToolVisibility 属性。
+/// 首版 `RbacPolicy` 基于 `ApiKeyPermission` 做 RBAC。
+/// 未来 `AbacPolicy` 可检查 user/resource/env/action 四元组,
+/// trait 接口预留扩展,届时需扩 `ToolVisibility` 属性。
 pub trait PolicyEvaluator {
     /// 过滤工具列表,剥离越权工具(对标 Strapi 行为)。
     fn filter_tools(&self, tools: &[ToolVisibility], ctx: &AuthContext) -> Vec<ToolVisibility>;
@@ -66,7 +66,7 @@ pub trait PolicyEvaluator {
     fn evaluate_call(&self, tool: &ToolVisibility, ctx: &AuthContext) -> Result<(), PolicyDenied>;
 }
 
-/// 首版 RBAC 策略:基于 ApiKeyPermission 做工具级权限。
+/// 首版 RBAC 策略:基于 `ApiKeyPermission` 做工具级权限。
 pub struct RbacPolicy;
 
 impl PolicyEvaluator for RbacPolicy {

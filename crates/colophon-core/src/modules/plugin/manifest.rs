@@ -41,7 +41,7 @@ pub struct HooksMeta {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct HookListenDef {
-    /// hook 事件名，如 "post.before_save"
+    /// hook 事件名，如 "`post.before_save`"
     pub event: String,
     /// "filter" 或 "action"，默认 "filter"
     #[serde(rename = "type", default = "default_hook_listen_type")]
@@ -96,6 +96,12 @@ pub struct SlotDef {
 impl PluginManifest {
     pub fn from_file(path: &std::path::Path) -> anyhow::Result<Self> {
         let content = std::fs::read_to_string(path)?;
+        let manifest: Self = toml::from_str(&content)?;
+        Ok(manifest)
+    }
+
+    pub async fn from_file_async(path: &std::path::Path) -> anyhow::Result<Self> {
+        let content = tokio::fs::read_to_string(path).await?;
         let manifest: Self = toml::from_str(&content)?;
         Ok(manifest)
     }

@@ -1,10 +1,10 @@
-//! Context Builder：将 ColophonSchema 加工为 TemplateContext。
+//! Context Builder：将 `ColophonSchema` 加工为 `TemplateContext`。
 //!
 //! 职责：
 //! 1. 自动注入 id 字段
-//! 2. 展开 features（timestamps / soft_delete / sort_order）
-//! 3. 计算类型映射（field_type → rust_type / sqlite_type）
-//! 4. 标记 is_updatable / is_auto_generated
+//! 2. 展开 features（timestamps / `soft_delete` / `sort_order`）
+//! 3. `计算类型映射（field_type` → `rust_type` / `sqlite_type`）
+//! 4. 标记 `is_updatable` / `is_auto_generated`
 //! 5. 生成各类视图字段列表
 
 use super::types::{ColophonSchema, FeaturesDef, FieldDef, TemplateContext, TemplateField};
@@ -13,7 +13,7 @@ use tracing;
 
 // ── 命名转换 ───────────────────────────────────────────────────────────────
 
-/// 将 snake_case 转换为 PascalCase。
+/// 将 `snake_case` 转换为 `PascalCase`。
 ///
 /// 用于将 TOML 中的 `name = "label"` 转换为 Rust struct 名 `Label`。
 /// 如果输入已经是 PascalCase（如 "Category"、"BlogPost"），原样返回。
@@ -42,19 +42,12 @@ fn to_pascal_case(s: &str) -> String {
 
 // ── 类型映射 ───────────────────────────────────────────────────────────────
 
-/// 根据 field_type 返回 (rust_type, sqlite_type)。
+/// 根据 `field_type` 返回 (`rust_type`, `sqlite_type`)。
 ///
-/// relation 类型的 rust_type 受 required 影响，需要在外层单独处理。
+/// relation 类型的 `rust_type` 受 required 影响，需要在外层单独处理。
 fn map_type(field_type: &str, required: bool) -> (&'static str, &'static str) {
     match field_type {
-        "text" => {
-            if required {
-                ("String", "TEXT NOT NULL")
-            } else {
-                ("String", "TEXT")
-            }
-        }
-        "richtext" => {
+        "text" | "richtext" => {
             if required {
                 ("String", "TEXT NOT NULL")
             } else {
@@ -107,7 +100,7 @@ fn make_id_field() -> FieldDef {
     }
 }
 
-/// 创建 created_at 字段。
+/// 创建 `created_at` 字段。
 fn make_created_at_field() -> FieldDef {
     FieldDef {
         name: "created_at".into(),
@@ -123,7 +116,7 @@ fn make_created_at_field() -> FieldDef {
     }
 }
 
-/// 创建 updated_at 字段。
+/// 创建 `updated_at` 字段。
 fn make_updated_at_field() -> FieldDef {
     FieldDef {
         name: "updated_at".into(),
@@ -139,7 +132,7 @@ fn make_updated_at_field() -> FieldDef {
     }
 }
 
-/// 创建 deleted_at 字段。
+/// 创建 `deleted_at` 字段。
 fn make_deleted_at_field() -> FieldDef {
     FieldDef {
         name: "deleted_at".into(),
@@ -155,7 +148,7 @@ fn make_deleted_at_field() -> FieldDef {
     }
 }
 
-/// 创建 sort_order 字段。
+/// 创建 `sort_order` 字段。
 fn make_sort_order_field() -> FieldDef {
     FieldDef {
         name: "sort_order".into(),
@@ -190,12 +183,12 @@ fn enrich_field(field: &mut FieldDef) {
     field.is_updatable = true;
 }
 
-/// 从 ColophonSchema 构建 TemplateContext。
+/// 从 `ColophonSchema` 构建 `TemplateContext`。
 ///
 /// # Errors
 ///
 /// 如果 relation 类型字段声明了 `required = true`，返回错误。
-/// relation 字段在 SQLite 中始终是可空的外键引用，required 语义无法保证。
+/// relation 字段在 `SQLite` 中始终是可空的外键引用，required 语义无法保证。
 pub fn build_context(schema: ColophonSchema) -> Result<TemplateContext> {
     // 预检：relation + required=true 是无效组合
     for field in &schema.fields {
@@ -283,7 +276,7 @@ fn expand_features(features: &FeaturesDef, fields: &mut Vec<FieldDef>) {
     }
 }
 
-/// 将 FieldDef 转换为 TemplateField，并计算 create_type / update_type / param_type。
+/// 将 `FieldDef` 转换为 TemplateField，并计算 `create_type` / `update_type` / `param_type`。
 fn to_template_field(field: &FieldDef) -> TemplateField {
     let base_type = field.rust_type.clone();
 
@@ -295,7 +288,7 @@ fn to_template_field(field: &FieldDef) -> TemplateField {
         if base_type.starts_with("Option<") {
             base_type.clone()
         } else {
-            format!("Option<{}>", base_type)
+            format!("Option<{base_type}>")
         }
     };
 
@@ -303,7 +296,7 @@ fn to_template_field(field: &FieldDef) -> TemplateField {
     let update_type = if base_type.starts_with("Option<") {
         base_type.clone()
     } else {
-        format!("Option<{}>", base_type)
+        format!("Option<{base_type}>")
     };
 
     // param_type：Repository 函数参数类型，考虑字段的 required 属性
@@ -355,15 +348,15 @@ fn compute_param_type(rust_type: &str, always_optional: bool) -> String {
     };
 
     if always_optional || is_option {
-        format!("Option<{}>", inner_param)
+        format!("Option<{inner_param}>")
     } else {
         inner_param.to_string()
     }
 }
 
-/// CreateDTO 字段：排除 computed 和 auto_generated 字段。
+/// `CreateDTO` 字段：排除 computed 和 `auto_generated` 字段。
 ///
-/// computed 字段由服务端计算，auto_generated 字段由数据库自动填充，
+/// computed `字段由服务端计算，auto_generated` 字段由数据库自动填充，
 /// 均不应出现在创建请求中。
 fn build_template_fields_for_create(fields: &[FieldDef]) -> Vec<TemplateField> {
     fields
@@ -373,10 +366,10 @@ fn build_template_fields_for_create(fields: &[FieldDef]) -> Vec<TemplateField> {
         .collect()
 }
 
-/// UpdateDTO 字段：仅包含 `is_updatable` 为 true 的字段。
+/// `UpdateDTO` 字段：仅包含 `is_updatable` 为 true 的字段。
 ///
 /// 使用 `is_updatable` 标记而非硬编码名称或类型判断，
-/// 由 FieldDef 在解析阶段统一决定哪些字段可更新。
+/// 由 `FieldDef` 在解析阶段统一决定哪些字段可更新。
 fn build_template_fields_for_update(fields: &[FieldDef]) -> Vec<TemplateField> {
     fields
         .iter()
@@ -385,9 +378,9 @@ fn build_template_fields_for_update(fields: &[FieldDef]) -> Vec<TemplateField> {
         .collect()
 }
 
-/// INSERT 语句字段：排除 auto_generated 字段。
+/// INSERT 语句字段：排除 `auto_generated` 字段。
 ///
-/// auto_generated 字段（id、created_at 等）由数据库或服务端自动填充。
+/// `auto_generated` `字段（id、created_at` 等）由数据库或服务端自动填充。
 fn build_template_fields_for_insert(fields: &[FieldDef]) -> Vec<TemplateField> {
     fields
         .iter()

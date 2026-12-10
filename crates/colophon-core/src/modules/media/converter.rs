@@ -15,6 +15,7 @@ use crate::shared::error::{AppError, AppResult};
 /// 跳过转换的条件
 ///
 /// 返回 true 时调用方应跳过转换、保留原文件。
+#[must_use]
 pub fn should_skip_conversion(mime_type: &str, file_size: u64) -> bool {
     // GIF 动图跳过
     if mime_type == "image/gif" {
@@ -39,32 +40,36 @@ pub fn should_skip_conversion(mime_type: &str, file_size: u64) -> bool {
     false
 }
 
-/// 将图片字节数据转换为 WebP，如果原图超过 max_edge 则等比缩放。
+/// 将图片字节数据转换为 WebP，如果原图超过 `max_edge` 则等比缩放。
 ///
-/// 返回 WebP 字节数据。失败时返回 AppError。
+/// 返回 WebP 字节数据。失败时返回 `AppError`。
 pub fn convert_to_webp(input: &[u8], max_edge: u32, quality: f32) -> AppResult<Vec<u8>> {
     // Step 0: 格式预检 — 只读图片头获取尺寸（不解码像素），
     // 用于判断是否需要后续的 resize 步骤
     let needs_resize = {
         let reader = image::ImageReader::new(Cursor::new(input))
             .with_guessed_format()
-            .map_err(|e| AppError::BadRequest(format!("图片格式检测失败: {}", e)))?;
+            .map_err(|e| AppError::BadRequest(format!("图片格式检测失败: {e}")))?;
         let (w, h) = reader
             .into_dimensions()
-            .map_err(|e| AppError::BadRequest(format!("图片尺寸读取失败: {}", e)))?;
+            .map_err(|e| AppError::BadRequest(format!("图片尺寸读取失败: {e}")))?;
         w > max_edge || h > max_edge
     };
 
     // Step 1: 解码
     let img = image::load_from_memory(input)
-        .map_err(|e| AppError::BadRequest(format!("图片解码失败: {}", e)))?;
+        .map_err(|e| AppError::BadRequest(format!("图片解码失败: {e}")))?;
 
     // Step 2: 条件缩放（CatmullRom kernel support 2.0，比 Lanczos3 3.0 快约 30%）
     let img = if needs_resize {
         let (w, h) = (img.width(), img.height());
-        let scale = max_edge as f64 / (w.max(h) as f64);
-        let nw = (w as f64 * scale) as u32;
-        let nh = (h as f64 * scale) as u32;
+        let scale = f64::from(max_edge) / f64::from(w.max(h));
+        // Scaled dimensions are strictly positive and bounded by `max_edge` <= `u32::MAX`.
+        #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+        let (nw, nh) = (
+            (f64::from(w) * scale).round().max(1.0) as u32,
+            (f64::from(h) * scale).round().max(1.0) as u32,
+        );
         img.resize_exact(nw, nh, image::imageops::FilterType::CatmullRom)
     } else {
         img
@@ -83,7 +88,7 @@ pub fn convert_to_webp(input: &[u8], max_edge: u32, quality: f32) -> AppResult<V
         let rgb = img.into_rgb8();
         EncodeRequest::lossy(&config, rgb.as_raw(), PixelLayout::Rgb8, nw, nh).encode()
     }
-    .map_err(|e| AppError::BadRequest(format!("WebP 编码失败: {}", e)))?;
+    .map_err(|e| AppError::BadRequest(format!("WebP 编码失败: {e}")))?;
 
     Ok(webp_bytes)
 }
@@ -95,12 +100,12 @@ pub async fn atomic_write_webp(temp_path: &Path, final_path: &Path, data: &[u8])
     // 1. 写临时文件
     tokio::fs::write(temp_path, data)
         .await
-        .map_err(|e| AppError::BadRequest(format!("临时文件写入失败: {}", e)))?;
+        .map_err(|e| AppError::BadRequest(format!("临时文件写入失败: {e}")))?;
 
     // 2. 验证 magic bytes（RIFF + WEBP）
     let verify = tokio::fs::read(temp_path)
         .await
-        .map_err(|e| AppError::BadRequest(format!("临时文件验证读取失败: {}", e)))?;
+        .map_err(|e| AppError::BadRequest(format!("临时文件验证读取失败: {e}")))?;
     if verify.len() < 12 || &verify[0..4] != b"RIFF" || &verify[8..12] != b"WEBP" {
         let _ = tokio::fs::remove_file(temp_path).await;
         return Err(AppError::BadRequest(
@@ -109,12 +114,10 @@ pub async fn atomic_write_webp(temp_path: &Path, final_path: &Path, data: &[u8])
     }
 
     // 3. 原子 rename（失败时清理临时文件，避免磁盘垃圾）
-    tokio::fs::rename(temp_path, final_path)
-        .await
-        .map_err(|e| {
-            let _ = std::fs::remove_file(temp_path);
-            AppError::BadRequest(format!("文件重命名失败: {}", e))
-        })?;
+    if let Err(e) = tokio::fs::rename(temp_path, final_path).await {
+        let _ = tokio::fs::remove_file(temp_path).await;
+        return Err(AppError::BadRequest(format!("文件重命名失败: {e}")));
+    }
 
     Ok(())
 }

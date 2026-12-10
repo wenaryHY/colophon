@@ -29,6 +29,7 @@ pub struct AssetManifest {
 
 impl AssetManifest {
     /// 从编译期嵌入的 JSON 加载 manifest
+    #[must_use]
     pub fn load() -> Self {
         const MANIFEST_JSON: &str = include_str!(concat!(env!("OUT_DIR"), "/asset-manifest.json"));
         let map: HashMap<String, String> = serde_json::from_str(MANIFEST_JSON).unwrap_or_default();
@@ -44,8 +45,9 @@ impl AssetManifest {
     /// # 返回
     /// 带版本号的路径，如 "css/theme.css?v=abc12345"
     /// 若未找到对应文件，降级返回原始路径（不带版本号）
+    #[must_use]
     pub fn resolve(&self, theme: &str, path: &str) -> String {
-        let key = format!("{}/{}", theme, path);
+        let key = format!("{theme}/{path}");
         self.map
             .get(&key)
             .cloned()
@@ -61,30 +63,30 @@ pub struct AppState {
     pub static_dir: PathBuf,
     pub theme_dir: PathBuf,
     pub admin_dist_dir: PathBuf,
-    /// 媒体文件可插拔存储后端（默认 SqliteBlobStorage）
+    /// 媒体文件可插拔存储后端（默认 `SqliteBlobStorage`）
     pub storage: Arc<dyn StorageBackend>,
-    /// Path to the SQLite database file, for backup/restore
+    /// Path to the `SQLite` database file, for backup/restore
     pub db_path: PathBuf,
     /// Backup directory path (default: "backups", override in tests)
     pub backup_dir: PathBuf,
     /// Broadcast sender for WebSocket real-time notifications (容量 256)
     pub event_tx: broadcast::Sender<ServerEvent>,
-    /// Cached site_url from DB, updated on setting change.
+    /// Cached `site_url` from DB, updated on setting change.
     /// Used by CORS, SEO, and theme rendering without hitting DB every request.
     pub site_url: Arc<RwLock<String>>,
-    /// Cached admin_url from DB for redirects and theme entry links.
+    /// Cached `admin_url` from DB for redirects and theme entry links.
     pub admin_url: Arc<RwLock<String>>,
     /// Cached setup stage used by entry routing and auth guards.
     pub setup_stage: Arc<RwLock<SetupStage>>,
     /// In-memory login rate limiter for basic brute-force protection.
     pub login_rate_limiter: Arc<Mutex<LoginRateLimiter>>,
-    /// In-memory comment rate limiter: user_id → last comment Instant.
+    /// In-memory comment rate limiter: `user_id` → last comment Instant.
     /// Replaces per-request DB query for rate checking.
     pub comment_rate_limiter: Arc<Mutex<HashMap<String, Instant>>>,
     /// Cached template context with TTL-based invalidation.
     pub template_cache: Arc<TemplateContextCache>,
-    /// Cached MiniJinja Environment per active_theme slug (synchronous access).
-    /// Stores the "base" Environment (loader + static filters + theme_assets_url)
+    /// Cached `MiniJinja` Environment per `active_theme` slug (synchronous access).
+    /// Stores the "base" Environment (loader + static filters + `theme_assets_url`)
     /// without per-request data. Cloned and extended on each request.
     pub template_env_cache: Arc<RwLock<HashMap<String, Environment<'static>>>>,
     pub plugin_manager: Arc<tokio::sync::RwLock<PluginManager>>,
@@ -92,8 +94,8 @@ pub struct AppState {
     pub backup_scheduler: Arc<tokio::sync::Mutex<Option<JobScheduler>>>,
     /// 静态资源版本控制 manifest，构建时生成
     pub asset_manifest: Arc<AssetManifest>,
-    /// 全局取消信号。关闭时 cancel() 通知所有后台任务退出。
-    /// 文件监听器、垃圾清理调度器等通过 clone() 订阅。
+    /// 全局取消信号。关闭时 `cancel()` 通知所有后台任务退出。
+    /// 文件监听器、垃圾清理调度器等通过 `clone()` 订阅。
     pub shutdown_token: CancellationToken,
     /// 回收站清理调度器的 JoinHandle，关闭时用于等待或 abort
     pub trash_scheduler_handle: Arc<tokio::sync::Mutex<Option<tokio::task::JoinHandle<()>>>>,
@@ -162,6 +164,7 @@ impl AppState {
     }
 
     /// 替换媒体存储后端（例如启用 S3 时在异步上下文构建后注入）
+    #[must_use]
     pub fn with_storage(mut self, storage: Arc<dyn StorageBackend>) -> Self {
         self.storage = storage;
         self
@@ -173,6 +176,7 @@ impl AppState {
         self.template_env_cache.write().await.clear();
     }
 
+    #[must_use]
     pub fn backup_root_dir(&self) -> PathBuf {
         self.backup_dir.clone()
     }

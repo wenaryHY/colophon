@@ -109,7 +109,7 @@ mod delete_theme_tests {
 
         let (event_tx, _) = tokio::sync::broadcast::channel::<ServerEvent>(256);
         let plugin_manager = Arc::new(tokio::sync::RwLock::new(
-            crate::modules::plugin::manager::PluginManager::load().await,
+            crate::modules::plugin::manager::PluginManager::load(),
         ));
 
         let state = Arc::new(

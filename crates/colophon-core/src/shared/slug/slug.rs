@@ -1,10 +1,10 @@
 use slug::slugify;
 
+#[must_use]
 pub fn generate_slug(name: &str, custom: Option<&str>) -> String {
     custom
-        .map(|s| s.trim())
+        .map(str::trim)
         .filter(|s| !s.is_empty())
-        .map(|s| s.to_string())
-        .unwrap_or_else(|| slugify(name))
+        .map_or_else(|| slugify(name), std::string::ToString::to_string)
 }
 // bench

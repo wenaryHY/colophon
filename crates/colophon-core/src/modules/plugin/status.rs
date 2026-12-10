@@ -37,7 +37,7 @@ where
     E: sqlx::Executor<'e, Database = sqlx::Sqlite>,
 {
     sqlx::query("UPDATE plugins SET enabled = ? WHERE id = ?")
-        .bind(enabled as i32)
+        .bind(i32::from(enabled))
         .bind(id)
         .execute(executor)
         .await?;

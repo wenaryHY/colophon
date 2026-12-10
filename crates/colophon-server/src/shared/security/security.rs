@@ -95,7 +95,7 @@ fn forwarded_ip(headers: &HeaderMap) -> Option<String> {
 }
 
 /// N-5: 仅当来源 IP 是可信代理时，才信任 X-Forwarded-For / X-Real-Ip 代理头。
-/// 无 ConnectInfo 时回退到旧行为（兼容非 TCP 传输）。
+/// 无 `ConnectInfo` 时回退到旧行为（兼容非 TCP 传输）。
 fn client_key(headers: &HeaderMap, peer_ip: Option<IpAddr>, trusted_proxies: &[IpAddr]) -> String {
     if let Some(ip) = peer_ip {
         if trusted_proxies.contains(&ip) {

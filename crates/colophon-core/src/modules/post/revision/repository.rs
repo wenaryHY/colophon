@@ -15,9 +15,9 @@ pub async fn insert_revision(
     let revision_number = next_revision_number(pool, post_id).await?;
 
     sqlx::query(
-        r#"INSERT INTO post_revisions
+        r"INSERT INTO post_revisions
            (id, post_id, title, content_md, content_html, author_id, revision_number)
-           VALUES (?, ?, ?, ?, ?, ?, ?)"#,
+           VALUES (?, ?, ?, ?, ?, ?, ?)",
     )
     .bind(&id)
     .bind(post_id)
@@ -47,11 +47,11 @@ pub async fn list_revisions(
     post_id: &str,
 ) -> Result<Vec<Revision>, sqlx::Error> {
     sqlx::query_as::<_, Revision>(
-        r#"SELECT id, post_id, title, content_md, content_html,
+        r"SELECT id, post_id, title, content_md, content_html,
                   author_id, revision_number, created_at
            FROM post_revisions
            WHERE post_id = ?
-           ORDER BY revision_number DESC"#,
+           ORDER BY revision_number DESC",
     )
     .bind(post_id)
     .fetch_all(pool)
@@ -65,10 +65,10 @@ pub async fn get_revision(
     revision_id: &str,
 ) -> Result<Option<Revision>, sqlx::Error> {
     sqlx::query_as::<_, Revision>(
-        r#"SELECT id, post_id, title, content_md, content_html,
+        r"SELECT id, post_id, title, content_md, content_html,
                   author_id, revision_number, created_at
            FROM post_revisions
-           WHERE id = ? AND post_id = ?"#,
+           WHERE id = ? AND post_id = ?",
     )
     .bind(revision_id)
     .bind(post_id)
@@ -83,14 +83,14 @@ pub async fn prune_revisions(
     keep: i64,
 ) -> Result<(), sqlx::Error> {
     sqlx::query(
-        r#"DELETE FROM post_revisions
+        r"DELETE FROM post_revisions
            WHERE post_id = ?
              AND id NOT IN (
                SELECT id FROM post_revisions
                WHERE post_id = ?
                ORDER BY revision_number DESC
                LIMIT ?
-             )"#,
+             )",
     )
     .bind(post_id)
     .bind(post_id)
@@ -122,9 +122,9 @@ pub async fn update_post_content(
     content_html: &str,
 ) -> Result<(), sqlx::Error> {
     sqlx::query(
-        r#"UPDATE posts
+        r"UPDATE posts
            SET title = ?, content_md = ?, content_html = ?, updated_at = datetime('now')
-           WHERE id = ?"#,
+           WHERE id = ?",
     )
     .bind(title)
     .bind(content_md)

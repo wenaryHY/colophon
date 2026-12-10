@@ -1,4 +1,4 @@
-//! `colophon migrate-media` 命令：在 SQLite BLOB、本地目录和 S3 之间平滑迁移媒体文件。
+//! `colophon migrate-media` 命令：在 `SQLite` BLOB、本地目录和 S3 之间平滑迁移媒体文件。
 
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
@@ -41,7 +41,7 @@ pub async fn run(
     }
 
     let abs_db = resolve_path(&database)?;
-    if !abs_db.exists() {
+    if !tokio::fs::try_exists(&abs_db).await? {
         bail!("数据库文件不存在: {}", abs_db.display());
     }
     let abs_upload_dir = resolve_path(&upload_dir)?;
@@ -62,7 +62,10 @@ pub async fn run(
         .await
         .context("数据库迁移失败")?;
 
-    let config = AppConfig::load().context("无法加载 Colophon 配置")?;
+    let config = tokio::task::spawn_blocking(AppConfig::load)
+        .await
+        .map_err(|e| anyhow::anyhow!("读取配置线程异常: {e}"))?
+        .context("无法加载 Colophon 配置")?;
     let source = build_storage_backend_for_driver(
         from,
         &config.storage,

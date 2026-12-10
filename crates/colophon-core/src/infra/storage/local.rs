@@ -16,11 +16,12 @@ pub struct LocalFsStorage {
 pub type LocalStorage = LocalFsStorage;
 
 impl LocalFsStorage {
+    #[must_use]
     pub fn new(base_dir: PathBuf, base_url: String) -> Self {
         Self { base_dir, base_url }
     }
 
-    /// H-3: 路径遍历防护 — 校验最终路径在 base_dir 内
+    /// H-3: 路径遍历防护 — 校验最终路径在 `base_dir` 内
     fn validate_path(&self, path: &str) -> Result<(String, PathBuf), AppError> {
         let key = validate_storage_key(path)?;
         let full_path = self.base_dir.join(&key);
@@ -77,10 +78,11 @@ impl StorageBackend for LocalFsStorage {
     ) -> Pin<Box<dyn Future<Output = Result<(), AppError>> + Send + 'a>> {
         Box::pin(async move {
             let (_key, full_path) = self.validate_path(path)?;
-            if full_path.exists() {
-                fs::remove_file(full_path).await?;
+            match fs::remove_file(full_path).await {
+                Ok(()) => Ok(()),
+                Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(()),
+                Err(e) => Err(AppError::Io(e)),
             }
-            Ok(())
         })
     }
 
@@ -90,7 +92,7 @@ impl StorageBackend for LocalFsStorage {
     ) -> Pin<Box<dyn Future<Output = Result<bool, AppError>> + Send + 'a>> {
         Box::pin(async move {
             let (_key, full_path) = self.validate_path(path)?;
-            Ok(full_path.exists())
+            Ok(fs::try_exists(&full_path).await?)
         })
     }
 
@@ -116,7 +118,10 @@ impl StorageBackend for LocalFsStorage {
                     return Ok(Vec::new());
                 }
                 let mut found = Vec::new();
-                for entry in WalkDir::new(&scan_dir).into_iter().filter_map(|e| e.ok()) {
+                for entry in WalkDir::new(&scan_dir)
+                    .into_iter()
+                    .filter_map(std::result::Result::ok)
+                {
                     if !entry.file_type().is_file() {
                         continue;
                     }

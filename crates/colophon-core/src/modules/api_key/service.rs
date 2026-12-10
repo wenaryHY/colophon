@@ -6,7 +6,8 @@ use sha2::{Digest, Sha256};
 // 未指定时默认为 "read_only"。
 
 /// 生成新的 API Key
-/// 返回：(完整明文key仅展示一次, key_prefix, key_hash)
+/// 返回：(完整明文key仅展示一次, `key_prefix`, `key_hash`)
+#[must_use]
 pub fn generate_api_key_and_hash() -> (String, String, String) {
     let random_bytes: [u8; 32] = rand::random();
     let raw = format!("ink_{}", hex::encode(random_bytes));
@@ -17,6 +18,7 @@ pub fn generate_api_key_and_hash() -> (String, String, String) {
 }
 
 /// 计算给定明文 key 的 SHA-256 hash
+#[must_use]
 pub fn hash_api_key(plaintext: &str) -> String {
     hex::encode(Sha256::digest(plaintext.as_bytes()))
 }

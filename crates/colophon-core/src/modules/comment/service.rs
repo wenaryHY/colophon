@@ -44,17 +44,17 @@ pub async fn list_post_comments(state: Arc<AppState>, slug: &str) -> AppResult<V
     );
     let post = post_repository::find_comment_target(&state.pool, slug)
         .await?
-        .ok_or(AppError::NotFound(format!("文章 '{}' 未找到", slug)))?;
+        .ok_or(AppError::NotFound(format!("文章 '{slug}' 未找到")))?;
     Ok(repository::list_approved_for_post(&state.pool, &post.id).await?)
 }
 
-pub async fn create_comment(
-    state: Arc<AppState>,
+async fn validate_comment_submission(
+    state: &Arc<AppState>,
     auth: &AuthUser,
     slug: &str,
-    body: CreateCommentRequest,
-) -> AppResult<serde_json::Value> {
-    require_non_empty(&body.content, "comment content").inspect_err(|_e| {
+    content: &str,
+) -> AppResult<crate::modules::post::domain::CommentTargetPost> {
+    require_non_empty(content, "comment content").inspect_err(|_e| {
         tracing::warn!(
             module = "comment",
             event = "create_rejected_empty",
@@ -64,11 +64,7 @@ pub async fn create_comment(
         );
     })?;
 
-    let allow_comment = setting_repository::get_bool(&state.pool, "allow_comment", true).await?;
-    // 注意：handler 层已通过 AuthUser extractor 强制要求登录，
-    // 因此 comment_require_login setting 语义上已是"允许游客评论"（当前 AuthUser 已隐含登录），
-    // 此处只保留 allow_comment 总开关检查。
-    if !allow_comment {
+    if !setting_repository::get_bool(&state.pool, "allow_comment", true).await? {
         tracing::warn!(
             module = "comment",
             event = "create_rejected_disabled",
@@ -79,16 +75,17 @@ pub async fn create_comment(
         return Err(AppError::Forbidden);
     }
 
-    let max_length =
-        setting_repository::get_string(&state.pool, "comment_max_length", "2000").await?;
-    let max_length = max_length.parse::<usize>().unwrap_or(2000);
-    if body.content.chars().count() > max_length {
+    let max_length = setting_repository::get_string(&state.pool, "comment_max_length", "2000")
+        .await?
+        .parse::<usize>()
+        .unwrap_or(2000);
+    if content.chars().count() > max_length {
         tracing::warn!(
             module = "comment",
             event = "create_rejected_too_long",
             user_id = %auth.id,
             slug = %slug,
-            content_length = body.content.chars().count(),
+            content_length = content.chars().count(),
             max_length = max_length,
             "comment creation rejected"
         );
@@ -100,7 +97,7 @@ pub async fn create_comment(
 
     let post = post_repository::find_comment_target(&state.pool, slug)
         .await?
-        .ok_or(AppError::NotFound(format!("文章 '{}' 未找到", slug)))?;
+        .ok_or(AppError::NotFound(format!("文章 '{slug}' 未找到")))?;
     if post.status != PostStatus::Published
         || post.visibility != Visibility::Public
         || !post.allow_comment
@@ -117,6 +114,17 @@ pub async fn create_comment(
         );
         return Err(AppError::Forbidden);
     }
+
+    Ok(post)
+}
+
+pub async fn create_comment(
+    state: Arc<AppState>,
+    auth: &AuthUser,
+    slug: &str,
+    body: CreateCommentRequest,
+) -> AppResult<serde_json::Value> {
+    let post = validate_comment_submission(&state, auth, slug, &body.content).await?;
 
     let moderation_mode =
         setting_repository::get_string(&state.pool, "comment_moderation_mode", "all").await?;
@@ -136,26 +144,14 @@ pub async fn create_comment(
     );
 
     // comment.before_create filter hook：允许插件在写 DB 前修改评论内容
-    let mut content = body.content.trim().to_string();
-    let hook_registry = state.plugin_manager.read().await.hook_registry().clone();
-    let mut comment_ctx = HookContext {
-        hook_name: "comment.before_create".into(),
-        data: HookData::CommentBeforeCreate(CommentBeforeCreateData {
-            content: content.clone(),
-            author_name: auth.username.clone(),
-            author_email: None,
-            post_id: post.id.clone(),
-            post_title: post.title.clone(),
-            request_ip: None,
-        }),
-    };
-    hook_registry
-        .dispatch_filter("comment.before_create", &mut comment_ctx)
-        .await?;
-    // 从 comment_ctx.data 中提取可能被 Filter 修改的 content
-    if let HookData::CommentBeforeCreate(modified) = comment_ctx.data {
-        content = modified.content;
-    }
+    let content = apply_comment_before_create_hook(
+        &state,
+        body.content.trim(),
+        &auth.username,
+        &post.id,
+        &post.title,
+    )
+    .await?;
 
     let content = ammonia::clean(&content);
 
@@ -169,39 +165,15 @@ pub async fn create_comment(
     )
     .await?;
 
-    // 通过 WebSocket 广播评论创建事件（管理后台实时刷新）
-    let event = ServerEvent::CommentCreated {
-        id: comment_id.clone(),
-        post_id: post.id.clone(),
-        author_name: auth.username.clone(),
-        content: content.clone(),
-        status: status.to_string(),
-        created_at: created_at.clone(),
-    };
-    if let Err(e) = state.event_tx.send(event) {
-        tracing::warn!(
-            module = "comment",
-            error = %e,
-            "failed to broadcast CommentCreated event"
-        );
-    }
-
-    // 直接通过的评论也推送 WS，前台文章页实时显示
-    if status == "approved"
-        && let Err(e) = state.event_tx.send(ServerEvent::CommentApproved {
-            id: comment_id.clone(),
-            post_id: post.id.clone(),
-            author_name: auth.username.clone(),
-            content: content.clone(),
-            created_at,
-        })
-    {
-        tracing::warn!(
-            module = "comment",
-            error = %e,
-            "failed to broadcast CommentApproved event"
-        );
-    }
+    broadcast_comment_events(
+        &state,
+        &comment_id,
+        &post.id,
+        &auth.username,
+        &content,
+        status,
+        &created_at,
+    );
 
     // 待审核评论：后台异步通知管理员（不阻塞响应，失败仅记日志）
     if status == "pending" {
@@ -209,7 +181,7 @@ pub async fn create_comment(
             &state,
             post.title.clone(),
             auth.username.clone(),
-            content.clone(),
+            &content,
         );
     }
 
@@ -229,6 +201,77 @@ pub async fn create_comment(
     }))
 }
 
+async fn apply_comment_before_create_hook(
+    state: &Arc<AppState>,
+    trimmed_content: &str,
+    author_name: &str,
+    post_id: &str,
+    post_title: &str,
+) -> AppResult<String> {
+    let hook_registry = state.plugin_manager.read().await.hook_registry().clone();
+    let mut comment_ctx = HookContext {
+        hook_name: "comment.before_create".into(),
+        data: HookData::CommentBeforeCreate(CommentBeforeCreateData {
+            content: trimmed_content.to_string(),
+            author_name: author_name.to_string(),
+            author_email: None,
+            post_id: post_id.to_string(),
+            post_title: post_title.to_string(),
+            request_ip: None,
+        }),
+    };
+    hook_registry
+        .dispatch_filter("comment.before_create", &mut comment_ctx)
+        .await?;
+    Ok(match comment_ctx.data {
+        HookData::CommentBeforeCreate(modified) => modified.content,
+        _ => trimmed_content.to_string(),
+    })
+}
+
+fn broadcast_comment_events(
+    state: &Arc<AppState>,
+    comment_id: &str,
+    post_id: &str,
+    author_name: &str,
+    content: &str,
+    status: &str,
+    created_at: &str,
+) {
+    let event = ServerEvent::CommentCreated {
+        id: comment_id.to_string(),
+        post_id: post_id.to_string(),
+        author_name: author_name.to_string(),
+        content: content.to_string(),
+        status: status.to_string(),
+        created_at: created_at.to_string(),
+    };
+    if let Err(e) = state.event_tx.send(event) {
+        tracing::warn!(
+            module = "comment",
+            error = %e,
+            "failed to broadcast CommentCreated event"
+        );
+    }
+
+    // 直接通过的评论也推送 WS，前台文章页实时显示
+    if status == "approved"
+        && let Err(e) = state.event_tx.send(ServerEvent::CommentApproved {
+            id: comment_id.to_string(),
+            post_id: post_id.to_string(),
+            author_name: author_name.to_string(),
+            content: content.to_string(),
+            created_at: created_at.to_string(),
+        })
+    {
+        tracing::warn!(
+            module = "comment",
+            error = %e,
+            "failed to broadcast CommentApproved event"
+        );
+    }
+}
+
 /// 通知邮件中评论摘要的最大字符数
 const COMMENT_NOTIFICATION_EXCERPT_CHARS: usize = 200;
 
@@ -240,7 +283,7 @@ fn spawn_pending_comment_notification(
     state: &Arc<AppState>,
     post_title: String,
     author_name: String,
-    content: String,
+    content: &str,
 ) {
     if crate::modules::mail::is_skipped(&state.config.mail) {
         return;
@@ -342,7 +385,7 @@ pub async fn approve_comment(state: Arc<AppState>, id: &str) -> AppResult<serde_
     // 先查数据再更新，以便 WS 事件包含完整信息
     let comment = repository::find_by_id_for_event(&state.pool, id)
         .await?
-        .ok_or(AppError::NotFound(format!("评论 '{}' 未找到", id)))?;
+        .ok_or(AppError::NotFound(format!("评论 '{id}' 未找到")))?;
 
     repository::update_status(&state.pool, id, "approved").await?;
 
@@ -390,7 +433,7 @@ pub async fn delete_comment(state: Arc<AppState>, id: &str) -> AppResult<serde_j
 pub async fn restore_comment(state: Arc<AppState>, id: &str) -> AppResult<serde_json::Value> {
     let restored = repository::restore_deleted_admin(&state.pool, id).await?;
     if !restored {
-        return Err(AppError::NotFound(format!("评论 '{}' 未找到", id)));
+        return Err(AppError::NotFound(format!("评论 '{id}' 未找到")));
     }
     action_json("restored", true)
 }
@@ -398,13 +441,13 @@ pub async fn restore_comment(state: Arc<AppState>, id: &str) -> AppResult<serde_
 pub async fn purge_comment(state: Arc<AppState>, id: &str) -> AppResult<serde_json::Value> {
     let purged = repository::purge_admin(&state.pool, id).await?;
     if !purged {
-        return Err(AppError::NotFound(format!("评论 '{}' 未找到", id)));
+        return Err(AppError::NotFound(format!("评论 '{id}' 未找到")));
     }
     action_json("purged", true)
 }
 
-/// 评论发帖限流：同一用户在 COMMENT_COOLDOWN_SECONDS 秒内只能发一条评论。
-/// 使用内存 HashMap 替代 DB 查询，零额外 I/O 开销。
+/// 评论发帖限流：同一用户在 `COMMENT_COOLDOWN_SECONDS` 秒内只能发一条评论。
+/// 使用内存 `HashMap` 替代 DB 查询，零额外 I/O 开销。
 const COMMENT_COOLDOWN_SECONDS: u64 = 10;
 
 async fn check_rate_limit(
@@ -424,8 +467,7 @@ async fn check_rate_limit(
         if elapsed < Duration::from_secs(COMMENT_COOLDOWN_SECONDS) {
             let remaining = COMMENT_COOLDOWN_SECONDS.saturating_sub(elapsed.as_secs());
             return Err(AppError::BadRequest(format!(
-                "评论发送过快，请 {} 秒后再试",
-                remaining
+                "评论发送过快，请 {remaining} 秒后再试"
             )));
         }
     }

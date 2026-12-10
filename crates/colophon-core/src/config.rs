@@ -57,7 +57,7 @@ pub struct AuthConfig {
     #[serde(default)]
     pub cookie_secure: bool,
     /// M-7: Refresh token 过期时间（秒），默认 604800（7 天）
-    /// 环境变量：COLOPHON__AUTH__REFRESH_TOKEN_TTL_SECONDS
+    /// `环境变量：COLOPHON__AUTH__REFRESH_TOKEN_TTL_SECONDS`
     pub refresh_token_ttl_seconds: Option<u64>,
 }
 
@@ -65,7 +65,7 @@ pub struct AuthConfig {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum StorageDriver {
-    /// SQLite BLOB 存储（默认：媒体存入 `media_blobs` 表，实现真单文件备份）
+    /// `SQLite` BLOB 存储（默认：媒体存入 `media_blobs` 表，实现真单文件备份）
     #[default]
     Sqlite,
     /// 本地文件系统存储（写入 `storage.upload_dir` 目录）
@@ -74,7 +74,7 @@ pub enum StorageDriver {
     S3,
 }
 
-/// S3 / R2 / MinIO 媒体存储配置（`[storage.s3]`）
+/// S3 / R2 / `MinIO` 媒体存储配置（`[storage.s3]`）
 #[derive(Debug, Clone, Default, Deserialize)]
 pub struct S3StorageConfig {
     #[serde(default)]
@@ -368,12 +368,12 @@ impl Default for MailConfig {
 pub struct McpConfig {
     /// 是否启用 MCP server（默认 false）
     ///
-    /// 环境变量：COLOPHON__MCP__ENABLED
+    /// `环境变量：COLOPHON__MCP__ENABLED`
     #[serde(default)]
     pub enabled: bool,
     /// 允许的 Origin 列表（DNS rebinding 防护），空则只允许 localhost
     ///
-    /// 环境变量：COLOPHON__MCP__ALLOWED_ORIGINS
+    /// `环境变量：COLOPHON__MCP__ALLOWED_ORIGINS`
     #[serde(default)]
     pub allowed_origins: Vec<String>,
 }
@@ -391,16 +391,19 @@ const EMBEDDED_DEFAULT_CONFIG: &str = include_str!("../../../config/default.toml
 
 impl AppConfig {
     /// 是否为生产模式（运行时判断，非编译期）
+    #[must_use]
     pub fn is_production(&self) -> bool {
         self.runtime.mode.eq_ignore_ascii_case("production")
     }
 
     /// cookie 是否加 Secure 标记（显式开启或启用任意 TLS 模式时自动为 true）
+    #[must_use]
     pub fn cookie_secure(&self) -> bool {
         self.auth.cookie_secure || self.effective_tls().mode != TlsMode::Off
     }
 
     /// 解析最终生效的 TLS 配置：优先读取 `[tls]`，若为 `off` 且旧 `[acme].enabled = true` 则兼容转换。
+    #[must_use]
     pub fn effective_tls(&self) -> TlsConfig {
         if self.tls.mode != TlsMode::Off {
             return self.tls.clone();
@@ -446,7 +449,7 @@ impl AppConfig {
             .set_default("auth.turnstile_secret", "")?
             .set_default("auth.turnstile_site_key", "")?
             .set_default("auth.cookie_secure", false)?
-            .set_default("auth.refresh_token_ttl_seconds", 604800)?
+            .set_default("auth.refresh_token_ttl_seconds", 604_800)?
             .set_default("storage.driver", "sqlite")?
             .set_default("storage.upload_dir", "uploads")?
             .set_default("storage.max_upload_size_mb", 10)?
@@ -470,6 +473,11 @@ impl AppConfig {
     }
 
     pub fn validate(&self) -> Result<()> {
+        const UNSAFE_SECRETS: &[&str] = &[
+            "colophon-change-me-in-production",
+            "change-me-in-production-please",
+        ];
+
         // webp_quality 范围校验
         if self.media.webp_quality > 100 {
             bail!(
@@ -478,10 +486,6 @@ impl AppConfig {
             );
         }
 
-        const UNSAFE_SECRETS: &[&str] = &[
-            "colophon-change-me-in-production",
-            "change-me-in-production-please",
-        ];
         if !UNSAFE_SECRETS.contains(&self.auth.secret.as_str()) {
             return Ok(());
         }

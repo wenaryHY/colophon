@@ -31,7 +31,7 @@ pub struct AuthUserInfo {
     pub role: Role,
 }
 
-/// 登录/注册响应体：用户信息 + access_token
+/// 登录/注册响应体：用户信息 + `access_token`
 #[derive(Debug, Serialize, utoipa::ToSchema)]
 pub struct LoginResponseData {
     pub user: AuthUserInfo,

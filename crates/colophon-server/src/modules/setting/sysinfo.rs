@@ -23,24 +23,27 @@ pub struct SysInfoResponse {
     ),
     security(("jwt" = []))
 )]
+#[allow(clippy::cast_precision_loss)]
 pub async fn sysinfo(
     State(state): State<Arc<AppState>>,
     _admin: crate::shared::auth::AdminUser,
 ) -> Json<ApiResponse<SysInfoResponse>> {
-    let mut sys = System::new_all();
-    sys.refresh_all();
-
-    let uptime = System::uptime();
-
-    let memory = sys
-        .process(sysinfo::Pid::from(std::process::id() as usize))
-        .map(|p| p.memory() as f64 / 1_048_576.0)
-        .unwrap_or(0.0);
+    let (uptime, memory) = tokio::task::spawn_blocking(|| {
+        let mut sys = System::new();
+        let pid = sysinfo::Pid::from_u32(std::process::id());
+        sys.refresh_processes(sysinfo::ProcessesToUpdate::Some(&[pid]), true);
+        let uptime = System::uptime();
+        let memory = sys
+            .process(pid)
+            .map_or(0.0, |p| p.memory() as f64 / 1_048_576.0);
+        (uptime, memory)
+    })
+    .await
+    .unwrap_or_else(|_| (System::uptime(), 0.0));
 
     let db_size = tokio::fs::metadata(&state.db_path)
         .await
-        .map(|m| m.len() as f64 / 1_048_576.0)
-        .unwrap_or(0.0);
+        .map_or(0.0, |m| m.len() as f64 / 1_048_576.0);
 
     Json(ApiResponse::success(SysInfoResponse {
         uptime_seconds: uptime,

@@ -3,6 +3,9 @@ name = "colophon-desktop"
 version.workspace = true
 edition.workspace = true
 
+[lints]
+workspace = true
+
 [lib]
 name = "colophon_desktop_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]

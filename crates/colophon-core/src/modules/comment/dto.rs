@@ -18,6 +18,7 @@ pub struct CommentQuery {
 }
 
 impl CommentQuery {
+    #[must_use]
     pub fn pagination(&self) -> PaginationQuery {
         PaginationQuery {
             page: self.page,

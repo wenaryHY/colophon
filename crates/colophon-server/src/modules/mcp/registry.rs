@@ -1,4 +1,4 @@
-//! ToolRegistry + ToolExecutor trait。
+//! `ToolRegistry` + `ToolExecutor` trait。
 //!
 //! ## 设计选择:泛型 E + enum dispatch(非 Box<dyn ToolExecutor>)
 //!
@@ -12,7 +12,7 @@ use async_trait::async_trait;
 use crate::modules::mcp::policy::{AuthContext, PolicyEvaluator, RbacPolicy, ToolVisibility};
 use crate::modules::mcp::protocol::{CallToolResult, McpProtocolError};
 
-/// MCP 2025-03-26 tool annotations(替代旧版 require_confirmation)。
+/// MCP 2025-03-26 tool annotations(替代旧版 `require_confirmation`)。
 #[derive(Debug, Clone, Default, serde::Serialize, serde::Deserialize)]
 pub struct ToolAnnotations {
     #[serde(rename = "readOnlyHint", skip_serializing_if = "Option::is_none")]
@@ -29,6 +29,7 @@ pub struct ToolAnnotations {
 /// 互斥不共存。这两个构造器编码了该约定。
 impl ToolAnnotations {
     /// 标记只读工具(无副作用)。
+    #[must_use]
     pub fn read_only() -> Self {
         Self {
             read_only_hint: Some(true),
@@ -38,6 +39,7 @@ impl ToolAnnotations {
     }
 
     /// 标记破坏性工具(写/删/不可逆)。
+    #[must_use]
     pub fn destructive() -> Self {
         Self {
             read_only_hint: Some(false),
@@ -70,7 +72,7 @@ impl<E: ToolExecutor> ToolDescriptor<E> {
         }
     }
 
-    /// 提取可见性信息(用于 PolicyEvaluator)。
+    /// 提取可见性信息(用于 `PolicyEvaluator`)。
     pub fn visibility(&self) -> ToolVisibility {
         ToolVisibility {
             name: self.name.into(),
@@ -102,13 +104,16 @@ pub struct ToolRegistry<E: ToolExecutor> {
 }
 
 impl<E: ToolExecutor> ToolRegistry<E> {
+    #[must_use]
     pub fn new(tools: Vec<ToolDescriptor<E>>) -> Self {
         Self { tools }
     }
 
-    /// 列出当前 ctx 可见的工具(经 policy.filter_tools 过滤)。
+    /// 列出当前 ctx 可见的工具(经 `policy.filter_tools` 过滤)。
+    #[must_use]
     pub fn list_visible(&self, ctx: &AuthContext) -> Vec<&ToolDescriptor<E>> {
-        let visibilities: Vec<ToolVisibility> = self.tools.iter().map(|t| t.visibility()).collect();
+        let visibilities: Vec<ToolVisibility> =
+            self.tools.iter().map(ToolDescriptor::visibility).collect();
         let policy = RbacPolicy;
         let visible_names: std::collections::HashSet<String> = policy
             .filter_tools(&visibilities, ctx)

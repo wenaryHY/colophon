@@ -83,9 +83,7 @@ where
     .fetch_optional(executor)
     .await?;
 
-    Ok(result
-        .map(|(v,)| v)
-        .unwrap_or_else(|| "default".to_string()))
+    Ok(result.map_or_else(|| "default".to_string(), |(v,)| v))
 }
 
 #[allow(dead_code)]

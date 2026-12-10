@@ -39,17 +39,17 @@ pub async fn create_tag(state: Arc<AppState>, body: CreateTagRequest) -> AppResu
 pub async fn update_tag(state: Arc<AppState>, id: &str, body: UpdateTagRequest) -> AppResult<Tag> {
     let existing = repository::get_tag(&state.pool, id)
         .await?
-        .ok_or(AppError::NotFound(format!("标签 '{}' 未找到", id)))?;
+        .ok_or(AppError::NotFound(format!("标签 '{id}' 未找到")))?;
 
     let name = body
         .name
         .as_deref()
-        .map(|s| s.trim())
+        .map(str::trim)
         .filter(|s| !s.is_empty());
     let slug = body
         .slug
         .as_deref()
-        .map(|s| s.trim())
+        .map(str::trim)
         .filter(|s| !s.is_empty());
 
     if name.is_none() && slug.is_none() {
@@ -75,7 +75,7 @@ pub async fn update_tag(state: Arc<AppState>, id: &str, body: UpdateTagRequest) 
 
     repository::get_tag(&state.pool, id)
         .await?
-        .ok_or(AppError::NotFound(format!("标签 '{}' 未找到", id)))
+        .ok_or(AppError::NotFound(format!("标签 '{id}' 未找到")))
 }
 
 pub async fn delete_tag(state: Arc<AppState>, id: &str) -> AppResult<serde_json::Value> {

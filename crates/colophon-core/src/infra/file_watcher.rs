@@ -92,7 +92,7 @@ async fn run_cache_invalidation_loop(
 
     loop {
         tokio::select! {
-            _ = cancel_token.cancelled() => {
+            () = cancel_token.cancelled() => {
                 tracing::info!(module = "file_watcher", "shutdown signal received, stopping theme file watcher");
                 break;
             }
@@ -163,7 +163,10 @@ fn should_invalidate_cache_for_path(path: &Path) -> bool {
         return false;
     };
 
-    if name.ends_with('~') || name.ends_with(".swp") || name.ends_with(".tmp") {
+    let is_ignored_ext = Path::new(name)
+        .extension()
+        .is_some_and(|ext| ext.eq_ignore_ascii_case("swp") || ext.eq_ignore_ascii_case("tmp"));
+    if name.ends_with('~') || is_ignored_ext {
         return false;
     }
 

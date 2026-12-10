@@ -24,6 +24,7 @@ pub enum MailOutcome {
 }
 
 /// 未启用 / 配置不完整时返回 `true`，调用方应跳过发送。
+#[must_use]
 pub fn is_skipped(config: &MailConfig) -> bool {
     !config.enabled || config.host.trim().is_empty() || config.from_address.trim().is_empty()
 }
@@ -99,13 +100,13 @@ fn build_transport(config: &MailConfig) -> AppResult<AsyncSmtpTransport<Tokio1Ex
     let builder = match config.encryption.trim().to_ascii_lowercase().as_str() {
         // 隐式 TLS：端口通常 465
         "tls" => AsyncSmtpTransport::<Tokio1Executor>::relay(host)
-            .map_err(map_transport_error)?
+            .map_err(|e| map_transport_error(&e))?
             .port(config.port),
         // 不加密：仅限本机或内网可信 SMTP
         "none" => AsyncSmtpTransport::<Tokio1Executor>::builder_dangerous(host).port(config.port),
         // 默认 STARTTLS：端口通常 587
         _ => AsyncSmtpTransport::<Tokio1Executor>::starttls_relay(host)
-            .map_err(map_transport_error)?
+            .map_err(|e| map_transport_error(&e))?
             .port(config.port),
     };
 
@@ -123,7 +124,7 @@ fn build_transport(config: &MailConfig) -> AppResult<AsyncSmtpTransport<Tokio1Ex
         .build())
 }
 
-fn map_transport_error(e: lettre::transport::smtp::Error) -> AppError {
+fn map_transport_error(e: &lettre::transport::smtp::Error) -> AppError {
     AppError::Internal(format!("SMTP 传输配置错误: {e}"))
 }
 

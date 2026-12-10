@@ -30,10 +30,9 @@ impl fmt::Display for DiffError {
             } => {
                 write!(
                     f,
-                    "Detected destructive schema change for '{}':\n{}\n\n\
+                    "Detected destructive schema change for '{collection}':\n{details}\n\n\
                      SQLite ALTER TABLE does not safely support these operations.\n\
-                     Please write the migration SQL manually.",
-                    collection, details
+                     Please write the migration SQL manually."
                 )
             }
         }
@@ -127,10 +126,10 @@ impl fmt::Display for LockFileError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             LockFileError::Io { path, source } => {
-                write!(f, "无法读取锁文件 {}: {}", path, source)
+                write!(f, "无法读取锁文件 {path}: {source}")
             }
             LockFileError::Parse { path, source } => {
-                write!(f, "锁文件 TOML 解析失败 {}: {}", path, source)
+                write!(f, "锁文件 TOML 解析失败 {path}: {source}")
             }
         }
     }
@@ -152,7 +151,7 @@ fn now_iso8601() -> String {
 
 // ── Diff 核心逻辑 ───────────────────────────────────────────────────────────
 
-/// 对单个集合执行 Diff，返回 SchemaDiff。
+/// 对单个集合执行 Diff，返回 `SchemaDiff`。
 ///
 /// 检测到破坏性变更（列删除或类型修改）时返回 `Err(DiffError)`。
 pub fn diff_collection(
@@ -218,7 +217,7 @@ fn diff_existing_collection(
     if !errors.is_empty() {
         let error_details = errors
             .iter()
-            .map(|e| format!("  - {}", e))
+            .map(|e| format!("  - {e}"))
             .collect::<Vec<_>>()
             .join("\n");
 
@@ -237,7 +236,8 @@ fn diff_existing_collection(
 
 // ── SQL 生成 ────────────────────────────────────────────────────────────────
 
-/// 根据 SchemaDiff 生成迁移 SQL。
+/// 根据 `SchemaDiff` 生成迁移 SQL。
+#[must_use]
 pub fn generate_migration_sql(
     diff: &SchemaDiff,
     _collection_name: &str,
@@ -279,7 +279,7 @@ fn format_column_def(field: &FieldDef) -> String {
     }
 
     if let Some(ref references) = field.references {
-        parts.push(format!("REFERENCES {}(id)", references));
+        parts.push(format!("REFERENCES {references}(id)"));
     }
 
     parts.join(" ")
@@ -291,7 +291,7 @@ fn generate_add_columns_sql(table_name: &str, columns: &[FieldDef]) -> String {
         .iter()
         .map(|col| {
             let col_def = format_column_def_for_alter(col);
-            format!("ALTER TABLE {} ADD COLUMN {};", table_name, col_def)
+            format!("ALTER TABLE {table_name} ADD COLUMN {col_def};")
         })
         .collect::<Vec<_>>()
         .join("\n")
@@ -310,7 +310,7 @@ fn format_column_def_for_alter(field: &FieldDef) -> String {
     }
 
     if let Some(ref references) = field.references {
-        parts.push(format!("REFERENCES {}(id)", references));
+        parts.push(format!("REFERENCES {references}(id)"));
     }
 
     parts.join(" ")
@@ -340,7 +340,7 @@ pub fn next_migration_number(project_root: &Path) -> Result<u32, std::io::Error>
                 ),
             )
         })?
-        .filter_map(|entry| entry.ok())
+        .filter_map(std::result::Result::ok)
         .filter_map(|entry| {
             let name = entry.file_name();
             let name_str = name.to_string_lossy();
@@ -359,7 +359,10 @@ pub fn next_migration_number(project_root: &Path) -> Result<u32, std::io::Error>
 /// 只处理 .sql 扩展名的文件，其他扩展名返回 None。
 fn parse_migration_number(filename: &str) -> Option<u32> {
     // 只处理 .sql 文件
-    if !filename.ends_with(".sql") {
+    if !std::path::Path::new(filename)
+        .extension()
+        .is_some_and(|ext| ext.eq_ignore_ascii_case("sql"))
+    {
         return None;
     }
     let prefix = filename.split('_').next()?;

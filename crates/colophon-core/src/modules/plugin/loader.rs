@@ -18,6 +18,7 @@ pub struct PluginLoader {
 }
 
 impl PluginLoader {
+    #[must_use]
     pub fn new(plugin_dir: PathBuf, host_version: &str) -> Self {
         Self {
             plugin_dir,
@@ -25,9 +26,9 @@ impl PluginLoader {
         }
     }
 
-    pub fn scan_manifests(&self) -> AppResult<Vec<PluginManifest>> {
+    pub async fn scan_manifests(&self) -> AppResult<Vec<PluginManifest>> {
         let mut manifests = Vec::new();
-        let dir = match std::fs::read_dir(&self.plugin_dir) {
+        let mut dir = match tokio::fs::read_dir(&self.plugin_dir).await {
             Ok(d) => d,
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
                 tracing::info!(
@@ -35,7 +36,7 @@ impl PluginLoader {
                     dir = %self.plugin_dir.display(),
                     "plugin directory not found, creating"
                 );
-                std::fs::create_dir_all(&self.plugin_dir)?;
+                tokio::fs::create_dir_all(&self.plugin_dir).await?;
                 return Ok(manifests);
             }
             Err(e) => {
@@ -43,18 +44,9 @@ impl PluginLoader {
             }
         };
 
-        for entry in dir {
-            let entry = match entry {
-                Ok(e) => e,
-                Err(e) => {
-                    tracing::warn!(module = "plugin", error = %e, "failed to read plugin directory entry");
-                    continue;
-                }
-            };
-
-            let file_type = match entry.file_type() {
-                Ok(ft) => ft,
-                Err(_) => continue,
+        while let Some(entry) = dir.next_entry().await? {
+            let Ok(file_type) = entry.file_type().await else {
+                continue;
             };
 
             if !file_type.is_dir() {
@@ -64,7 +56,7 @@ impl PluginLoader {
             let dir_name = entry.file_name().to_string_lossy().to_string();
             let manifest_path = entry.path().join("plugin.toml");
 
-            if !manifest_path.exists() {
+            if !tokio::fs::try_exists(&manifest_path).await.unwrap_or(false) {
                 tracing::warn!(
                     module = "plugin",
                     dir = %dir_name,
@@ -73,7 +65,7 @@ impl PluginLoader {
                 continue;
             }
 
-            let manifest = match PluginManifest::from_file(&manifest_path) {
+            let manifest = match PluginManifest::from_file_async(&manifest_path).await {
                 Ok(m) => m,
                 Err(e) => {
                     tracing::error!(
@@ -118,7 +110,7 @@ impl PluginLoader {
     where
         for<'e> E: sqlx::Executor<'e, Database = sqlx::Sqlite> + Copy,
     {
-        let manifests = self.scan_manifests()?;
+        let manifests = self.scan_manifests().await?;
         let enabled_ids = status::get_enabled_ids(executor).await?;
         let enabled_set: HashSet<String> = enabled_ids.into_iter().collect();
 

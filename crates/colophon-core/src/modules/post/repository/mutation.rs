@@ -67,15 +67,14 @@ where
     // 只在从非 published 状态首次发布时才设置 published_at；
     // 若已发布则保留原时间；若切换回 draft/trashed 则清空。
     let published_at: Option<String> = if params.status == PostStatus::Published {
-        Some(
-            current_published_at
-                .map(|t| t.to_string())
-                .unwrap_or_else(|| {
-                    chrono::Utc::now()
-                        .format(SQLITE_DATETIME_FORMAT)
-                        .to_string()
-                }),
-        )
+        Some(current_published_at.map_or_else(
+            || {
+                chrono::Utc::now()
+                    .format(SQLITE_DATETIME_FORMAT)
+                    .to_string()
+            },
+            std::string::ToString::to_string,
+        ))
     } else {
         None
     };
@@ -155,8 +154,8 @@ where
     Ok(())
 }
 
-/// 验证 Scheduled 状态必须有 scheduled_at。
-/// 在 insert_post 和 update_post 入口处调用，防止数据库约束泄漏到业务层。
+/// 验证 Scheduled 状态必须有 `scheduled_at`。
+/// 在 `insert_post` 和 `update_post` 入口处调用，防止数据库约束泄漏到业务层。
 fn assert_scheduled_has_scheduled_at(
     status: PostStatus,
     scheduled_at: Option<&str>,

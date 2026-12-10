@@ -52,7 +52,7 @@ pub async fn update_category(
 ) -> AppResult<Category> {
     let current = repository::get_category(&state.pool, id)
         .await?
-        .ok_or(AppError::NotFound(format!("分类 '{}' 未找到", id)))?;
+        .ok_or(AppError::NotFound(format!("分类 '{id}' 未找到")))?;
     let name = body.name.unwrap_or(current.name.clone());
     let slug = body.slug.unwrap_or(current.slug.clone());
     if repository::category_slug_or_name_exists(&state.pool, &slug, &name, Some(id)).await? {
@@ -74,7 +74,7 @@ pub async fn update_category(
     .await?;
     repository::get_category(&state.pool, id)
         .await?
-        .ok_or(AppError::NotFound(format!("分类 '{}' 未找到", id)))
+        .ok_or(AppError::NotFound(format!("分类 '{id}' 未找到")))
 }
 
 pub async fn delete_category(state: Arc<AppState>, id: &str) -> AppResult<serde_json::Value> {

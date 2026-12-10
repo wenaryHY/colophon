@@ -132,7 +132,7 @@ pub async fn upload_media_raw(
     let ext = std::path::Path::new(&original_name)
         .extension()
         .and_then(|ext| ext.to_str())
-        .map(|ext| ext.to_lowercase())
+        .map(str::to_lowercase)
         .ok_or_else(|| AppError::BadRequest("file extension is required".into()))?;
     let (kind, expected_mime) =
         classify_file(&ext).ok_or_else(|| AppError::BadRequest("unsupported media type".into()))?;
@@ -165,11 +165,12 @@ pub async fn upload_media_raw(
             .await?;
 
     let stored_name = format!("{}.{}", uuid::Uuid::new_v4(), ext);
-    let relative_storage_path = format!("media/{}", stored_name);
+    let relative_storage_path = format!("media/{stored_name}");
     let storage_path = state.storage.save(&bytes, &relative_storage_path).await?;
     let public_url = state.storage.get_public_url(&storage_path);
 
     // 插入媒体记录
+    let size_bytes = i64::try_from(bytes.len()).unwrap_or(i64::MAX);
     let media_id = repository::insert_media(
         &state.pool,
         &auth.id,
@@ -179,7 +180,7 @@ pub async fn upload_media_raw(
         &stored_name,
         &storage_path,
         &public_url,
-        bytes.len() as i64,
+        size_bytes,
         &resolved_category,
     )
     .await?;
@@ -227,13 +228,13 @@ pub async fn upload_media_raw(
 pub async fn get_media_item(state: &AppState, id: &str) -> AppResult<MediaItem> {
     repository::get_media(&state.pool, id)
         .await?
-        .ok_or(AppError::NotFound(format!("媒体文件 '{}' 未找到", id)))
+        .ok_or(AppError::NotFound(format!("媒体文件 '{id}' 未找到")))
 }
 
 pub async fn delete_media(state: Arc<AppState>, id: &str) -> AppResult<serde_json::Value> {
     let media = repository::get_media(&state.pool, id)
         .await?
-        .ok_or(AppError::NotFound(format!("媒体文件 '{}' 未找到", id)))?;
+        .ok_or(AppError::NotFound(format!("媒体文件 '{id}' 未找到")))?;
 
     state.storage.delete(&media.storage_path).await?;
     let _ = state
@@ -243,15 +244,11 @@ pub async fn delete_media(state: Arc<AppState>, id: &str) -> AppResult<serde_jso
 
     // 兼容清理遗留在本地 upload_dir 的旧文件（如未迁移的历史文件）
     let legacy_path = state.upload_dir.join(&media.storage_path);
-    if legacy_path.exists() {
-        let _ = tokio::fs::remove_file(&legacy_path).await;
-    }
+    let _ = tokio::fs::remove_file(&legacy_path).await;
     let legacy_webp = state
         .upload_dir
         .join(format!("{}.webp", media.storage_path));
-    if legacy_webp.exists() {
-        let _ = tokio::fs::remove_file(&legacy_webp).await;
-    }
+    let _ = tokio::fs::remove_file(&legacy_webp).await;
 
     repository::delete_media(&state.pool, id).await?;
     deleted_json()
@@ -267,7 +264,7 @@ pub async fn rename_media(
     }
     repository::get_media(&state.pool, id)
         .await?
-        .ok_or(AppError::NotFound(format!("媒体文件 '{}' 未找到", id)))?;
+        .ok_or(AppError::NotFound(format!("媒体文件 '{id}' 未找到")))?;
     repository::rename_media(&state.pool, id, new_name.trim()).await?;
     Ok(serde_json::json!({ "renamed": true }))
 }
@@ -279,7 +276,7 @@ pub async fn update_category(
 ) -> AppResult<serde_json::Value> {
     repository::get_media(&state.pool, id)
         .await?
-        .ok_or(AppError::NotFound(format!("媒体文件 '{}' 未找到", id)))?;
+        .ok_or(AppError::NotFound(format!("媒体文件 '{id}' 未找到")))?;
     repository::update_media_category(&state.pool, id, category).await?;
     Ok(serde_json::json!({ "updated": true }))
 }

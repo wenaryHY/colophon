@@ -38,7 +38,9 @@ pub async fn serve_active_static(
     }
 
     let theme_manifest_path = state.theme_dir.join(&theme_slug).join("theme.toml");
-    let has_disk_theme = theme_manifest_path.exists() && theme_manifest_path.is_file();
+    let has_disk_theme = tokio::fs::metadata(&theme_manifest_path)
+        .await
+        .is_ok_and(|m| m.is_file());
     if !has_disk_theme && theme_slug != "default" {
         tracing::warn!(
             module = "theme",
@@ -133,37 +135,33 @@ pub async fn serve_upload_static(
         None => tokio::fs::read(&full_path).await.ok(),
     };
 
-    match payload {
-        Some(d) => {
-            let mut resp = (
-                [
-                    (header::CONTENT_TYPE, mime),
-                    (header::CACHE_CONTROL, "public, max-age=31536000, immutable"),
-                ],
-                d,
-            )
-                .into_response();
+    if let Some(d) = payload {
+        let mut resp = (
+            [
+                (header::CONTENT_TYPE, mime),
+                (header::CACHE_CONTROL, "public, max-age=31536000, immutable"),
+            ],
+            d,
+        )
+            .into_response();
+        apply_svg_sandbox_csp_if_svg(&mut resp);
+        resp
+    } else {
+        let is_image = matches!(ext, "png" | "jpg" | "jpeg" | "gif" | "svg" | "webp");
+        if is_image {
+            tracing::warn!(
+                module = "theme",
+                event = "upload_static_not_found_fallback",
+                file_path = %file_path,
+                "upload static file missing, returning placeholder image"
+            );
+            let placeholder = r##"<svg xmlns="http://www.w3.org/2000/svg" width="640" height="360" viewBox="0 0 640 360"><rect width="640" height="360" fill="#f3f4f6"/><g fill="none" stroke="#d1d5db" stroke-width="2"><rect x="180" y="92" width="280" height="176" rx="12"/><path d="M210 236l72-74 52 52 44-40 52 62"/></g><circle cx="262" cy="150" r="16" fill="#d1d5db"/><text x="320" y="300" font-size="18" font-family="sans-serif" text-anchor="middle" fill="#6b7280">Media Not Found</text></svg>"##;
+            let mut resp = ([(header::CONTENT_TYPE, "image/svg+xml")], placeholder).into_response();
             apply_svg_sandbox_csp_if_svg(&mut resp);
-            resp
+            return resp;
         }
-        None => {
-            let is_image = matches!(ext, "png" | "jpg" | "jpeg" | "gif" | "svg" | "webp");
-            if is_image {
-                tracing::warn!(
-                    module = "theme",
-                    event = "upload_static_not_found_fallback",
-                    file_path = %file_path,
-                    "upload static file missing, returning placeholder image"
-                );
-                let placeholder = r##"<svg xmlns="http://www.w3.org/2000/svg" width="640" height="360" viewBox="0 0 640 360"><rect width="640" height="360" fill="#f3f4f6"/><g fill="none" stroke="#d1d5db" stroke-width="2"><rect x="180" y="92" width="280" height="176" rx="12"/><path d="M210 236l72-74 52 52 44-40 52 62"/></g><circle cx="262" cy="150" r="16" fill="#d1d5db"/><text x="320" y="300" font-size="18" font-family="sans-serif" text-anchor="middle" fill="#6b7280">Media Not Found</text></svg>"##;
-                let mut resp =
-                    ([(header::CONTENT_TYPE, "image/svg+xml")], placeholder).into_response();
-                apply_svg_sandbox_csp_if_svg(&mut resp);
-                return resp;
-            }
 
-            (StatusCode::NOT_FOUND, "404 Not Found").into_response()
-        }
+        (StatusCode::NOT_FOUND, "404 Not Found").into_response()
     }
 }
 
@@ -182,7 +180,7 @@ pub async fn serve_plugin_static(
         return (StatusCode::NOT_FOUND, "404 Not Found").into_response();
     }
 
-    let plugins_dir = if std::path::Path::new("plugins").exists() {
+    let plugins_dir = if tokio::fs::try_exists("plugins").await.unwrap_or(false) {
         std::path::PathBuf::from("plugins")
     } else {
         std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../plugins")
@@ -288,8 +286,7 @@ fn apply_svg_sandbox_csp_if_svg(response: &mut Response) {
         .headers()
         .get(header::CONTENT_TYPE)
         .and_then(|v| v.to_str().ok())
-        .map(|v| v.starts_with("image/svg+xml"))
-        .unwrap_or(false);
+        .is_some_and(|v| v.starts_with("image/svg+xml"));
 
     if is_svg {
         response.headers_mut().insert(

@@ -13,6 +13,7 @@ pub struct SqliteBlobStorage {
 }
 
 impl SqliteBlobStorage {
+    #[must_use]
     pub fn new(pool: SqlitePool, base_url: String) -> Self {
         Self { pool, base_url }
     }

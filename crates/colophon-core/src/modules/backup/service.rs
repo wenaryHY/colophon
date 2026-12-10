@@ -32,9 +32,12 @@ const BACKUP_ARCHIVE_NAME: &str = "backup.zip";
 const BACKUP_DB_ENTRY: &str = "database/colophon.db";
 const BACKUP_MANIFEST_VERSION: i64 = 2;
 const CURRENT_SCHEMA_VERSION: i64 = 7;
+const MAX_SINGLE_MEDIA_FILE_SIZE: u64 = 100 * 1024 * 1024; // 100MB 单文件上限，防 Zip Bomb
 
-fn local_backend(state: &AppState) -> AppResult<LocalBackupStorage> {
-    Ok(LocalBackupStorage::new(state.backup_root_dir()))
+type ExtractedBackup = (Vec<u8>, String, Vec<(PathBuf, Vec<u8>)>);
+
+fn local_backend(state: &AppState) -> LocalBackupStorage {
+    LocalBackupStorage::new(state.backup_root_dir())
 }
 
 fn hash_bytes(data: &[u8]) -> String {
@@ -53,7 +56,7 @@ async fn export_consistent_db_snapshot_strict(state: &AppState) -> AppResult<Vec
 
     let snapshot_path = backups_dir.join(format!("snapshot-{}.db", uuid::Uuid::new_v4()));
     let snapshot_literal = quote_sqlite_literal(snapshot_path.to_string_lossy().as_ref());
-    let vacuum_sql = format!("VACUUM INTO '{}'", snapshot_literal);
+    let vacuum_sql = format!("VACUUM INTO '{snapshot_literal}'");
 
     let mut conn = state.pool.acquire().await?;
     let _ = sqlx::query("PRAGMA wal_checkpoint(FULL)")
@@ -79,7 +82,7 @@ async fn export_consistent_db_snapshot(state: &AppState) -> AppResult<Vec<u8>> {
 
     let snapshot_path = backups_dir.join(format!("snapshot-{}.db", uuid::Uuid::new_v4()));
     let snapshot_literal = quote_sqlite_literal(snapshot_path.to_string_lossy().as_ref());
-    let vacuum_sql = format!("VACUUM INTO '{}'", snapshot_literal);
+    let vacuum_sql = format!("VACUUM INTO '{snapshot_literal}'");
 
     let mut conn = state.pool.acquire().await?;
 
@@ -110,41 +113,10 @@ async fn export_consistent_db_snapshot(state: &AppState) -> AppResult<Vec<u8>> {
     Ok(bytes)
 }
 
-#[allow(dead_code)]
-fn build_archive(db_bytes: &[u8], manifest_hash: &str, provider: &str) -> AppResult<Vec<u8>> {
-    let cursor = Cursor::new(Vec::new());
-    let mut writer = ZipWriter::new(cursor);
-    let options = SimpleFileOptions::default().compression_method(zip::CompressionMethod::Deflated);
-
-    writer
-        .start_file(BACKUP_DB_ENTRY, options)
-        .map_err(|e| AppError::Anyhow(anyhow::anyhow!("写入备份数据库条目失败: {e}")))?;
-    writer.write_all(db_bytes)?;
-
-    let manifest = serde_json::json!({
-        "version": BACKUP_MANIFEST_VERSION,
-        "schema_version": CURRENT_SCHEMA_VERSION,
-        "app_version": env!("CARGO_PKG_VERSION"),
-        "provider": provider,
-        "created_at": Utc::now().to_rfc3339(),
-        "manifest_hash": manifest_hash,
-        "entries": [
-            {
-                "path": BACKUP_DB_ENTRY,
-                "size": db_bytes.len()
-            }
-        ]
-    });
-
-    writer
-        .start_file("manifest.json", options)
-        .map_err(|e| AppError::Anyhow(anyhow::anyhow!("写入备份 manifest 失败: {e}")))?;
-    writer.write_all(manifest.to_string().as_bytes())?;
-
-    Ok(writer
-        .finish()
-        .map_err(|e| AppError::Anyhow(anyhow::anyhow!("完成备份压缩包失败: {e}")))?
-        .into_inner())
+async fn extract_archive_async(bytes: Vec<u8>) -> AppResult<(Vec<u8>, String)> {
+    tokio::task::spawn_blocking(move || extract_archive(&bytes))
+        .await
+        .map_err(|e| AppError::Anyhow(anyhow::anyhow!("backup extract join error: {e}")))?
 }
 
 fn extract_archive(bytes: &[u8]) -> AppResult<(Vec<u8>, String)> {
@@ -201,7 +173,7 @@ async fn restore_database_file(state: &AppState, db_bytes: &[u8]) -> AppResult<P
     let mut last_err = None;
     for attempt in 0..5 {
         match fs::rename(&restore_path, &state.db_path).await {
-            Ok(_) => {
+            Ok(()) => {
                 tracing::info!(
                     "database file replaced successfully on attempt {}",
                     attempt + 1
@@ -248,7 +220,7 @@ fn is_safe_sqlite_ident(name: &str) -> bool {
 
 fn quote_sqlite_ident(name: &str) -> String {
     let escaped = name.replace('"', "\"\"");
-    format!("\"{}\"", escaped)
+    format!("\"{escaped}\"")
 }
 
 fn is_malformed_sqlite_error(err: &sqlx::Error) -> bool {
@@ -263,7 +235,7 @@ async fn validate_sqlite_image_bytes(state: &AppState, db_bytes: &[u8]) -> AppRe
     fs::write(&tmp_path, db_bytes).await?;
 
     let tmp_literal = quote_sqlite_literal(tmp_path.to_string_lossy().as_ref());
-    let attach_sql = format!("ATTACH DATABASE '{}' AS check_db", tmp_literal);
+    let attach_sql = format!("ATTACH DATABASE '{tmp_literal}' AS check_db");
     let mut conn = state.pool.acquire().await?;
 
     let validation_result = async {
@@ -286,16 +258,14 @@ async fn validate_sqlite_image_bytes(state: &AppState, db_bytes: &[u8]) -> AppRe
         Ok(v) => v,
         Err(e) => {
             return Err(AppError::BadRequest(format!(
-                "备份数据库镜像不可用（完整性检查失败）: {}",
-                e
+                "备份数据库镜像不可用（完整性检查失败）: {e}"
             )));
         }
     };
 
     if check_result.to_lowercase() != "ok" {
         return Err(AppError::BadRequest(format!(
-            "备份数据库镜像损坏，integrity_check={}",
-            check_result
+            "备份数据库镜像损坏，integrity_check={check_result}"
         )));
     }
 
@@ -368,11 +338,8 @@ async fn restore_database_logically(state: &AppState, restore_path: &Path) -> Ap
             }
 
             let qname = quote_sqlite_ident(&table_name);
-            let delete_sql = format!("DELETE FROM {}", qname);
-            let insert_sql = format!(
-                "INSERT INTO {name} SELECT * FROM restore_db.{name}",
-                name = qname
-            );
+            let delete_sql = format!("DELETE FROM {qname}");
+            let insert_sql = format!("INSERT INTO {qname} SELECT * FROM restore_db.{qname}");
 
             sqlx::query(sqlx::AssertSqlSafe(delete_sql.as_str()))
                 .execute(&mut *conn)
@@ -425,67 +392,81 @@ pub async fn create_backup(
         provider = provider.as_str()
     );
 
-    let cursor = Cursor::new(Vec::new());
-    let mut writer = ZipWriter::new(cursor);
-    let options = SimpleFileOptions::default().compression_method(zip::CompressionMethod::Deflated);
-
-    // Add database
-    writer
-        .start_file(BACKUP_DB_ENTRY, options)
-        .map_err(|e| AppError::Anyhow(anyhow::anyhow!("写入备份数据库条目失败: {e}")))?;
-    writer.write_all(&db_bytes)?;
-
-    // Add media files
+    // Collect media files asynchronously before blocking ZIP compression
     let media_dir = state.upload_dir.join("media");
+    let mut media_entries: Vec<(String, Vec<u8>)> = Vec::new();
     if fs::try_exists(&media_dir).await? {
         let mut entries = fs::read_dir(&media_dir).await?;
         while let Some(entry) = entries.next_entry().await? {
-            let path = entry.path();
-            if path.is_file() {
+            if entry.file_type().await?.is_file() {
+                let path = entry.path();
                 let file_name = path
                     .file_name()
                     .ok_or_else(|| AppError::Anyhow(anyhow::anyhow!("无法获取文件名")))?;
-                let file_name_str = file_name.to_string_lossy();
+                let file_name_str = file_name.to_string_lossy().into_owned();
                 let file_bytes = fs::read(&path).await?;
-
-                writer
-                    .start_file(format!("media/{}", file_name_str), options)
-                    .map_err(|e| AppError::Anyhow(anyhow::anyhow!("写入媒体文件失败: {e}")))?;
-                writer.write_all(&file_bytes)?;
+                media_entries.push((file_name_str, file_bytes));
             }
         }
     }
 
-    let manifest = serde_json::json!({
-        "version": BACKUP_MANIFEST_VERSION,
-        "schema_version": CURRENT_SCHEMA_VERSION,
-        "app_version": env!("CARGO_PKG_VERSION"),
-        "provider": provider.as_str(),
-        "created_at": Utc::now().to_rfc3339(),
-        "manifest_hash": manifest_hash,
-        "entries": [
-            {
-                "path": BACKUP_DB_ENTRY,
-                "size": db_bytes.len()
-            }
-        ]
-    });
+    let db_len = db_bytes.len();
+    let provider_str = provider.as_str().to_string();
+    let hash_for_zip = manifest_hash.clone();
+    let archive = tokio::task::spawn_blocking(move || -> AppResult<Vec<u8>> {
+        let cursor = Cursor::new(Vec::new());
+        let mut writer = ZipWriter::new(cursor);
+        let options =
+            SimpleFileOptions::default().compression_method(zip::CompressionMethod::Deflated);
 
-    writer
-        .start_file("manifest.json", options)
-        .map_err(|e| AppError::Anyhow(anyhow::anyhow!("写入备份 manifest 失败: {e}")))?;
-    writer.write_all(manifest.to_string().as_bytes())?;
+        // Add database
+        writer
+            .start_file(BACKUP_DB_ENTRY, options)
+            .map_err(|e| AppError::Anyhow(anyhow::anyhow!("写入备份数据库条目失败: {e}")))?;
+        writer.write_all(&db_bytes)?;
 
-    let archive = writer
-        .finish()
-        .map_err(|e| AppError::Anyhow(anyhow::anyhow!("完成备份压缩包失败: {e}")))?
-        .into_inner();
+        // Add media files
+        for (file_name_str, file_bytes) in media_entries {
+            writer
+                .start_file(format!("media/{file_name_str}"), options)
+                .map_err(|e| AppError::Anyhow(anyhow::anyhow!("写入媒体文件失败: {e}")))?;
+            writer.write_all(&file_bytes)?;
+        }
 
-    let size = archive.len() as i64;
+        let manifest = serde_json::json!({
+            "version": BACKUP_MANIFEST_VERSION,
+            "schema_version": CURRENT_SCHEMA_VERSION,
+            "app_version": env!("CARGO_PKG_VERSION"),
+            "provider": provider_str,
+            "created_at": Utc::now().to_rfc3339(),
+            "manifest_hash": hash_for_zip,
+            "entries": [
+                {
+                    "path": BACKUP_DB_ENTRY,
+                    "size": db_len
+                }
+            ]
+        });
+
+        writer
+            .start_file("manifest.json", options)
+            .map_err(|e| AppError::Anyhow(anyhow::anyhow!("写入备份 manifest 失败: {e}")))?;
+        writer.write_all(manifest.to_string().as_bytes())?;
+
+        Ok(writer
+            .finish()
+            .map_err(|e| AppError::Anyhow(anyhow::anyhow!("完成备份压缩包失败: {e}")))?
+            .into_inner())
+    })
+    .await
+    .map_err(|e| AppError::Anyhow(anyhow::anyhow!("创建备份压缩包线程异常: {e}")))??;
+
+    let size = i64::try_from(archive.len())
+        .map_err(|_| AppError::Anyhow(anyhow::anyhow!("备份包体积超出 i64 范围")))?;
 
     let backup_id =
         repository::create_backup(&state.pool, provider.as_str(), size, &manifest_hash).await?;
-    let backend = local_backend(&state)?;
+    let backend = local_backend(&state);
     let path = backend
         .save(&backup_id, BACKUP_ARCHIVE_NAME, &archive)
         .await?;
@@ -521,9 +502,9 @@ pub async fn list_backups(state: Arc<AppState>) -> AppResult<Vec<BackupListRespo
 pub async fn delete_backup(state: Arc<AppState>, id: String) -> AppResult<serde_json::Value> {
     let backup = repository::get_backup(&state.pool, &id)
         .await?
-        .ok_or(AppError::NotFound(format!("备份 '{}' 未找到", id)))?;
+        .ok_or(AppError::NotFound(format!("备份 '{id}' 未找到")))?;
 
-    let backend = local_backend(&state)?;
+    let backend = local_backend(&state);
     backend.delete(&backup.id, BACKUP_ARCHIVE_NAME).await?;
     repository::delete_backup(&state.pool, &backup.id).await?;
 
@@ -537,7 +518,7 @@ pub async fn restore_backup(
 ) -> AppResult<Vec<RestoreProgressResponse>> {
     let backup = repository::get_backup(&state.pool, &backup_id)
         .await?
-        .ok_or(AppError::NotFound(format!("备份 '{}' 未找到", backup_id)))?;
+        .ok_or(AppError::NotFound(format!("备份 '{backup_id}' 未找到")))?;
 
     repository::update_backup_status(
         &state.pool,
@@ -547,7 +528,7 @@ pub async fn restore_backup(
     )
     .await?;
 
-    let backend = local_backend(&state)?;
+    let backend = local_backend(&state);
     let bytes = backend.read(&backup.id, BACKUP_ARCHIVE_NAME).await?;
 
     let mut progress = Vec::new();
@@ -557,7 +538,7 @@ pub async fn restore_backup(
         message: "已完成备份包校验".into(),
     });
 
-    let (db_bytes, manifest_raw) = extract_archive(&bytes)?;
+    let (db_bytes, manifest_raw) = extract_archive_async(bytes).await?;
     let expected_hash = hash_bytes(&db_bytes);
     let manifest_value: serde_json::Value = serde_json::from_str(&manifest_raw)
         .map_err(|e| AppError::BadRequest(format!("manifest.json 无法解析: {e}")))?;
@@ -625,7 +606,65 @@ pub async fn restore_backup_from_bytes(
         message: "已完成备份包校验".into(),
     });
 
-    let (db_bytes, manifest_raw) = extract_archive(&bytes)?;
+    let (db_bytes, manifest_raw, media_files) = {
+        let media_dir_for_extract = state.upload_dir.join("media");
+        tokio::task::spawn_blocking(move || -> AppResult<ExtractedBackup> {
+            let (db_bytes, manifest_raw) = extract_archive(&bytes)?;
+
+            let reader = Cursor::new(&bytes);
+            let mut archive = ZipArchive::new(reader)
+                .map_err(|e| AppError::BadRequest(format!("无法读取备份压缩包: {e}")))?;
+
+            let mut media_files: Vec<(PathBuf, Vec<u8>)> = Vec::new();
+            for i in 0..archive.len() {
+                let file = archive
+                    .by_index(i)
+                    .map_err(|e| AppError::BadRequest(format!("无法读取备份文件: {e}")))?;
+
+                if file.name().starts_with("media/") && !file.is_dir() {
+                    let entry_name = file.name();
+                    let relative_name = entry_name.strip_prefix("media/").unwrap_or(entry_name);
+
+                    // 第1层防护：拒绝包含危险路径组件的条目名
+                    if relative_name.contains("..")
+                        || relative_name.starts_with('/')
+                        || relative_name.starts_with('\\')
+                    {
+                        return Err(AppError::BadRequest("检测到非法的 ZIP 条目路径".into()));
+                    }
+
+                    // Only relative path components may be appended to the media directory.
+                    let relative_path = Path::new(relative_name);
+                    if relative_path.components().any(|part| {
+                        !matches!(
+                            part,
+                            std::path::Component::Normal(_) | std::path::Component::CurDir
+                        )
+                    }) {
+                        return Err(AppError::BadRequest("目录穿越攻击拦截".into()));
+                    }
+                    let dest_path = media_dir_for_extract.join(relative_path);
+
+                    // 第3层防护：限制单文件解压大小，防止 Zip Bomb
+                    let mut file_bytes = Vec::new();
+                    let mut limited = file.take(MAX_SINGLE_MEDIA_FILE_SIZE + 1);
+                    limited.read_to_end(&mut file_bytes)?;
+                    if file_bytes.len() as u64 > MAX_SINGLE_MEDIA_FILE_SIZE {
+                        return Err(AppError::BadRequest(format!(
+                            "媒体文件超过单文件大小上限 {}MB",
+                            MAX_SINGLE_MEDIA_FILE_SIZE / (1024 * 1024)
+                        )));
+                    }
+
+                    media_files.push((dest_path, file_bytes));
+                }
+            }
+
+            Ok((db_bytes, manifest_raw, media_files))
+        })
+        .await
+        .map_err(|e| AppError::Anyhow(anyhow::anyhow!("解压备份压缩包线程异常: {e}")))??
+    };
     let expected_hash = hash_bytes(&db_bytes);
     let manifest_value: serde_json::Value = serde_json::from_str(&manifest_raw)
         .map_err(|e| AppError::BadRequest(format!("manifest.json 无法解析: {e}")))?;
@@ -650,60 +689,8 @@ pub async fn restore_backup_from_bytes(
         message: "已解压备份包并验证 manifest".into(),
     });
 
-    // Extract media files
-    let reader = Cursor::new(&bytes);
-    let mut archive = ZipArchive::new(reader)
-        .map_err(|e| AppError::BadRequest(format!("无法读取备份压缩包: {e}")))?;
-
     let media_dir = state.upload_dir.join("media");
     fs::create_dir_all(&media_dir).await?;
-
-    const MAX_SINGLE_MEDIA_FILE_SIZE: u64 = 100 * 1024 * 1024; // 100MB 单文件上限，防 Zip Bomb
-
-    let mut media_files: Vec<(PathBuf, Vec<u8>)> = Vec::new();
-    for i in 0..archive.len() {
-        let file = archive
-            .by_index(i)
-            .map_err(|e| AppError::BadRequest(format!("无法读取备份文件: {e}")))?;
-
-        if file.name().starts_with("media/") && !file.is_dir() {
-            let entry_name = file.name();
-            let relative_name = entry_name.strip_prefix("media/").unwrap_or(entry_name);
-
-            // 第1层防护：拒绝包含危险路径组件的条目名
-            if relative_name.contains("..")
-                || relative_name.starts_with('/')
-                || relative_name.starts_with('\\')
-            {
-                return Err(AppError::BadRequest("检测到非法的 ZIP 条目路径".into()));
-            }
-
-            // Only relative path components may be appended to the media directory.
-            let relative_path = Path::new(relative_name);
-            if relative_path.components().any(|part| {
-                !matches!(
-                    part,
-                    std::path::Component::Normal(_) | std::path::Component::CurDir
-                )
-            }) {
-                return Err(AppError::BadRequest("目录穿越攻击拦截".into()));
-            }
-            let dest_path = media_dir.join(relative_path);
-
-            // 第3层防护：限制单文件解压大小，防止 Zip Bomb
-            let mut file_bytes = Vec::new();
-            let mut limited = file.take(MAX_SINGLE_MEDIA_FILE_SIZE + 1);
-            limited.read_to_end(&mut file_bytes)?;
-            if file_bytes.len() as u64 > MAX_SINGLE_MEDIA_FILE_SIZE {
-                return Err(AppError::BadRequest(format!(
-                    "媒体文件超过单文件大小上限 {}MB",
-                    MAX_SINGLE_MEDIA_FILE_SIZE / (1024 * 1024)
-                )));
-            }
-
-            media_files.push((dest_path, file_bytes));
-        }
-    }
 
     for (dest_path, file_bytes) in media_files {
         // 确保父目录存在后再写入
@@ -735,8 +722,8 @@ pub async fn get_schedule(state: Arc<AppState>) -> AppResult<BackupScheduleRespo
         id: schedule.id,
         enabled: schedule.enabled,
         frequency: schedule.frequency,
-        hour: schedule.hour as u32,
-        minute: schedule.minute as u32,
+        hour: u32::try_from(schedule.hour).unwrap_or(0),
+        minute: u32::try_from(schedule.minute).unwrap_or(0),
         provider: schedule.provider,
         last_run_at: schedule.last_run_at,
         next_run_at: schedule.next_run_at,
@@ -768,7 +755,7 @@ pub fn local_time_to_utc_for_cron(hour: u32, minute: u32, tz: Tz) -> (u32, u32) 
         chrono::LocalResult::None => {
             // DST 开始时时间被跳过，尝试第二天同一时间
             let next_day = local_now.date_naive() + chrono::Duration::days(1);
-            match tz.with_ymd_and_hms(
+            if let chrono::LocalResult::Single(dt) = tz.with_ymd_and_hms(
                 next_day.year(),
                 next_day.month(),
                 next_day.day(),
@@ -776,17 +763,16 @@ pub fn local_time_to_utc_for_cron(hour: u32, minute: u32, tz: Tz) -> (u32, u32) 
                 minute,
                 0,
             ) {
-                chrono::LocalResult::Single(dt) => dt.with_timezone(&Utc),
-                _ => {
-                    // 仍然失败，使用 UTC 同时间
-                    tracing::warn!(
-                        hour = hour, minute = minute, tz = %tz,
-                        "DST fallback: unable to resolve local time, using UTC"
-                    );
-                    Utc.with_ymd_and_hms(now.year(), now.month(), now.day(), hour, minute, 0)
-                        .single()
-                        .unwrap_or(now)
-                }
+                dt.with_timezone(&Utc)
+            } else {
+                // 仍然失败，使用 UTC 同时间
+                tracing::warn!(
+                    hour = hour, minute = minute, tz = %tz,
+                    "DST fallback: unable to resolve local time, using UTC"
+                );
+                Utc.with_ymd_and_hms(now.year(), now.month(), now.day(), hour, minute, 0)
+                    .single()
+                    .unwrap_or(now)
             }
         }
     };
@@ -804,10 +790,14 @@ pub async fn update_schedule(
     state: Arc<AppState>,
     request: BackupScheduleRequest,
 ) -> AppResult<BackupScheduleResponse> {
-    let frequency = BackupScheduleFrequency::from_str(&request.frequency)
-        .ok_or_else(|| AppError::BadRequest("frequency 仅支持 daily / weekly / monthly".into()))?;
-    let provider = BackupProvider::from_str(&request.provider)
-        .ok_or_else(|| AppError::BadRequest("provider 仅支持 local / s3".into()))?;
+    let frequency: BackupScheduleFrequency = request
+        .frequency
+        .parse()
+        .map_err(|_| AppError::BadRequest("frequency 仅支持 daily / weekly / monthly".into()))?;
+    let provider: BackupProvider = request
+        .provider
+        .parse()
+        .map_err(|_| AppError::BadRequest("provider 仅支持 local / s3".into()))?;
 
     if request.hour > 23 || request.minute > 59 {
         return Err(AppError::BadRequest("hour/minute 超出合法范围".into()));
@@ -819,8 +809,8 @@ pub async fn update_schedule(
         &state.pool,
         request.enabled,
         frequency.as_str(),
-        request.hour as i32,
-        request.minute as i32,
+        i32::try_from(request.hour).unwrap_or(0),
+        i32::try_from(request.minute).unwrap_or(0),
         provider.as_str(),
     )
     .await?;

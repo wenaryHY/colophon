@@ -20,6 +20,7 @@ impl Default for HookRegistry {
 }
 
 impl HookRegistry {
+    #[must_use]
     pub fn new() -> Self {
         Self {
             hooks: Arc::new(RwLock::new(HashMap::new())),

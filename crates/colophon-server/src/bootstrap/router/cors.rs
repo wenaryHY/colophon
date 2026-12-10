@@ -23,7 +23,7 @@ fn matches_cached_origin(cache: &Arc<tokio::sync::RwLock<String>>, origin: &Head
     false
 }
 
-/// 构建 CORS 层 — 允许 localhost / 127.0.0.1 / 配置中的 site_url / admin_url
+/// 构建 CORS 层 — 允许 localhost / 127.0.0.1 / 配置中的 `site_url` / `admin_url`
 pub fn configure_cors(state: &AppState) -> CorsLayer {
     let port = state.config.server.port;
     let is_production = state.config.is_production();
@@ -99,6 +99,7 @@ fn build_rate_limit_layer(
     )
 }
 
+#[must_use]
 pub fn configure_rate_limits(trusted_proxies: Vec<std::net::IpAddr>) -> RateLimitLayers {
     RateLimitLayers {
         register: build_rate_limit_layer(

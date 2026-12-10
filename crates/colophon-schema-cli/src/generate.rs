@@ -55,10 +55,10 @@ fn render_module_files(env: &Environment, ctx: &TemplateContext) -> Result<Vec<(
     for tpl_name in template_names {
         let tpl = env
             .get_template(tpl_name)
-            .with_context(|| format!("模板 '{}' 未找到", tpl_name))?;
+            .with_context(|| format!("模板 '{tpl_name}' 未找到"))?;
         let rendered = tpl
             .render(minijinja::Value::from_serialize(ctx))
-            .with_context(|| format!("渲染模板 '{}' 失败", tpl_name))?;
+            .with_context(|| format!("渲染模板 '{tpl_name}' 失败"))?;
 
         // 去掉 .j2 后缀作为输出文件名
         let output_name = tpl_name.strip_suffix(".j2").unwrap_or(tpl_name);
@@ -129,7 +129,10 @@ fn write_module_files(module_dir: &Path, files: &[(String, String)]) -> Result<(
 
     for (filename, content) in files {
         let path = module_dir.join(filename);
-        let final_content = if filename.ends_with(".rs") {
+        let final_content = if Path::new(filename)
+            .extension()
+            .is_some_and(|ext| ext.eq_ignore_ascii_case("rs"))
+        {
             format_rust_code(content)
         } else {
             content.clone()
@@ -151,17 +154,16 @@ fn migration_already_exists(project_root: &Path, table_name: &str) -> bool {
         return false;
     }
 
-    let suffix = format!("_create_{}.sql", table_name);
+    let suffix = format!("_create_{table_name}.sql");
     std::fs::read_dir(&migrations_dir)
         .ok()
-        .map(|entries| {
-            entries.filter_map(|e| e.ok()).any(|e| {
+        .is_some_and(|entries| {
+            entries.filter_map(std::result::Result::ok).any(|e| {
                 let name = e.file_name();
                 let name_str = name.to_string_lossy();
                 name_str.ends_with(&suffix)
             })
         })
-        .unwrap_or(false)
 }
 
 /// 写入 migration SQL 文件。
@@ -171,7 +173,7 @@ fn write_migration_file(
     table_name: &str,
     sql: &str,
 ) -> Result<PathBuf> {
-    let filename = format!("{:03}_create_{}.sql", migration_number, table_name);
+    let filename = format!("{migration_number:03}_create_{table_name}.sql");
     let path = project_root.join("migrations").join(&filename);
 
     std::fs::write(&path, sql).with_context(|| format!("无法写入迁移文件: {}", path.display()))?;
@@ -191,13 +193,13 @@ fn ensure_module_declaration(project_root: &Path, module_name: &str) -> Result<b
     let content = std::fs::read_to_string(&mod_rs_path)
         .with_context(|| format!("无法读取 mod.rs: {}", mod_rs_path.display()))?;
 
-    let declaration = format!("pub mod {};", module_name);
+    let declaration = format!("pub mod {module_name};");
 
     // 逐行匹配，忽略注释行和缩进的声明
     let already_declared = content.lines().any(|line| {
         let trimmed = line.trim();
         // 跳过注释行
-        if trimmed.starts_with("//") || trimmed.starts_with("/*") || trimmed.starts_with("*") {
+        if trimmed.starts_with("//") || trimmed.starts_with("/*") || trimmed.starts_with('*') {
             return false;
         }
         trimmed == declaration
@@ -244,12 +246,12 @@ fn cleanup_orphan_module_declaration(project_root: &Path, module_name: &str) -> 
     let content = std::fs::read_to_string(&mod_rs_path)
         .with_context(|| format!("无法读取 mod.rs: {}", mod_rs_path.display()))?;
 
-    let declaration = format!("pub mod {};", module_name);
+    let declaration = format!("pub mod {module_name};");
 
     // 逐行匹配，忽略注释行（与 ensure_module_declaration 一致）
     let has_declaration = content.lines().any(|line| {
         let trimmed = line.trim();
-        if trimmed.starts_with("//") || trimmed.starts_with("/*") || trimmed.starts_with("*") {
+        if trimmed.starts_with("//") || trimmed.starts_with("/*") || trimmed.starts_with('*') {
             return false;
         }
         trimmed == declaration
@@ -264,7 +266,7 @@ fn cleanup_orphan_module_declaration(project_root: &Path, module_name: &str) -> 
         .lines()
         .filter(|line| {
             let trimmed = line.trim();
-            if trimmed.starts_with("//") || trimmed.starts_with("/*") || trimmed.starts_with("*") {
+            if trimmed.starts_with("//") || trimmed.starts_with("/*") || trimmed.starts_with('*') {
                 return true;
             }
             trimmed != declaration
@@ -298,7 +300,7 @@ fn cleanup_all_orphan_module_declarations(project_root: &Path) -> Result<usize> 
         .lines()
         .filter_map(|line| {
             let trimmed = line.trim();
-            if trimmed.starts_with("//") || trimmed.starts_with("/*") || trimmed.starts_with("*") {
+            if trimmed.starts_with("//") || trimmed.starts_with("/*") || trimmed.starts_with('*') {
                 return None;
             }
             if trimmed.starts_with("pub mod ") && trimmed.ends_with(';') {
@@ -327,7 +329,7 @@ fn cleanup_all_orphan_module_declarations(project_root: &Path) -> Result<usize> 
 
 // ── 锁文件持久化 ──────────────────────────────────────────────────────────
 
-/// 将 SchemaLock 写入 `.colophon.lock`。
+/// 将 `SchemaLock` 写入 `.colophon.lock`。
 fn write_lock_file(project_root: &Path, lock: &SchemaLock) -> Result<()> {
     let lock_path = project_root.join(".colophon.lock");
     let content = toml::to_string_pretty(lock).context("序列化锁文件失败")?;
@@ -358,14 +360,11 @@ fn module_already_exists(project_root: &Path, module_name: &str) -> bool {
         return false;
     }
     // 检查目录中是否有 .rs 文件
-    std::fs::read_dir(&module_dir)
-        .ok()
-        .map(|entries| {
-            entries
-                .filter_map(|e| e.ok())
-                .any(|e| e.path().extension().is_some_and(|ext| ext == "rs"))
-        })
-        .unwrap_or(false)
+    std::fs::read_dir(&module_dir).ok().is_some_and(|entries| {
+        entries
+            .filter_map(std::result::Result::ok)
+            .any(|e| e.path().extension().is_some_and(|ext| ext == "rs"))
+    })
 }
 
 /// 执行代码生成流程。
@@ -391,7 +390,7 @@ pub fn generate(project_root: &Path, ctx: &TemplateContext) -> Result<GenerateRe
         );
 
         // 跳过时也更新锁文件，保持状态同步
-        let mut lock = diff::read_lock_file(project_root).map_err(|e| anyhow::anyhow!("{}", e))?;
+        let mut lock = diff::read_lock_file(project_root).map_err(|e| anyhow::anyhow!("{e}"))?;
         diff::update_lock_in_memory(&mut lock, &ctx.model_name, &ctx.table_name, &ctx.fields);
         write_lock_file(project_root, &lock)?;
 
@@ -413,9 +412,9 @@ pub fn generate(project_root: &Path, ctx: &TemplateContext) -> Result<GenerateRe
     let rendered_files = render_module_files(&env, ctx)?;
 
     // 3. 执行 diff
-    let mut lock = diff::read_lock_file(project_root).map_err(|e| anyhow::anyhow!("{}", e))?;
+    let mut lock = diff::read_lock_file(project_root).map_err(|e| anyhow::anyhow!("{e}"))?;
     let diff_result = diff::diff_collection(&ctx.model_name, &ctx.table_name, &ctx.fields, &lock)
-        .map_err(|e| anyhow::anyhow!("{}", e))?;
+        .map_err(|e| anyhow::anyhow!("{e}"))?;
 
     // 4. 生成 migration SQL（如果表的迁移文件已存在则跳过，防止 lock 丢失时重复生成）
     let migration_sql = if matches!(diff_result, diff::SchemaDiff::CreateTable)
@@ -443,7 +442,9 @@ pub fn generate(project_root: &Path, ctx: &TemplateContext) -> Result<GenerateRe
         .collect();
 
     // 6. 写入 migration SQL（仅在有变更时）
-    let migration_file = if !migration_sql.is_empty() {
+    let migration_file = if migration_sql.is_empty() {
+        None
+    } else {
         let migration_number =
             diff::next_migration_number(project_root).context("获取下一个迁移编号失败")?;
         let path = write_migration_file(
@@ -453,8 +454,6 @@ pub fn generate(project_root: &Path, ctx: &TemplateContext) -> Result<GenerateRe
             &migration_sql,
         )?;
         Some(path)
-    } else {
-        None
     };
 
     // 7. 追加 mod.rs 声明
@@ -479,7 +478,7 @@ pub fn generate(project_root: &Path, ctx: &TemplateContext) -> Result<GenerateRe
 ///
 /// 锁文件由 `generate()` 在每次成功生成后自动更新，
 /// `run()` 仅负责调度和日志输出。
-pub async fn run(project_root: &Path, schema_dir: &Path) -> anyhow::Result<()> {
+pub fn run(project_root: &Path, schema_dir: &Path) -> anyhow::Result<()> {
     // 解析绝对路径
     let project_root = if project_root.is_absolute() {
         project_root.to_path_buf()
@@ -1032,8 +1031,7 @@ mod tests {
         std::fs::create_dir_all(&schema_dir).expect("创建目录失败");
 
         // run 应该正常执行（schemas 目录为空时返回 Ok）
-        let rt = tokio::runtime::Runtime::new().expect("创建 runtime 失败");
-        let result = rt.block_on(run(project_root, &schema_dir));
+        let result = run(project_root, &schema_dir);
         assert!(result.is_ok(), "run 应正常执行");
     }
 

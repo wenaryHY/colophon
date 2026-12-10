@@ -151,7 +151,7 @@ pub async fn list_plugins(
                 "author": m.plugin.author,
                 "enabled": enabled_ids.contains(&m.plugin.id),
                 "has_settings": m.settings.is_some(),
-                "has_admin": m.admin.as_ref().map(|a| a.enabled.unwrap_or(false)).unwrap_or(false),
+                "has_admin": m.admin.as_ref().is_some_and(|a| a.enabled.unwrap_or(false)),
             })
         })
         .collect();
@@ -172,16 +172,7 @@ pub async fn toggle_plugin(
 
     status::set_enabled(&state.pool, &plugin_name, new_enabled).await?;
 
-    if !new_enabled {
-        // 禁用时：移除该插件注册的所有 hook
-        let hook_registry = state.plugin_manager.read().await.hook_registry().clone();
-        hook_registry.unregister_all(&plugin_name).await;
-        tracing::info!(
-            module = "plugin",
-            plugin = %plugin_name,
-            "plugin disabled, hooks unregistered"
-        );
-    } else {
+    if new_enabled {
         // 启用时：重新初始化该插件的 hook（调用 init_all）
         if let Err(e) = state.plugin_manager.write().await.init_all(&state).await {
             tracing::error!(
@@ -191,6 +182,15 @@ pub async fn toggle_plugin(
                 "failed to re-init plugin hooks after enabling"
             );
         }
+    } else {
+        // 禁用时：移除该插件注册的所有 hook
+        let hook_registry = state.plugin_manager.read().await.hook_registry().clone();
+        hook_registry.unregister_all(&plugin_name).await;
+        tracing::info!(
+            module = "plugin",
+            plugin = %plugin_name,
+            "plugin disabled, hooks unregistered"
+        );
     }
 
     tracing::info!(

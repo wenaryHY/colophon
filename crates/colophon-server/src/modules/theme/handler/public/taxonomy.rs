@@ -36,7 +36,7 @@ pub async fn render_tags_list(
 
     let tags = crate::modules::tag::repository::get_all_tags_with_count(&state.pool)
         .await
-        .map_err(|e| AppError::Anyhow(anyhow::anyhow!("Database error: {}", e)))?;
+        .map_err(|e| AppError::Anyhow(anyhow::anyhow!("Database error: {e}")))?;
 
     let ctx = TemplateContext::load(&state).await?;
     let mut fallback = String::new();
@@ -93,7 +93,7 @@ pub async fn render_categories_list(
     let categories =
         crate::modules::category::repository::get_all_categories_with_count(&state.pool)
             .await
-            .map_err(|e| AppError::Anyhow(anyhow::anyhow!("Database error: {}", e)))?;
+            .map_err(|e| AppError::Anyhow(anyhow::anyhow!("Database error: {e}")))?;
 
     let ctx = TemplateContext::load(&state).await?;
     let mut fallback = String::new();
@@ -187,13 +187,13 @@ pub async fn render_tag_archive(
         page_size,
     )
     .await
-    .map_err(|e| AppError::Anyhow(anyhow::anyhow!("Database error: {}", e)))?;
+    .map_err(|e| AppError::Anyhow(anyhow::anyhow!("Database error: {e}")))?;
 
     let total = crate::modules::post::repository::count_posts_by_tag_slug(&state.pool, &slug)
         .await
-        .map_err(|e| AppError::Anyhow(anyhow::anyhow!("Database error: {}", e)))?;
+        .map_err(|e| AppError::Anyhow(anyhow::anyhow!("Database error: {e}")))?;
 
-    let total_pages = ((total as f64) / (page_size as f64)).ceil() as u32;
+    let total_pages = super::calculate_total_pages(total, page_size);
 
     let ctx = match TemplateContext::load(&state).await {
         Ok(c) => c,
@@ -300,13 +300,13 @@ pub async fn render_category_archive(
         page_size,
     )
     .await
-    .map_err(|e| AppError::Anyhow(anyhow::anyhow!("Database error: {}", e)))?;
+    .map_err(|e| AppError::Anyhow(anyhow::anyhow!("Database error: {e}")))?;
 
     let total = crate::modules::post::repository::count_posts_by_category_slug(&state.pool, &slug)
         .await
-        .map_err(|e| AppError::Anyhow(anyhow::anyhow!("Database error: {}", e)))?;
+        .map_err(|e| AppError::Anyhow(anyhow::anyhow!("Database error: {e}")))?;
 
-    let total_pages = ((total as f64) / (page_size as f64)).ceil() as u32;
+    let total_pages = super::calculate_total_pages(total, page_size);
 
     let ctx = match TemplateContext::load(&state).await {
         Ok(c) => c,

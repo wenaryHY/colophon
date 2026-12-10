@@ -1,7 +1,9 @@
+use std::str::FromStr;
+
 use serde::{Deserialize, Serialize};
 use sqlx::FromRow;
 
-#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq)]
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "lowercase")]
 pub enum BackupProvider {
     Local,
@@ -9,26 +11,29 @@ pub enum BackupProvider {
 }
 
 impl BackupProvider {
-    pub fn as_str(&self) -> &str {
+    #[must_use]
+    pub fn as_str(&self) -> &'static str {
         match self {
             BackupProvider::Local => "local",
             BackupProvider::S3 => "s3",
         }
     }
+}
 
-    // Preserve the public Option-returning parser used by backup callers.
-    #[allow(clippy::should_implement_trait)]
-    pub fn from_str(s: &str) -> Option<Self> {
+impl FromStr for BackupProvider {
+    type Err = &'static str;
+
+    fn from_str(s: &str) -> Result<Self, Self::Err> {
         match s {
-            "local" => Some(BackupProvider::Local),
-            "s3" => Some(BackupProvider::S3),
-            _ => None,
+            "local" => Ok(Self::Local),
+            "s3" => Ok(Self::S3),
+            _ => Err("invalid backup provider"),
         }
     }
 }
 
 #[allow(dead_code)]
-#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq)]
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "lowercase")]
 pub enum BackupStatus {
     Pending,
@@ -38,7 +43,8 @@ pub enum BackupStatus {
 }
 
 impl BackupStatus {
-    pub fn as_str(&self) -> &str {
+    #[must_use]
+    pub fn as_str(&self) -> &'static str {
         match self {
             BackupStatus::Pending => "pending",
             BackupStatus::Running => "running",
@@ -46,22 +52,23 @@ impl BackupStatus {
             BackupStatus::Failed => "failed",
         }
     }
+}
 
-    #[allow(dead_code)]
-    // Preserve the public Option-returning parser used by backup callers.
-    #[allow(clippy::should_implement_trait)]
-    pub fn from_str(s: &str) -> Option<Self> {
+impl FromStr for BackupStatus {
+    type Err = &'static str;
+
+    fn from_str(s: &str) -> Result<Self, Self::Err> {
         match s {
-            "pending" => Some(BackupStatus::Pending),
-            "running" => Some(BackupStatus::Running),
-            "completed" => Some(BackupStatus::Completed),
-            "failed" => Some(BackupStatus::Failed),
-            _ => None,
+            "pending" => Ok(Self::Pending),
+            "running" => Ok(Self::Running),
+            "completed" => Ok(Self::Completed),
+            "failed" => Ok(Self::Failed),
+            _ => Err("invalid backup status"),
         }
     }
 }
 
-#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq)]
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "lowercase")]
 pub enum BackupScheduleFrequency {
     Hourly,
@@ -71,7 +78,8 @@ pub enum BackupScheduleFrequency {
 }
 
 impl BackupScheduleFrequency {
-    pub fn as_str(&self) -> &str {
+    #[must_use]
+    pub fn as_str(&self) -> &'static str {
         match self {
             BackupScheduleFrequency::Hourly => "hourly",
             BackupScheduleFrequency::Daily => "daily",
@@ -80,24 +88,27 @@ impl BackupScheduleFrequency {
         }
     }
 
-    // Preserve the public Option-returning parser used by backup callers.
-    #[allow(clippy::should_implement_trait)]
-    pub fn from_str(s: &str) -> Option<Self> {
-        match s {
-            "hourly" => Some(BackupScheduleFrequency::Hourly),
-            "daily" => Some(BackupScheduleFrequency::Daily),
-            "weekly" => Some(BackupScheduleFrequency::Weekly),
-            "monthly" => Some(BackupScheduleFrequency::Monthly),
-            _ => None,
-        }
-    }
-
+    #[must_use]
     pub fn cron_expression(&self, hour: u32, minute: u32) -> String {
         match self {
-            BackupScheduleFrequency::Hourly => format!("0 {} * * * * *", minute),
-            BackupScheduleFrequency::Daily => format!("0 {} {} * * * *", minute, hour),
-            BackupScheduleFrequency::Weekly => format!("0 {} {} * * 0 *", minute, hour),
-            BackupScheduleFrequency::Monthly => format!("0 {} {} 1 * * *", minute, hour),
+            BackupScheduleFrequency::Hourly => format!("0 {minute} * * * * *"),
+            BackupScheduleFrequency::Daily => format!("0 {minute} {hour} * * * *"),
+            BackupScheduleFrequency::Weekly => format!("0 {minute} {hour} * * 0 *"),
+            BackupScheduleFrequency::Monthly => format!("0 {minute} {hour} 1 * * *"),
+        }
+    }
+}
+
+impl FromStr for BackupScheduleFrequency {
+    type Err = &'static str;
+
+    fn from_str(s: &str) -> Result<Self, Self::Err> {
+        match s {
+            "hourly" => Ok(Self::Hourly),
+            "daily" => Ok(Self::Daily),
+            "weekly" => Ok(Self::Weekly),
+            "monthly" => Ok(Self::Monthly),
+            _ => Err("invalid backup schedule frequency"),
         }
     }
 }
@@ -137,6 +148,7 @@ pub enum RestoreStep {
 }
 
 impl RestoreStep {
+    #[must_use]
     pub fn as_str(&self) -> &str {
         match self {
             RestoreStep::Validate => "validate",

@@ -1,3 +1,4 @@
+use std::fmt::Write;
 use std::sync::Arc;
 
 use axum::{
@@ -14,7 +15,7 @@ use crate::{
     state::AppState,
 };
 
-/// 从 Host header 推断 site_url，用于数据库 site_url 为空时的兜底
+/// 从 Host header 推断 `site_url，用于数据库` `site_url` 为空时的兜底
 pub fn infer_site_url_from_host_header(headers: &HeaderMap) -> String {
     let host = headers
         .get(header::HOST)
@@ -25,7 +26,7 @@ pub fn infer_site_url_from_host_header(headers: &HeaderMap) -> String {
     } else {
         "https"
     };
-    format!("{}://{}", scheme, host)
+    format!("{scheme}://{host}")
 }
 
 /// 生成 sitemap.xml 字符串（供 handler 和测试调用）
@@ -37,7 +38,7 @@ pub async fn generate_sitemap_xml(state: &AppState) -> Result<String, String> {
     build_sitemap_xml_inner(site_url.trim_end_matches('/'), state).await
 }
 
-/// 生成 sitemap.xml 字符串，支持 fallback site_url 兜底
+/// 生成 sitemap.xml 字符串，支持 fallback `site_url` 兜底
 pub async fn generate_sitemap_xml_with_fallback(
     state: &AppState,
     fallback_site_url: &str,
@@ -77,17 +78,17 @@ async fn build_sitemap_xml_inner(site_url: &str, state: &AppState) -> Result<Str
     // 首页
     let now = chrono::Utc::now().format("%Y-%m-%d").to_string();
     let home_url = format!("{site_url}/");
-    xml.push_str(&format!(
-        r#"  <url>
+    let _ = writeln!(
+        xml,
+        r"  <url>
     <loc>{home_url}</loc>
     <lastmod>{now}</lastmod>
     <changefreq>daily</changefreq>
     <priority>1.0</priority>
 {hreflang}
-  </url>
-"#,
+  </url>",
         hreflang = generate_hreflang_links(&home_url)
-    ));
+    );
 
     // 文章和页面
     for post in posts {
@@ -98,17 +99,17 @@ async fn build_sitemap_xml_inner(site_url: &str, state: &AppState) -> Result<Str
         };
         let post_url = format!("{site_url}/{path_prefix}/{}", post.slug);
         let lastmod = &post.updated_at[..10];
-        xml.push_str(&format!(
-            r#"  <url>
+        let _ = writeln!(
+            xml,
+            r"  <url>
     <loc>{post_url}</loc>
     <lastmod>{lastmod}</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
 {hreflang}
-  </url>
-"#,
+  </url>",
             hreflang = generate_hreflang_links(&post_url)
-        ));
+        );
     }
 
     xml.push_str("</urlset>");

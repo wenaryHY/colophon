@@ -71,16 +71,18 @@ pub async fn render(state: &AppState) -> String {
 }
 
 fn append_http_metrics(out: &mut String) {
+    use std::fmt::Write;
     push_metric(
         out,
         "colophon_http_requests_total",
         "counter",
         "收到的 HTTP 请求总数",
     );
-    out.push_str(&format!(
-        "colophon_http_requests_total {}\n",
+    let _ = writeln!(
+        out,
+        "colophon_http_requests_total {}",
         REQUESTS_TOTAL.load(Ordering::Relaxed)
-    ));
+    );
 
     push_metric(
         out,
@@ -93,15 +95,16 @@ fn append_http_metrics(out: &mut String) {
         ("4xx", &RESPONSES_4XX),
         ("5xx", &RESPONSES_5XX),
     ] {
-        out.push_str(&format!(
-            "colophon_http_responses_total{{status=\"{}\"}} {}\n",
-            label,
+        let _ = writeln!(
+            out,
+            "colophon_http_responses_total{{status=\"{label}\"}} {}",
             counter.load(Ordering::Relaxed)
-        ));
+        );
     }
 }
 
 async fn append_process_metrics(out: &mut String, state: &AppState) {
+    use std::fmt::Write;
     let uptime_seconds = PROCESS_STARTED_AT.elapsed().as_secs();
 
     push_metric(
@@ -110,7 +113,7 @@ async fn append_process_metrics(out: &mut String, state: &AppState) {
         "gauge",
         "进程运行时长（秒）",
     );
-    out.push_str(&format!("colophon_uptime_seconds {uptime_seconds}\n"));
+    let _ = writeln!(out, "colophon_uptime_seconds {uptime_seconds}");
 
     push_metric(
         out,
@@ -118,10 +121,8 @@ async fn append_process_metrics(out: &mut String, state: &AppState) {
         "gauge",
         "进程常驻内存占用（字节）",
     );
-    out.push_str(&format!(
-        "colophon_process_resident_memory_bytes {}\n",
-        resident_memory_bytes()
-    ));
+    let rss = resident_memory_bytes().await;
+    let _ = writeln!(out, "colophon_process_resident_memory_bytes {rss}");
 
     push_metric(
         out,
@@ -129,32 +130,32 @@ async fn append_process_metrics(out: &mut String, state: &AppState) {
         "gauge",
         "SQLite 数据库文件大小（字节）",
     );
-    out.push_str(&format!(
-        "colophon_database_size_bytes {}\n",
-        database_size_bytes(state).await
-    ));
+    let db_bytes = database_size_bytes(state).await;
+    let _ = writeln!(out, "colophon_database_size_bytes {db_bytes}");
 }
 
 /// 单个指标的三行头部（HELP + TYPE + 前缀说明）
 fn push_metric(out: &mut String, name: &str, kind: &str, help: &str) {
-    out.push_str(&format!("# HELP {name} {help}\n"));
-    out.push_str(&format!("# TYPE {name} {kind}\n"));
+    use std::fmt::Write;
+    let _ = writeln!(out, "# HELP {name} {help}");
+    let _ = writeln!(out, "# TYPE {name} {kind}");
 }
 
-fn resident_memory_bytes() -> u64 {
-    let mut system = System::new_all();
-    system.refresh_all();
-    system
-        .process(sysinfo::Pid::from(std::process::id() as usize))
-        .map(|process| process.memory())
-        .unwrap_or(0)
+async fn resident_memory_bytes() -> u64 {
+    tokio::task::spawn_blocking(|| {
+        let mut system = System::new();
+        let pid = sysinfo::Pid::from_u32(std::process::id());
+        system.refresh_processes(sysinfo::ProcessesToUpdate::Some(&[pid]), true);
+        system.process(pid).map_or(0, sysinfo::Process::memory)
+    })
+    .await
+    .unwrap_or(0)
 }
 
 async fn database_size_bytes(state: &AppState) -> u64 {
     tokio::fs::metadata(&state.db_path)
         .await
-        .map(|meta| meta.len())
-        .unwrap_or(0)
+        .map_or(0, |meta| meta.len())
 }
 
 #[cfg(test)]
@@ -203,9 +204,9 @@ mod tests {
         assert_eq!(before, after);
     }
 
-    #[test]
-    fn resident_memory_is_non_zero() {
+    #[tokio::test]
+    async fn resident_memory_is_non_zero() {
         // 进程自身内存必然大于 0
-        assert!(resident_memory_bytes() > 0);
+        assert!(resident_memory_bytes().await > 0);
     }
 }

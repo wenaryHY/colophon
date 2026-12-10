@@ -18,6 +18,31 @@ use crate::{
     state::AppState,
 };
 
+async fn collect_post_before_render_extra(
+    state: &AppState,
+    p: &crate::modules::post::domain::PublicPostDetail,
+) -> std::collections::HashMap<String, serde_json::Value> {
+    let hook_registry = state.plugin_manager.read().await.hook_registry().clone();
+    let mut render_ctx = HookContext {
+        hook_name: "post.before_render".into(),
+        data: HookData::PostBeforeRender(PostBeforeRenderData {
+            post_id: p.id.clone(),
+            title: p.title.clone(),
+            slug: p.slug.clone(),
+            content_html: p.content_html.clone(),
+            extra: std::collections::HashMap::new(),
+        }),
+    };
+    hook_registry
+        .dispatch_filter_best_effort("post.before_render", &mut render_ctx)
+        .await;
+    if let HookData::PostBeforeRender(ref data) = render_ctx.data {
+        data.extra.clone()
+    } else {
+        std::collections::HashMap::new()
+    }
+}
+
 pub async fn render_post(
     State(state): State<Arc<AppState>>,
     Extension(csp_nonce): Extension<crate::shared::security::CspNonce>,
@@ -47,53 +72,31 @@ pub async fn render_post(
             slug = %slug,
             "redirecting /posts/{} to /pages/{}", slug, slug
         );
-        return Ok(Redirect::temporary(&format!("/pages/{}", slug)).into_response());
+        return Ok(Redirect::temporary(&format!("/pages/{slug}")).into_response());
     }
 
     let post =
         crate::modules::post::repository::get_public_post_by_slug(&state.pool, &slug).await?;
-    let p = match post {
-        Some(p) => p,
-        None => {
-            tracing::warn!(
-                module = "theme",
-                event = "render_post_not_found",
-                client_request_id = %client_request_id,
-                slug = %slug,
-                "public post not found"
-            );
-            return Ok(render_404_page(&state, &headers, &csp_nonce.0).await);
-        }
+    let Some(p) = post else {
+        tracing::warn!(
+            module = "theme",
+            event = "render_post_not_found",
+            client_request_id = %client_request_id,
+            slug = %slug,
+            "public post not found"
+        );
+        return Ok(render_404_page(&state, &headers, &csp_nonce.0).await);
     };
 
     let ctx = TemplateContext::load(&state).await?;
     let mut fallback = String::new();
     let effective_site_url = resolve_effective_site_url(&ctx, &headers, &mut fallback);
-
-    let hook_registry = state.plugin_manager.read().await.hook_registry().clone();
-    let mut render_ctx = HookContext {
-        hook_name: "post.before_render".into(),
-        data: HookData::PostBeforeRender(PostBeforeRenderData {
-            post_id: p.id.clone(),
-            title: p.title.clone(),
-            slug: p.slug.clone(),
-            content_html: p.content_html.clone(),
-            extra: std::collections::HashMap::new(),
-        }),
-    };
-    hook_registry
-        .dispatch_filter_best_effort("post.before_render", &mut render_ctx)
-        .await;
-    let plugin_extra = if let HookData::PostBeforeRender(ref data) = render_ctx.data {
-        data.extra.clone()
-    } else {
-        std::collections::HashMap::new()
-    };
+    let plugin_extra = collect_post_before_render_extra(&state, &p).await;
 
     let og_image = p
         .cover_media_id
         .as_ref()
-        .map(|id| format!("{}/uploads/{}", effective_site_url, id))
+        .map(|id| format!("{effective_site_url}/uploads/{id}"))
         .unwrap_or_default();
 
     let seo_meta = crate::modules::seo::meta::build_post_meta_with_content_type(

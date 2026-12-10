@@ -52,7 +52,8 @@ fn collapse_whitespace(input: &str) -> String {
     input.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
-/// 从 HTML 内容中提取纯文本摘要（generate_excerpt 的语义别名）
+/// 从 HTML `内容中提取纯文本摘要（generate_excerpt` 的语义别名）
+#[must_use]
 pub fn extract_description(html_content: &str, fallback: &str) -> String {
     let excerpt = generate_excerpt(html_content, 160);
     if excerpt.is_empty() {
@@ -62,6 +63,7 @@ pub fn extract_description(html_content: &str, fallback: &str) -> String {
     }
 }
 
+#[must_use]
 pub fn generate_excerpt(input: &str, max_chars: usize) -> String {
     let cleaned = collapse_whitespace(&strip_html_tags(input));
     let mut excerpt = String::new();
@@ -80,6 +82,7 @@ pub fn generate_excerpt(input: &str, max_chars: usize) -> String {
     excerpt
 }
 
+#[must_use]
 pub fn build_home_meta(
     site_title: &str,
     site_description: &str,
@@ -88,7 +91,7 @@ pub fn build_home_meta(
     og_image: &str,
 ) -> SeoMeta {
     let description = if site_description.trim().is_empty() {
-        format!("{} - Colophon 博客站点", site_title)
+        format!("{site_title} - Colophon 博客站点")
     } else {
         site_description.trim().to_string()
     };
@@ -117,6 +120,7 @@ pub fn build_home_meta(
 
 // Keep the positional parameters of this public API compatible with existing callers.
 #[allow(clippy::too_many_arguments)]
+#[must_use]
 pub fn build_post_meta(
     site_title: &str,
     site_url: &str,
@@ -142,6 +146,7 @@ pub fn build_post_meta(
 
 // Keep the positional parameters of this public API compatible with existing callers.
 #[allow(clippy::too_many_arguments)]
+#[must_use]
 pub fn build_post_meta_with_content_type(
     site_title: &str,
     site_url: &str,
@@ -155,8 +160,10 @@ pub fn build_post_meta_with_content_type(
 ) -> SeoMeta {
     let description = post_excerpt
         .filter(|value| !value.trim().is_empty())
-        .map(|value| value.trim().to_string())
-        .unwrap_or_else(|| generate_excerpt(post_html, 160));
+        .map_or_else(
+            || generate_excerpt(post_html, 160),
+            |value| value.trim().to_string(),
+        );
     let path_prefix = if content_type.is_page() {
         "pages"
     } else {
@@ -168,7 +175,7 @@ pub fn build_post_meta_with_content_type(
         path_prefix,
         post_slug
     );
-    let title = format!("{} - {}", post_title, site_title);
+    let title = format!("{post_title} - {site_title}");
 
     SeoMeta {
         title,
@@ -192,6 +199,7 @@ pub fn build_post_meta_with_content_type(
     }
 }
 
+#[must_use]
 pub fn build_home_json_ld(site_title: &str, site_description: &str, site_url: &str) -> JsonLdNode {
     let mut extra = HashMap::new();
     extra.insert("name".to_string(), serde_json::json!(site_title));
@@ -210,6 +218,7 @@ pub fn build_home_json_ld(site_title: &str, site_description: &str, site_url: &s
 
 // Keep the positional parameters of this public API compatible with existing callers.
 #[allow(clippy::too_many_arguments)]
+#[must_use]
 pub fn build_post_json_ld(
     site_title: &str,
     site_url: &str,
@@ -235,6 +244,7 @@ pub fn build_post_json_ld(
 
 // Keep the positional parameters of this public API compatible with existing callers.
 #[allow(clippy::too_many_arguments)]
+#[must_use]
 pub fn build_post_json_ld_with_content_type(
     site_title: &str,
     site_url: &str,

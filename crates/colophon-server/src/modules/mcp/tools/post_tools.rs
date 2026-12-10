@@ -6,10 +6,10 @@ use crate::modules::mcp::policy::AuthContext;
 use crate::modules::mcp::protocol::{CallToolResult, McpProtocolError};
 use crate::modules::mcp::registry::{ToolAnnotations, ToolDescriptor, ToolExecutor};
 
-/// Post 工具枚举(用 enum 包装不同执行器,保持 ToolRegistry 泛型单一)。
+/// Post 工具枚举(用 enum 包装不同执行器,保持 `ToolRegistry` 泛型单一)。
 ///
 /// 首版只含 Get / Delete 两个变体,作为读写权限分离的范例。
-/// 后续 create_post / update_post 可作为 Task 7.5 扩展(非本计划范围)。
+/// 后续 `create_post` / `update_post` 可作为 Task 7.5 扩展(非本计划范围)。
 pub enum PostTool {
     Get(GetPostExecutor),
     Delete(DeletePostExecutor),
@@ -30,7 +30,8 @@ impl ToolExecutor for PostTool {
 }
 
 impl PostTool {
-    /// 返回所有 Post 工具的 ToolDescriptor(供 ToolRegistry::new 使用)。
+    /// 返回所有 Post 工具的 ToolDescriptor(供 `ToolRegistry::new` 使用)。
+    #[must_use]
     pub fn all_descriptors() -> Vec<ToolDescriptor<PostTool>> {
         vec![
             ToolDescriptor::new(
@@ -49,10 +50,10 @@ impl PostTool {
     }
 }
 
-/// get_post 执行器。
+/// `get_post` 执行器。
 ///
-/// 首版无 DB 注入,返回业务错误。L3 集成测试(Task 12)注入真实 AppState 后,
-/// 此执行器将走 post::service::get_post 真实路径。
+/// 首版无 DB 注入,返回业务错误。L3 集成测试(Task 12)注入真实 `AppState` 后,
+/// 此执行器将走 `post::service::get_post` 真实路径。
 pub struct GetPostExecutor;
 
 #[async_trait]
@@ -74,7 +75,7 @@ impl ToolExecutor for GetPostExecutor {
     }
 }
 
-/// delete_post 执行器。
+/// `delete_post` 执行器。
 pub struct DeletePostExecutor;
 
 #[async_trait]

@@ -29,7 +29,7 @@ pub async fn start_trash_scheduler(state: Arc<AppState>) -> Result<(), AppError>
     let tz: Tz = tz_str.parse().unwrap_or(chrono_tz::UTC);
     let (utc_hour, utc_minute) =
         crate::modules::backup::service::local_time_to_utc_for_cron(hour, minute, tz);
-    let cron = format!("0 {} {} * * * *", utc_minute, utc_hour);
+    let cron = format!("0 {utc_minute} {utc_hour} * * * *");
     let mut scheduler = JobScheduler::new()
         .await
         .map_err(|e| AppError::Anyhow(anyhow::anyhow!("create trash scheduler failed: {e}")))?;

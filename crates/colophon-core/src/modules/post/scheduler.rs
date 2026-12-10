@@ -10,9 +10,9 @@ use super::{hook_dispatcher, repository};
 /// 启动定时发布调度器。
 ///
 /// 每 60 秒轮询一次数据库，将到期的定时文章原子发布。
-/// 支持通过 CancellationToken 优雅关闭。
+/// 支持通过 `CancellationToken` 优雅关闭。
 pub async fn start_post_scheduler(state: Arc<AppState>, cancel_token: CancellationToken) {
-    let mut tick = interval(Duration::from_secs(60));
+    let mut tick = interval(Duration::from_mins(1));
 
     // 启动时跳过第一次 tick（避免重启时立即触发）
     tick.tick().await;
@@ -24,7 +24,7 @@ pub async fn start_post_scheduler(state: Arc<AppState>, cancel_token: Cancellati
 
     loop {
         tokio::select! {
-            _ = cancel_token.cancelled() => {
+            () = cancel_token.cancelled() => {
                 tracing::info!(module = "post_scheduler", "shutdown signal received, stopping gracefully");
                 break;
             }
