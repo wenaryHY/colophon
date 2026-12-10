@@ -83,6 +83,14 @@ pub async fn delete_own_comment(
     )))
 }
 
+#[utoipa::path(
+    get,
+    path = "/api/v1/admin/comments",
+    tag = "admin.comments",
+    params(CommentQuery),
+    responses((status = 200, description = "评论列表", body = ApiResponse<PaginatedResponse<AdminCommentItem>>)),
+    security(("jwt" = []))
+)]
 pub async fn list_admin_comments(
     State(state): State<Arc<AppState>>,
     _admin: AdminUser,
@@ -93,6 +101,14 @@ pub async fn list_admin_comments(
     )))
 }
 
+#[utoipa::path(
+    post,
+    path = "/api/v1/admin/comments/{id}/approve",
+    tag = "admin.comments",
+    params(("id" = String, Path, description = "评论 ID")),
+    responses((status = 200, description = "审核通过评论", body = ApiResponse<serde_json::Value>)),
+    security(("jwt" = []))
+)]
 pub async fn approve_comment(
     State(state): State<Arc<AppState>>,
     _admin: AdminUser,
@@ -103,6 +119,14 @@ pub async fn approve_comment(
     )))
 }
 
+#[utoipa::path(
+    post,
+    path = "/api/v1/admin/comments/{id}/reject",
+    tag = "admin.comments",
+    params(("id" = String, Path, description = "评论 ID")),
+    responses((status = 200, description = "拒绝评论", body = ApiResponse<serde_json::Value>)),
+    security(("jwt" = []))
+)]
 pub async fn reject_comment(
     State(state): State<Arc<AppState>>,
     _admin: AdminUser,
@@ -113,6 +137,14 @@ pub async fn reject_comment(
     )))
 }
 
+#[utoipa::path(
+    delete,
+    path = "/api/v1/admin/comments/{id}",
+    tag = "admin.comments",
+    params(("id" = String, Path, description = "评论 ID")),
+    responses((status = 200, description = "软删除评论", body = ApiResponse<serde_json::Value>)),
+    security(("jwt" = []))
+)]
 pub async fn delete_comment(
     State(state): State<Arc<AppState>>,
     _admin: AdminUser,
@@ -123,6 +155,14 @@ pub async fn delete_comment(
     )))
 }
 
+#[utoipa::path(
+    post,
+    path = "/api/v1/admin/comments/{id}/restore",
+    tag = "admin.comments",
+    params(("id" = String, Path, description = "评论 ID")),
+    responses((status = 200, description = "恢复评论", body = ApiResponse<serde_json::Value>)),
+    security(("jwt" = []))
+)]
 pub async fn restore_comment(
     State(state): State<Arc<AppState>>,
     _admin: AdminUser,
@@ -133,6 +173,14 @@ pub async fn restore_comment(
     )))
 }
 
+#[utoipa::path(
+    delete,
+    path = "/api/v1/admin/comments/{id}/purge",
+    tag = "admin.comments",
+    params(("id" = String, Path, description = "评论 ID")),
+    responses((status = 200, description = "彻底删除评论", body = ApiResponse<serde_json::Value>)),
+    security(("jwt" = []))
+)]
 pub async fn purge_comment(
     State(state): State<Arc<AppState>>,
     _admin: AdminUser,

@@ -1,0 +1,6674 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Colophon CMS API",
+    "description": "个人博客引擎 / 无头 CMS API 文档",
+    "license": {
+      "name": "AGPL-3.0",
+      "url": "https://www.gnu.org/licenses/agpl-3.0.html"
+    },
+    "version": "1.0.0"
+  },
+  "paths": {
+    "/api/v1/admin/api-keys": {
+      "get": {
+        "tags": [
+          "admin.api_keys"
+        ],
+        "summary": "GET /api/v1/admin/api-keys — 列出当前用户的所有 API Key",
+        "operationId": "list_api_keys",
+        "responses": {
+          "200": {
+            "description": "API Key 列表",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_Vec_ApiKeyListItem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "jwt": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "admin.api_keys"
+        ],
+        "summary": "POST /api/v1/admin/api-keys — 创建新的 API Key",
+        "operationId": "create_api_key",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateApiKeyRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "创建 API Key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_CreateApiKeyResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "jwt": []
+          }
+        ]
+      }
+    },
+    "/api/v1/admin/api-keys/{id}": {
+      "delete": {
+        "tags": [
+          "admin.api_keys"
+        ],
+        "summary": "DELETE /api/v1/admin/api-keys/:id — 撤销 API Key",
+        "operationId": "revoke_api_key",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "API Key ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "撤销 API Key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_Value"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "jwt": []
+          }
+        ]
+      },
+      "patch": {
+        "tags": [
+          "admin.api_keys"
+        ],
+        "summary": "PATCH /api/v1/admin/api-keys/:id — 更新 API Key 名称",
+        "operationId": "update_api_key",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "API Key ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateApiKeyRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "更新 API Key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_ApiKeyListItem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "jwt": []
+          }
+        ]
+      }
+    },
+    "/api/v1/admin/backup": {
+      "post": {
+        "tags": [
+          "admin.backup"
+        ],
+        "operationId": "create_backup",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateBackupRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "创建备份",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_Value"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "jwt": []
+          }
+        ]
+      }
+    },
+    "/api/v1/admin/backup/list": {
+      "get": {
+        "tags": [
+          "admin.backup"
+        ],
+        "operationId": "list_backups",
+        "responses": {
+          "200": {
+            "description": "备份列表",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_Vec_BackupListResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "jwt": []
+          }
+        ]
+      }
+    },
+    "/api/v1/admin/backup/schedule": {
+      "get": {
+        "tags": [
+          "admin.backup"
+        ],
+        "operationId": "get_schedule",
+        "responses": {
+          "200": {
+            "description": "获取备份计划",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_BackupScheduleResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "jwt": []
+          }
+        ]
+      },
+      "patch": {
+        "tags": [
+          "admin.backup"
+        ],
+        "operationId": "update_schedule",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BackupScheduleRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "更新备份计划",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_BackupScheduleResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "jwt": []
+          }
+        ]
+      }
+    },
+    "/api/v1/admin/backup/{id}": {
+      "delete": {
+        "tags": [
+          "admin.backup"
+        ],
+        "operationId": "delete_backup",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "备份 ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "删除备份",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_Value"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "jwt": []
+          }
+        ]
+      }
+    },
+    "/api/v1/admin/backups/{id}/merge-restore": {
+      "post": {
+        "tags": [
+          "admin.backup"
+        ],
+        "operationId": "merge_restore_backup",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "备份 ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "合并恢复备份",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_Vec_RestoreProgressResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "jwt": []
+          }
+        ]
+      }
+    },
+    "/api/v1/admin/comments": {
+      "get": {
+        "tags": [
+          "admin.comments"
+        ],
+        "operationId": "list_admin_comments",
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "int64"
+            }
+          },
+          {
+            "name": "page_size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "int64"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "评论列表",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_PaginatedResponse_AdminCommentItem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "jwt": []
+          }
+        ]
+      }
+    },
+    "/api/v1/admin/comments/{id}": {
+      "delete": {
+        "tags": [
+          "admin.comments"
+        ],
+        "operationId": "delete_comment",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "评论 ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "软删除评论",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_Value"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "jwt": []
+          }
+        ]
+      }
+    },
+    "/api/v1/admin/comments/{id}/approve": {
+      "post": {
+        "tags": [
+          "admin.comments"
+        ],
+        "operationId": "approve_comment",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "评论 ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "审核通过评论",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_Value"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "jwt": []
+          }
+        ]
+      }
+    },
+    "/api/v1/admin/comments/{id}/purge": {
+      "delete": {
+        "tags": [
+          "admin.comments"
+        ],
+        "operationId": "purge_comment",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "评论 ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "彻底删除评论",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_Value"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "jwt": []
+          }
+        ]
+      }
+    },
+    "/api/v1/admin/comments/{id}/reject": {
+      "post": {
+        "tags": [
+          "admin.comments"
+        ],
+        "operationId": "reject_comment",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "评论 ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "拒绝评论",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_Value"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "jwt": []
+          }
+        ]
+      }
+    },
+    "/api/v1/admin/comments/{id}/restore": {
+      "post": {
+        "tags": [
+          "admin.comments"
+        ],
+        "operationId": "restore_comment",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "评论 ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "恢复评论",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_Value"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "jwt": []
+          }
+        ]
+      }
+    },
+    "/api/v1/admin/media": {
+      "get": {
+        "tags": [
+          "admin.media"
+        ],
+        "operationId": "list_media",
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "int64"
+            }
+          },
+          {
+            "name": "page_size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "int64"
+            }
+          },
+          {
+            "name": "kind",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "keyword",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "category",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "媒体列表",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_PaginatedResponse_MediaItem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "jwt": []
+          }
+        ]
+      }
+    },
+    "/api/v1/admin/media/categories": {
+      "get": {
+        "tags": [
+          "admin.media"
+        ],
+        "operationId": "list_media_categories",
+        "responses": {
+          "200": {
+            "description": "媒体分类列表",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_Vec_MediaCategory"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "jwt": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "admin.media"
+        ],
+        "operationId": "create_media_category",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateMediaCategoryRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "创建媒体分类",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_MediaCategory"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "jwt": []
+          }
+        ]
+      }
+    },
+    "/api/v1/admin/media/categories/{id}": {
+      "delete": {
+        "tags": [
+          "admin.media"
+        ],
+        "operationId": "delete_media_category",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "媒体分类 ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "删除媒体分类",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_Value"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "jwt": []
+          }
+        ]
+      },
+      "patch": {
+        "tags": [
+          "admin.media"
+        ],
+        "operationId": "update_media_category_crud",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "媒体分类 ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateMediaCategoryCrudRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "更新媒体分类",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_MediaCategory"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "jwt": []
+          }
+        ]
+      }
+    },
+    "/api/v1/admin/media/{id}": {
+      "get": {
+        "tags": [
+          "admin.media"
+        ],
+        "summary": "GET /api/v1/admin/media/{id} — 获取单个媒体项详情（含 conversion_status）",
+        "operationId": "get_media",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "媒体 ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "媒体详情",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_MediaItem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "jwt": []
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "admin.media"
+        ],
+        "operationId": "delete_media",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "媒体 ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "删除媒体",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_Value"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "jwt": []
+          }
+        ]
+      },
+      "patch": {
+        "tags": [
+          "admin.media"
+        ],
+        "operationId": "rename_media",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "媒体 ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RenameMediaRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "重命名媒体",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_Value"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "jwt": []
+          }
+        ]
+      }
+    },
+    "/api/v1/admin/media/{id}/category": {
+      "patch": {
+        "tags": [
+          "admin.media"
+        ],
+        "operationId": "update_media_category",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "媒体 ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateCategoryRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "更新媒体分类",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_Value"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "jwt": []
+          }
+        ]
+      }
+    },
+    "/api/v1/admin/posts": {
+      "get": {
+        "tags": [
+          "admin.posts"
+        ],
+        "summary": "GET /api/v1/admin/posts — 列出后台文章（管理员）",
+        "description": "返回所有状态的文章（包括草稿、已发布、私有），用于后台管理。\n需要 Admin 权限（通过 `AdminUser` 提取器验证）。\n\n# Query Parameters\n- `keyword` (optional): 标题/内容关键词模糊匹配\n- `status` (optional): 按状态过滤（`draft` | `published`）\n- `content_type` (optional): 按类型过滤（`post` | `page`）\n- `page` (optional, default: 1): 页码\n- `page_size` (optional, default: 10, max: 100): 每页数量\n\n# Response\n返回 `ApiResponse<PaginatedResponse<AdminPostResponse>>`，每个 item 包含：\n- `post`: 文章完整信息（包括状态、可见性等后台字段）\n- `tags`: 关联标签列表\n\n# Authentication\n需要携带有效的 session cookie（Admin 角色）。\n\n# Example\n```bash\n# 列出所有草稿\ncurl -b cookies.txt \"http://localhost:2000/api/v1/admin/posts?status=draft\"\n\n# 列出所有页面类型\ncurl -b cookies.txt \"http://localhost:2000/api/v1/admin/posts?content_type=page\"\n```",
+        "operationId": "list_admin_posts",
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "int64"
+            }
+          },
+          {
+            "name": "page_size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "int64"
+            }
+          },
+          {
+            "name": "keyword",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "oneOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "$ref": "#/components/schemas/PostStatus"
+                }
+              ]
+            }
+          },
+          {
+            "name": "content_type",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "oneOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "$ref": "#/components/schemas/ContentType"
+                }
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "文章列表",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_PaginatedResponse_AdminPostResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "未认证"
+          },
+          "403": {
+            "description": "无管理员权限"
+          }
+        },
+        "security": [
+          {
+            "jwt": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "admin.posts"
+        ],
+        "summary": "POST /api/v1/admin/posts — 创建新文章（管理员）",
+        "description": "创建新文章或页面。需要 Admin 权限。\n\n# Request Body\n`CreatePostRequest` JSON 对象：\n- `title` (required): 文章标题\n- `slug` (optional): URL slug，留空自动生成\n- `excerpt` (optional): 摘要\n- `content_md` (optional): Markdown 原文\n- `cover_media_id` (optional): 封面图 media ID\n- `status` (optional, default: draft): 状态（`draft` | `published`）\n- `visibility` (optional, default: public): 可见性（`public` | `private`）\n- `category_id` (optional): 分类 ID\n- `tag_ids` (optional): 标签 ID 数组\n- `allow_comment` (optional, default: true): 是否允许评论\n- `pinned` (optional, default: false): 是否置顶\n- `content_type` (optional, default: post): 内容类型（`post` | `page`）\n\n# Response\n返回 `ApiResponse<AdminPostResponse>`，包含新创建的文章完整信息。\n\n# Example\n```bash\ncurl -X POST -b cookies.txt \\\n  -H \"Content-Type: application/json\" \\\n  -d '{\"title\":\"我的第一篇文章\",\"content_md\":\"# Hello\\n\\n这是正文\"}' \\\n  http://localhost:2000/api/v1/admin/posts\n```",
+        "operationId": "create_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreatePostRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "文章创建成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_AdminPostResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "参数错误"
+          },
+          "401": {
+            "description": "未认证"
+          },
+          "403": {
+            "description": "无管理员权限"
+          }
+        },
+        "security": [
+          {
+            "jwt": []
+          }
+        ]
+      }
+    },
+    "/api/v1/admin/posts/{id}": {
+      "get": {
+        "tags": [
+          "admin.posts"
+        ],
+        "operationId": "get_admin_post",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "文章 ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "文章详情",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_AdminPostResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "jwt": []
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "admin.posts"
+        ],
+        "operationId": "delete_post",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "文章 ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "删除文章",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_Value"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "jwt": []
+          }
+        ]
+      },
+      "patch": {
+        "tags": [
+          "admin.posts"
+        ],
+        "operationId": "update_post",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "文章 ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdatePostRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "更新文章",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_AdminPostResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "jwt": []
+          }
+        ]
+      }
+    },
+    "/api/v1/admin/posts/{id}/revisions": {
+      "get": {
+        "tags": [
+          "admin.posts"
+        ],
+        "summary": "GET /api/v1/admin/posts/{id}/revisions — 列出修订历史（不含正文全文）",
+        "operationId": "list_revisions",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "文章 ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "修订历史列表",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_Vec_RevisionSummary"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "jwt": []
+          }
+        ]
+      }
+    },
+    "/api/v1/admin/posts/{id}/revisions/{rev_id}": {
+      "get": {
+        "tags": [
+          "admin.posts"
+        ],
+        "summary": "GET /api/v1/admin/posts/{id}/revisions/{rev_id} — 获取单个修订详情",
+        "operationId": "get_revision",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "文章 ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "rev_id",
+            "in": "path",
+            "description": "修订 ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "修订详情",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_Revision"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "jwt": []
+          }
+        ]
+      }
+    },
+    "/api/v1/admin/posts/{id}/revisions/{rev_id}/restore": {
+      "post": {
+        "tags": [
+          "admin.posts"
+        ],
+        "summary": "POST /api/v1/admin/posts/{id}/revisions/{rev_id}/restore — 回滚到指定修订",
+        "operationId": "restore_revision",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "文章 ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "rev_id",
+            "in": "path",
+            "description": "修订 ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "回滚修订",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_AdminPostResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "jwt": []
+          }
+        ]
+      }
+    },
+    "/api/v1/admin/settings": {
+      "get": {
+        "tags": [
+          "admin.settings"
+        ],
+        "operationId": "list_settings",
+        "responses": {
+          "200": {
+            "description": "站点设置列表",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_Vec_SettingItem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "jwt": []
+          }
+        ]
+      },
+      "patch": {
+        "tags": [
+          "admin.settings"
+        ],
+        "operationId": "update_setting",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateSettingRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "更新站点设置",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_Value"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "jwt": []
+          }
+        ]
+      }
+    },
+    "/api/v1/admin/settings/batch": {
+      "patch": {
+        "tags": [
+          "admin.settings"
+        ],
+        "operationId": "update_settings_batch",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BatchUpdateSettingsRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "批量更新站点设置",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_Value"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "jwt": []
+          }
+        ]
+      }
+    },
+    "/api/v1/admin/sysinfo": {
+      "get": {
+        "tags": [
+          "admin.system"
+        ],
+        "operationId": "sysinfo",
+        "responses": {
+          "200": {
+            "description": "系统资源信息"
+          },
+          "401": {
+            "description": "未认证"
+          },
+          "403": {
+            "description": "无管理员权限"
+          }
+        },
+        "security": [
+          {
+            "jwt": []
+          }
+        ]
+      }
+    },
+    "/api/v1/admin/themes": {
+      "get": {
+        "tags": [
+          "admin.themes"
+        ],
+        "operationId": "list_themes",
+        "responses": {
+          "200": {
+            "description": "主题列表",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_Vec_ThemeSummary"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "jwt": []
+          }
+        ]
+      }
+    },
+    "/api/v1/admin/themes/{slug}": {
+      "delete": {
+        "tags": [
+          "admin.themes"
+        ],
+        "summary": "DELETE /api/v1/admin/themes/{slug}",
+        "operationId": "delete_theme",
+        "parameters": [
+          {
+            "name": "slug",
+            "in": "path",
+            "description": "主题 slug",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "删除主题",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_Value"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "jwt": []
+          }
+        ]
+      }
+    },
+    "/api/v1/admin/themes/{slug}/activate": {
+      "post": {
+        "tags": [
+          "admin.themes"
+        ],
+        "operationId": "activate_theme",
+        "parameters": [
+          {
+            "name": "slug",
+            "in": "path",
+            "description": "主题 slug",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "激活主题",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_Value"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "jwt": []
+          }
+        ]
+      }
+    },
+    "/api/v1/admin/themes/{slug}/config": {
+      "patch": {
+        "tags": [
+          "admin.themes"
+        ],
+        "operationId": "save_theme_config",
+        "parameters": [
+          {
+            "name": "slug",
+            "in": "path",
+            "description": "主题 slug",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveThemeConfigRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "保存主题配置",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_Value"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "jwt": []
+          }
+        ]
+      }
+    },
+    "/api/v1/admin/themes/{slug}/detail": {
+      "get": {
+        "tags": [
+          "admin.themes"
+        ],
+        "operationId": "get_theme_detail",
+        "parameters": [
+          {
+            "name": "slug",
+            "in": "path",
+            "description": "主题 slug",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "主题详情",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_ThemeDetailResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "jwt": []
+          }
+        ]
+      }
+    },
+    "/api/v1/admin/trash": {
+      "get": {
+        "tags": [
+          "admin.trash"
+        ],
+        "summary": "GET /api/admin/trash",
+        "operationId": "list_trash",
+        "parameters": [
+          {
+            "name": "type",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "回收站条目列表",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_Vec_TrashItem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "jwt": []
+          }
+        ]
+      }
+    },
+    "/api/v1/admin/trash/purge-expired": {
+      "post": {
+        "tags": [
+          "admin.trash"
+        ],
+        "summary": "POST /api/admin/trash/purge-expired",
+        "operationId": "purge_expired",
+        "responses": {
+          "200": {
+            "description": "清理过期条目",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_Value"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "jwt": []
+          }
+        ]
+      }
+    },
+    "/api/v1/admin/trash/{item_type}/{id}": {
+      "delete": {
+        "tags": [
+          "admin.trash"
+        ],
+        "summary": "DELETE /api/admin/trash/:type/:id",
+        "operationId": "purge_item",
+        "parameters": [
+          {
+            "name": "item_type",
+            "in": "path",
+            "description": "条目类型",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "description": "条目 ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "彻底删除条目",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_Value"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "jwt": []
+          }
+        ]
+      }
+    },
+    "/api/v1/admin/trash/{item_type}/{id}/restore": {
+      "post": {
+        "tags": [
+          "admin.trash"
+        ],
+        "summary": "POST /api/admin/trash/:type/:id/restore",
+        "operationId": "restore_item",
+        "parameters": [
+          {
+            "name": "item_type",
+            "in": "path",
+            "description": "条目类型",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "description": "条目 ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "恢复回收站条目",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_Value"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "jwt": []
+          }
+        ]
+      }
+    },
+    "/api/v1/admin/webhooks": {
+      "get": {
+        "tags": [
+          "admin.webhooks"
+        ],
+        "summary": "GET /admin/webhooks — 列出所有 webhook",
+        "operationId": "list_webhooks",
+        "responses": {
+          "200": {
+            "description": "Webhook 列表",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_Vec_Webhook"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "jwt": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "admin.webhooks"
+        ],
+        "summary": "POST /admin/webhooks — 创建 webhook",
+        "operationId": "create_webhook",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateWebhookRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "创建 Webhook",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_Webhook"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "jwt": []
+          }
+        ]
+      }
+    },
+    "/api/v1/admin/webhooks/{id}": {
+      "get": {
+        "tags": [
+          "admin.webhooks"
+        ],
+        "summary": "GET /admin/webhooks/:id — 获取单个 webhook",
+        "operationId": "get_webhook",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Webhook ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Webhook 详情",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_Webhook"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "jwt": []
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "admin.webhooks"
+        ],
+        "summary": "DELETE /admin/webhooks/:id — 删除 webhook",
+        "operationId": "delete_webhook",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Webhook ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "删除 Webhook",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_Value"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "jwt": []
+          }
+        ]
+      },
+      "patch": {
+        "tags": [
+          "admin.webhooks"
+        ],
+        "summary": "PATCH /admin/webhooks/:id — 更新 webhook",
+        "operationId": "update_webhook",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Webhook ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateWebhookRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "更新 Webhook",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_Webhook"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "jwt": []
+          }
+        ]
+      }
+    },
+    "/api/v1/admin/webhooks/{id}/deliveries": {
+      "get": {
+        "tags": [
+          "admin.webhooks"
+        ],
+        "summary": "GET /admin/webhooks/:id/deliveries — 获取投递记录",
+        "operationId": "list_deliveries",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Webhook ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "int64"
+            }
+          },
+          {
+            "name": "page_size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Webhook 投递记录",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_Value"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "jwt": []
+          }
+        ]
+      }
+    },
+    "/api/v1/auth/login": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "operationId": "login",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LoginRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "登录成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_LoginResponseData"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "验证失败或参数错误"
+          },
+          "429": {
+            "description": "触发限流"
+          }
+        }
+      }
+    },
+    "/api/v1/auth/logout": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "operationId": "logout",
+        "responses": {
+          "200": {
+            "description": "登出成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_Value"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/refresh": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "operationId": "refresh_token",
+        "responses": {
+          "200": {
+            "description": "刷新 access_token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_Value"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/register": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "operationId": "register",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RegisterRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "注册成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_LoginResponseData"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/health": {
+      "get": {
+        "tags": [
+          "system"
+        ],
+        "summary": "GET /api/v1/health — 健康检查端点",
+        "description": "用于监控系统检查服务存活状态。无需认证。\n始终返回 200，DB 故障通过 body 表达，避免触发 5xx 告警。\n\n# Response\n```json\n{\n  \"status\": \"ok\",      // \"ok\" | \"degraded\"\n  \"db\": \"ok\"           // \"ok\" | \"error\"\n}\n```\n\n# Example\n```bash\ncurl http://localhost:2000/api/v1/health\n```",
+        "operationId": "health_check",
+        "responses": {
+          "200": {
+            "description": "服务健康状态",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_HealthResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/me": {
+      "get": {
+        "tags": [
+          "user"
+        ],
+        "operationId": "me",
+        "responses": {
+          "200": {
+            "description": "当前用户信息",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_CurrentUser"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "未认证"
+          }
+        },
+        "security": [
+          {
+            "jwt": []
+          }
+        ]
+      }
+    },
+    "/api/v1/setup/initialize": {
+      "post": {
+        "tags": [
+          "setup"
+        ],
+        "operationId": "initialize",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetupInitializeRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "初始化安装",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_SetupInitializeResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/setup/status": {
+      "get": {
+        "tags": [
+          "setup"
+        ],
+        "operationId": "status",
+        "responses": {
+          "200": {
+            "description": "安装状态",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_SetupStatusResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "AdminCommentItem": {
+        "type": "object",
+        "required": [
+          "id",
+          "post_id",
+          "user_id",
+          "username",
+          "display_name",
+          "content",
+          "status",
+          "created_at",
+          "updated_at",
+          "post_title",
+          "post_slug",
+          "post_content_type"
+        ],
+        "properties": {
+          "content": {
+            "type": "string"
+          },
+          "created_at": {
+            "type": "string"
+          },
+          "display_name": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "parent_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "post_content_type": {
+            "$ref": "#/components/schemas/ContentType"
+          },
+          "post_id": {
+            "type": "string"
+          },
+          "post_slug": {
+            "type": "string"
+          },
+          "post_title": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "updated_at": {
+            "type": "string"
+          },
+          "user_id": {
+            "type": "string"
+          },
+          "username": {
+            "type": "string"
+          }
+        }
+      },
+      "AdminPost": {
+        "type": "object",
+        "required": [
+          "id",
+          "author_id",
+          "title",
+          "slug",
+          "content_md",
+          "content_html",
+          "status",
+          "visibility",
+          "allow_comment",
+          "pinned",
+          "content_type",
+          "page_render_mode",
+          "created_at",
+          "updated_at"
+        ],
+        "properties": {
+          "allow_comment": {
+            "type": "boolean"
+          },
+          "author_id": {
+            "type": "string"
+          },
+          "category_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "content_html": {
+            "type": "string"
+          },
+          "content_md": {
+            "type": "string"
+          },
+          "content_type": {
+            "$ref": "#/components/schemas/ContentType"
+          },
+          "cover_media_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "created_at": {
+            "type": "string"
+          },
+          "custom_html_path": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "deleted_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "excerpt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "type": "string"
+          },
+          "page_render_mode": {
+            "type": "string"
+          },
+          "pinned": {
+            "type": "boolean"
+          },
+          "published_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "scheduled_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "slug": {
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/PostStatus"
+          },
+          "title": {
+            "type": "string"
+          },
+          "updated_at": {
+            "type": "string"
+          },
+          "visibility": {
+            "$ref": "#/components/schemas/Visibility"
+          }
+        }
+      },
+      "AdminPostResponse": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/AdminPost"
+          },
+          {
+            "type": "object",
+            "required": [
+              "tags"
+            ],
+            "properties": {
+              "tags": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/Tag"
+                }
+              }
+            }
+          }
+        ]
+      },
+      "ApiKeyListItem": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "key_prefix",
+          "permissions",
+          "created_at"
+        ],
+        "properties": {
+          "created_at": {
+            "type": "string"
+          },
+          "expires_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "type": "string"
+          },
+          "key_prefix": {
+            "type": "string"
+          },
+          "last_used_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "permissions": {
+            "type": "string"
+          }
+        }
+      },
+      "ApiResponse_AdminPostResponse": {
+        "type": "object",
+        "description": "通用 API 响应包装。\n\nutoipa 5 移除了 `#[aliases]` 支持，泛型 `ApiResponse<T>` 通过 `schemas()` 直接注册\n具体实例（如 `ApiResponse<LoginResponseData>`）来生成具名 schema。",
+        "required": [
+          "code",
+          "message",
+          "request_id"
+        ],
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "data": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AdminPost"
+              },
+              {
+                "type": "object",
+                "required": [
+                  "tags"
+                ],
+                "properties": {
+                  "tags": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/components/schemas/Tag"
+                    }
+                  }
+                }
+              }
+            ]
+          },
+          "message": {
+            "type": "string"
+          },
+          "request_id": {
+            "type": "string"
+          }
+        }
+      },
+      "ApiResponse_ApiKeyListItem": {
+        "type": "object",
+        "description": "通用 API 响应包装。\n\nutoipa 5 移除了 `#[aliases]` 支持，泛型 `ApiResponse<T>` 通过 `schemas()` 直接注册\n具体实例（如 `ApiResponse<LoginResponseData>`）来生成具名 schema。",
+        "required": [
+          "code",
+          "message",
+          "request_id"
+        ],
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "data": {
+            "type": "object",
+            "required": [
+              "id",
+              "name",
+              "key_prefix",
+              "permissions",
+              "created_at"
+            ],
+            "properties": {
+              "created_at": {
+                "type": "string"
+              },
+              "expires_at": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "id": {
+                "type": "string"
+              },
+              "key_prefix": {
+                "type": "string"
+              },
+              "last_used_at": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "name": {
+                "type": "string"
+              },
+              "permissions": {
+                "type": "string"
+              }
+            }
+          },
+          "message": {
+            "type": "string"
+          },
+          "request_id": {
+            "type": "string"
+          }
+        }
+      },
+      "ApiResponse_BackupScheduleResponse": {
+        "type": "object",
+        "description": "通用 API 响应包装。\n\nutoipa 5 移除了 `#[aliases]` 支持，泛型 `ApiResponse<T>` 通过 `schemas()` 直接注册\n具体实例（如 `ApiResponse<LoginResponseData>`）来生成具名 schema。",
+        "required": [
+          "code",
+          "message",
+          "request_id"
+        ],
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "data": {
+            "type": "object",
+            "required": [
+              "id",
+              "enabled",
+              "frequency",
+              "hour",
+              "minute",
+              "provider",
+              "created_at",
+              "updated_at"
+            ],
+            "properties": {
+              "created_at": {
+                "type": "string"
+              },
+              "enabled": {
+                "type": "boolean"
+              },
+              "frequency": {
+                "type": "string"
+              },
+              "hour": {
+                "type": "integer",
+                "format": "int32",
+                "minimum": 0
+              },
+              "id": {
+                "type": "string"
+              },
+              "last_run_at": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "minute": {
+                "type": "integer",
+                "format": "int32",
+                "minimum": 0
+              },
+              "next_run_at": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "provider": {
+                "type": "string"
+              },
+              "updated_at": {
+                "type": "string"
+              }
+            }
+          },
+          "message": {
+            "type": "string"
+          },
+          "request_id": {
+            "type": "string"
+          }
+        }
+      },
+      "ApiResponse_CreateApiKeyResponse": {
+        "type": "object",
+        "description": "通用 API 响应包装。\n\nutoipa 5 移除了 `#[aliases]` 支持，泛型 `ApiResponse<T>` 通过 `schemas()` 直接注册\n具体实例（如 `ApiResponse<LoginResponseData>`）来生成具名 schema。",
+        "required": [
+          "code",
+          "message",
+          "request_id"
+        ],
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "data": {
+            "type": "object",
+            "description": "创建后返回的响应，仅此一次展示完整 key 明文",
+            "required": [
+              "id",
+              "name",
+              "key_prefix",
+              "api_key",
+              "permissions",
+              "created_at"
+            ],
+            "properties": {
+              "api_key": {
+                "type": "string"
+              },
+              "created_at": {
+                "type": "string"
+              },
+              "expires_at": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "id": {
+                "type": "string"
+              },
+              "key_prefix": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "permissions": {
+                "type": "string"
+              }
+            }
+          },
+          "message": {
+            "type": "string"
+          },
+          "request_id": {
+            "type": "string"
+          }
+        }
+      },
+      "ApiResponse_CurrentUser": {
+        "type": "object",
+        "description": "通用 API 响应包装。\n\nutoipa 5 移除了 `#[aliases]` 支持，泛型 `ApiResponse<T>` 通过 `schemas()` 直接注册\n具体实例（如 `ApiResponse<LoginResponseData>`）来生成具名 schema。",
+        "required": [
+          "code",
+          "message",
+          "request_id"
+        ],
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "data": {
+            "type": "object",
+            "required": [
+              "id",
+              "username",
+              "email",
+              "display_name",
+              "role",
+              "status",
+              "theme_preference",
+              "language",
+              "created_at",
+              "updated_at"
+            ],
+            "properties": {
+              "avatar_media_id": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "bio": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "created_at": {
+                "type": "string"
+              },
+              "deleted_at": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "display_name": {
+                "type": "string"
+              },
+              "email": {
+                "type": "string"
+              },
+              "id": {
+                "type": "string"
+              },
+              "language": {
+                "type": "string"
+              },
+              "role": {
+                "type": "string"
+              },
+              "status": {
+                "type": "string"
+              },
+              "theme_preference": {
+                "type": "string"
+              },
+              "updated_at": {
+                "type": "string"
+              },
+              "username": {
+                "type": "string"
+              }
+            }
+          },
+          "message": {
+            "type": "string"
+          },
+          "request_id": {
+            "type": "string"
+          }
+        }
+      },
+      "ApiResponse_HealthResponse": {
+        "type": "object",
+        "description": "通用 API 响应包装。\n\nutoipa 5 移除了 `#[aliases]` 支持，泛型 `ApiResponse<T>` 通过 `schemas()` 直接注册\n具体实例（如 `ApiResponse<LoginResponseData>`）来生成具名 schema。",
+        "required": [
+          "code",
+          "message",
+          "request_id"
+        ],
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "data": {
+            "type": "object",
+            "description": "健康检查响应体。\n\n始终返回 200，DB 故障通过 body 中的 `status`/`db` 字段表达，\n避免触发监控系统的 5xx 告警。",
+            "required": [
+              "status",
+              "db"
+            ],
+            "properties": {
+              "db": {
+                "type": "string",
+                "description": "数据库连通性：`\"ok\"` | `\"error\"`"
+              },
+              "status": {
+                "type": "string",
+                "description": "服务整体状态：`\"ok\"` | `\"degraded\"`"
+              }
+            }
+          },
+          "message": {
+            "type": "string"
+          },
+          "request_id": {
+            "type": "string"
+          }
+        }
+      },
+      "ApiResponse_LoginResponseData": {
+        "type": "object",
+        "description": "通用 API 响应包装。\n\nutoipa 5 移除了 `#[aliases]` 支持，泛型 `ApiResponse<T>` 通过 `schemas()` 直接注册\n具体实例（如 `ApiResponse<LoginResponseData>`）来生成具名 schema。",
+        "required": [
+          "code",
+          "message",
+          "request_id"
+        ],
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "data": {
+            "type": "object",
+            "description": "登录/注册响应体：用户信息 + access_token",
+            "required": [
+              "user",
+              "access_token"
+            ],
+            "properties": {
+              "access_token": {
+                "type": "string"
+              },
+              "user": {
+                "$ref": "#/components/schemas/AuthUserInfo"
+              }
+            }
+          },
+          "message": {
+            "type": "string"
+          },
+          "request_id": {
+            "type": "string"
+          }
+        }
+      },
+      "ApiResponse_MediaCategory": {
+        "type": "object",
+        "description": "通用 API 响应包装。\n\nutoipa 5 移除了 `#[aliases]` 支持，泛型 `ApiResponse<T>` 通过 `schemas()` 直接注册\n具体实例（如 `ApiResponse<LoginResponseData>`）来生成具名 schema。",
+        "required": [
+          "code",
+          "message",
+          "request_id"
+        ],
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "data": {
+            "type": "object",
+            "required": [
+              "id",
+              "name",
+              "slug",
+              "sort_order",
+              "created_at",
+              "updated_at"
+            ],
+            "properties": {
+              "color": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "created_at": {
+                "type": "string"
+              },
+              "deleted_at": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "description": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "icon": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "slug": {
+                "type": "string"
+              },
+              "sort_order": {
+                "type": "integer",
+                "format": "int64"
+              },
+              "updated_at": {
+                "type": "string"
+              }
+            }
+          },
+          "message": {
+            "type": "string"
+          },
+          "request_id": {
+            "type": "string"
+          }
+        }
+      },
+      "ApiResponse_MediaItem": {
+        "type": "object",
+        "description": "通用 API 响应包装。\n\nutoipa 5 移除了 `#[aliases]` 支持，泛型 `ApiResponse<T>` 通过 `schemas()` 直接注册\n具体实例（如 `ApiResponse<LoginResponseData>`）来生成具名 schema。",
+        "required": [
+          "code",
+          "message",
+          "request_id"
+        ],
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "data": {
+            "type": "object",
+            "required": [
+              "id",
+              "uploader_id",
+              "kind",
+              "mime_type",
+              "original_name",
+              "stored_name",
+              "storage_path",
+              "public_url",
+              "size_bytes",
+              "created_at",
+              "updated_at",
+              "conversion_status",
+              "conversion_retries"
+            ],
+            "properties": {
+              "alt_text": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "category": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "文件分类，可为 null"
+              },
+              "conversion_error": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "转换失败时的错误信息"
+              },
+              "conversion_retries": {
+                "type": "integer",
+                "format": "int64",
+                "description": "转换重试次数"
+              },
+              "conversion_status": {
+                "type": "string",
+                "description": "转换状态：''(旧数据不转换) | 'pending' | 'converted' | 'failed'"
+              },
+              "created_at": {
+                "type": "string"
+              },
+              "deleted_at": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "duration_seconds": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "format": "int64"
+              },
+              "height": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "format": "int64"
+              },
+              "id": {
+                "type": "string"
+              },
+              "kind": {
+                "type": "string"
+              },
+              "mime_type": {
+                "type": "string"
+              },
+              "original_name": {
+                "type": "string"
+              },
+              "public_url": {
+                "type": "string"
+              },
+              "size_bytes": {
+                "type": "integer",
+                "format": "int64"
+              },
+              "storage_path": {
+                "type": "string"
+              },
+              "stored_name": {
+                "type": "string"
+              },
+              "updated_at": {
+                "type": "string"
+              },
+              "uploader_id": {
+                "type": "string"
+              },
+              "width": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "format": "int64"
+              }
+            }
+          },
+          "message": {
+            "type": "string"
+          },
+          "request_id": {
+            "type": "string"
+          }
+        }
+      },
+      "ApiResponse_PaginatedResponse_AdminCommentItem": {
+        "type": "object",
+        "description": "通用 API 响应包装。\n\nutoipa 5 移除了 `#[aliases]` 支持，泛型 `ApiResponse<T>` 通过 `schemas()` 直接注册\n具体实例（如 `ApiResponse<LoginResponseData>`）来生成具名 schema。",
+        "required": [
+          "code",
+          "message",
+          "request_id"
+        ],
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "data": {
+            "type": "object",
+            "required": [
+              "items",
+              "pagination"
+            ],
+            "properties": {
+              "items": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "id",
+                    "post_id",
+                    "user_id",
+                    "username",
+                    "display_name",
+                    "content",
+                    "status",
+                    "created_at",
+                    "updated_at",
+                    "post_title",
+                    "post_slug",
+                    "post_content_type"
+                  ],
+                  "properties": {
+                    "content": {
+                      "type": "string"
+                    },
+                    "created_at": {
+                      "type": "string"
+                    },
+                    "display_name": {
+                      "type": "string"
+                    },
+                    "id": {
+                      "type": "string"
+                    },
+                    "parent_id": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "post_content_type": {
+                      "$ref": "#/components/schemas/ContentType"
+                    },
+                    "post_id": {
+                      "type": "string"
+                    },
+                    "post_slug": {
+                      "type": "string"
+                    },
+                    "post_title": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "string"
+                    },
+                    "updated_at": {
+                      "type": "string"
+                    },
+                    "user_id": {
+                      "type": "string"
+                    },
+                    "username": {
+                      "type": "string"
+                    }
+                  }
+                }
+              },
+              "pagination": {
+                "$ref": "#/components/schemas/PaginationMeta"
+              }
+            }
+          },
+          "message": {
+            "type": "string"
+          },
+          "request_id": {
+            "type": "string"
+          }
+        }
+      },
+      "ApiResponse_PaginatedResponse_AdminPostResponse": {
+        "type": "object",
+        "description": "通用 API 响应包装。\n\nutoipa 5 移除了 `#[aliases]` 支持，泛型 `ApiResponse<T>` 通过 `schemas()` 直接注册\n具体实例（如 `ApiResponse<LoginResponseData>`）来生成具名 schema。",
+        "required": [
+          "code",
+          "message",
+          "request_id"
+        ],
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "data": {
+            "type": "object",
+            "required": [
+              "items",
+              "pagination"
+            ],
+            "properties": {
+              "items": {
+                "type": "array",
+                "items": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/AdminPost"
+                    },
+                    {
+                      "type": "object",
+                      "required": [
+                        "tags"
+                      ],
+                      "properties": {
+                        "tags": {
+                          "type": "array",
+                          "items": {
+                            "$ref": "#/components/schemas/Tag"
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              },
+              "pagination": {
+                "$ref": "#/components/schemas/PaginationMeta"
+              }
+            }
+          },
+          "message": {
+            "type": "string"
+          },
+          "request_id": {
+            "type": "string"
+          }
+        }
+      },
+      "ApiResponse_PaginatedResponse_MediaItem": {
+        "type": "object",
+        "description": "通用 API 响应包装。\n\nutoipa 5 移除了 `#[aliases]` 支持，泛型 `ApiResponse<T>` 通过 `schemas()` 直接注册\n具体实例（如 `ApiResponse<LoginResponseData>`）来生成具名 schema。",
+        "required": [
+          "code",
+          "message",
+          "request_id"
+        ],
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "data": {
+            "type": "object",
+            "required": [
+              "items",
+              "pagination"
+            ],
+            "properties": {
+              "items": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "id",
+                    "uploader_id",
+                    "kind",
+                    "mime_type",
+                    "original_name",
+                    "stored_name",
+                    "storage_path",
+                    "public_url",
+                    "size_bytes",
+                    "created_at",
+                    "updated_at",
+                    "conversion_status",
+                    "conversion_retries"
+                  ],
+                  "properties": {
+                    "alt_text": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "category": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "description": "文件分类，可为 null"
+                    },
+                    "conversion_error": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "description": "转换失败时的错误信息"
+                    },
+                    "conversion_retries": {
+                      "type": "integer",
+                      "format": "int64",
+                      "description": "转换重试次数"
+                    },
+                    "conversion_status": {
+                      "type": "string",
+                      "description": "转换状态：''(旧数据不转换) | 'pending' | 'converted' | 'failed'"
+                    },
+                    "created_at": {
+                      "type": "string"
+                    },
+                    "deleted_at": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "duration_seconds": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ],
+                      "format": "int64"
+                    },
+                    "height": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ],
+                      "format": "int64"
+                    },
+                    "id": {
+                      "type": "string"
+                    },
+                    "kind": {
+                      "type": "string"
+                    },
+                    "mime_type": {
+                      "type": "string"
+                    },
+                    "original_name": {
+                      "type": "string"
+                    },
+                    "public_url": {
+                      "type": "string"
+                    },
+                    "size_bytes": {
+                      "type": "integer",
+                      "format": "int64"
+                    },
+                    "storage_path": {
+                      "type": "string"
+                    },
+                    "stored_name": {
+                      "type": "string"
+                    },
+                    "updated_at": {
+                      "type": "string"
+                    },
+                    "uploader_id": {
+                      "type": "string"
+                    },
+                    "width": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ],
+                      "format": "int64"
+                    }
+                  }
+                }
+              },
+              "pagination": {
+                "$ref": "#/components/schemas/PaginationMeta"
+              }
+            }
+          },
+          "message": {
+            "type": "string"
+          },
+          "request_id": {
+            "type": "string"
+          }
+        }
+      },
+      "ApiResponse_Revision": {
+        "type": "object",
+        "description": "通用 API 响应包装。\n\nutoipa 5 移除了 `#[aliases]` 支持，泛型 `ApiResponse<T>` 通过 `schemas()` 直接注册\n具体实例（如 `ApiResponse<LoginResponseData>`）来生成具名 schema。",
+        "required": [
+          "code",
+          "message",
+          "request_id"
+        ],
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "data": {
+            "type": "object",
+            "description": "修订快照（含完整正文，仅详情接口返回）",
+            "required": [
+              "id",
+              "post_id",
+              "title",
+              "content_md",
+              "content_html",
+              "author_id",
+              "revision_number",
+              "created_at"
+            ],
+            "properties": {
+              "author_id": {
+                "type": "string"
+              },
+              "content_html": {
+                "type": "string"
+              },
+              "content_md": {
+                "type": "string"
+              },
+              "created_at": {
+                "type": "string"
+              },
+              "id": {
+                "type": "string"
+              },
+              "post_id": {
+                "type": "string"
+              },
+              "revision_number": {
+                "type": "integer",
+                "format": "int64"
+              },
+              "title": {
+                "type": "string"
+              }
+            }
+          },
+          "message": {
+            "type": "string"
+          },
+          "request_id": {
+            "type": "string"
+          }
+        }
+      },
+      "ApiResponse_SetupInitializeResponse": {
+        "type": "object",
+        "description": "通用 API 响应包装。\n\nutoipa 5 移除了 `#[aliases]` 支持，泛型 `ApiResponse<T>` 通过 `schemas()` 直接注册\n具体实例（如 `ApiResponse<LoginResponseData>`）来生成具名 schema。",
+        "required": [
+          "code",
+          "message",
+          "request_id"
+        ],
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "data": {
+            "type": "object",
+            "required": [
+              "token",
+              "redirect_to"
+            ],
+            "properties": {
+              "redirect_to": {
+                "type": "string"
+              },
+              "token": {
+                "type": "string"
+              }
+            }
+          },
+          "message": {
+            "type": "string"
+          },
+          "request_id": {
+            "type": "string"
+          }
+        }
+      },
+      "ApiResponse_SetupStatusResponse": {
+        "type": "object",
+        "description": "通用 API 响应包装。\n\nutoipa 5 移除了 `#[aliases]` 支持，泛型 `ApiResponse<T>` 通过 `schemas()` 直接注册\n具体实例（如 `ApiResponse<LoginResponseData>`）来生成具名 schema。",
+        "required": [
+          "code",
+          "message",
+          "request_id"
+        ],
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "data": {
+            "type": "object",
+            "required": [
+              "installed",
+              "stage",
+              "site_title",
+              "site_description",
+              "site_url",
+              "admin_url",
+              "allow_register"
+            ],
+            "properties": {
+              "admin_url": {
+                "type": "string"
+              },
+              "allow_register": {
+                "type": "boolean"
+              },
+              "installed": {
+                "type": "boolean"
+              },
+              "site_description": {
+                "type": "string"
+              },
+              "site_title": {
+                "type": "string"
+              },
+              "site_url": {
+                "type": "string"
+              },
+              "stage": {
+                "$ref": "#/components/schemas/SetupStage"
+              }
+            }
+          },
+          "message": {
+            "type": "string"
+          },
+          "request_id": {
+            "type": "string"
+          }
+        }
+      },
+      "ApiResponse_ThemeDetailResponse": {
+        "type": "object",
+        "description": "通用 API 响应包装。\n\nutoipa 5 移除了 `#[aliases]` 支持，泛型 `ApiResponse<T>` 通过 `schemas()` 直接注册\n具体实例（如 `ApiResponse<LoginResponseData>`）来生成具名 schema。",
+        "required": [
+          "code",
+          "message",
+          "request_id"
+        ],
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "data": {
+            "type": "object",
+            "description": "主题详情响应（包含 manifest + 当前配置 + schema）",
+            "required": [
+              "manifest",
+              "config",
+              "schema"
+            ],
+            "properties": {
+              "config": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "object"
+                },
+                "propertyNames": {
+                  "type": "string"
+                }
+              },
+              "manifest": {
+                "$ref": "#/components/schemas/ThemeManifest"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/HashMap"
+              }
+            }
+          },
+          "message": {
+            "type": "string"
+          },
+          "request_id": {
+            "type": "string"
+          }
+        }
+      },
+      "ApiResponse_Value": {
+        "type": "object",
+        "description": "通用 API 响应包装。\n\nutoipa 5 移除了 `#[aliases]` 支持，泛型 `ApiResponse<T>` 通过 `schemas()` 直接注册\n具体实例（如 `ApiResponse<LoginResponseData>`）来生成具名 schema。",
+        "required": [
+          "code",
+          "message",
+          "request_id"
+        ],
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "data": {},
+          "message": {
+            "type": "string"
+          },
+          "request_id": {
+            "type": "string"
+          }
+        }
+      },
+      "ApiResponse_Vec_ApiKeyListItem": {
+        "type": "object",
+        "description": "通用 API 响应包装。\n\nutoipa 5 移除了 `#[aliases]` 支持，泛型 `ApiResponse<T>` 通过 `schemas()` 直接注册\n具体实例（如 `ApiResponse<LoginResponseData>`）来生成具名 schema。",
+        "required": [
+          "code",
+          "message",
+          "request_id"
+        ],
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "name",
+                "key_prefix",
+                "permissions",
+                "created_at"
+              ],
+              "properties": {
+                "created_at": {
+                  "type": "string"
+                },
+                "expires_at": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "id": {
+                  "type": "string"
+                },
+                "key_prefix": {
+                  "type": "string"
+                },
+                "last_used_at": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "name": {
+                  "type": "string"
+                },
+                "permissions": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "message": {
+            "type": "string"
+          },
+          "request_id": {
+            "type": "string"
+          }
+        }
+      },
+      "ApiResponse_Vec_BackupListResponse": {
+        "type": "object",
+        "description": "通用 API 响应包装。\n\nutoipa 5 移除了 `#[aliases]` 支持，泛型 `ApiResponse<T>` 通过 `schemas()` 直接注册\n具体实例（如 `ApiResponse<LoginResponseData>`）来生成具名 schema。",
+        "required": [
+          "code",
+          "message",
+          "request_id"
+        ],
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "created_at",
+                "size",
+                "provider",
+                "status"
+              ],
+              "properties": {
+                "created_at": {
+                  "type": "string"
+                },
+                "error_message": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "id": {
+                  "type": "string"
+                },
+                "provider": {
+                  "type": "string"
+                },
+                "size": {
+                  "type": "integer",
+                  "format": "int64"
+                },
+                "status": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "message": {
+            "type": "string"
+          },
+          "request_id": {
+            "type": "string"
+          }
+        }
+      },
+      "ApiResponse_Vec_MediaCategory": {
+        "type": "object",
+        "description": "通用 API 响应包装。\n\nutoipa 5 移除了 `#[aliases]` 支持，泛型 `ApiResponse<T>` 通过 `schemas()` 直接注册\n具体实例（如 `ApiResponse<LoginResponseData>`）来生成具名 schema。",
+        "required": [
+          "code",
+          "message",
+          "request_id"
+        ],
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "name",
+                "slug",
+                "sort_order",
+                "created_at",
+                "updated_at"
+              ],
+              "properties": {
+                "color": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "created_at": {
+                  "type": "string"
+                },
+                "deleted_at": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "description": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "icon": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "slug": {
+                  "type": "string"
+                },
+                "sort_order": {
+                  "type": "integer",
+                  "format": "int64"
+                },
+                "updated_at": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "message": {
+            "type": "string"
+          },
+          "request_id": {
+            "type": "string"
+          }
+        }
+      },
+      "ApiResponse_Vec_RestoreProgressResponse": {
+        "type": "object",
+        "description": "通用 API 响应包装。\n\nutoipa 5 移除了 `#[aliases]` 支持，泛型 `ApiResponse<T>` 通过 `schemas()` 直接注册\n具体实例（如 `ApiResponse<LoginResponseData>`）来生成具名 schema。",
+        "required": [
+          "code",
+          "message",
+          "request_id"
+        ],
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "step",
+                "status",
+                "message"
+              ],
+              "properties": {
+                "message": {
+                  "type": "string"
+                },
+                "status": {
+                  "type": "string"
+                },
+                "step": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "message": {
+            "type": "string"
+          },
+          "request_id": {
+            "type": "string"
+          }
+        }
+      },
+      "ApiResponse_Vec_RevisionSummary": {
+        "type": "object",
+        "description": "通用 API 响应包装。\n\nutoipa 5 移除了 `#[aliases]` 支持，泛型 `ApiResponse<T>` 通过 `schemas()` 直接注册\n具体实例（如 `ApiResponse<LoginResponseData>`）来生成具名 schema。",
+        "required": [
+          "code",
+          "message",
+          "request_id"
+        ],
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "description": "修订列表项（不含正文全文，避免列表接口一次性加载 10 × 25KB）",
+              "required": [
+                "id",
+                "revision_number",
+                "title",
+                "author_id",
+                "created_at",
+                "content_md_length",
+                "content_html_length"
+              ],
+              "properties": {
+                "author_id": {
+                  "type": "string"
+                },
+                "content_html_length": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "content_md_length": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "created_at": {
+                  "type": "string"
+                },
+                "id": {
+                  "type": "string"
+                },
+                "revision_number": {
+                  "type": "integer",
+                  "format": "int64"
+                },
+                "title": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "message": {
+            "type": "string"
+          },
+          "request_id": {
+            "type": "string"
+          }
+        }
+      },
+      "ApiResponse_Vec_SettingItem": {
+        "type": "object",
+        "description": "通用 API 响应包装。\n\nutoipa 5 移除了 `#[aliases]` 支持，泛型 `ApiResponse<T>` 通过 `schemas()` 直接注册\n具体实例（如 `ApiResponse<LoginResponseData>`）来生成具名 schema。",
+        "required": [
+          "code",
+          "message",
+          "request_id"
+        ],
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "key",
+                "value"
+              ],
+              "properties": {
+                "key": {
+                  "type": "string"
+                },
+                "value": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "message": {
+            "type": "string"
+          },
+          "request_id": {
+            "type": "string"
+          }
+        }
+      },
+      "ApiResponse_Vec_ThemeSummary": {
+        "type": "object",
+        "description": "通用 API 响应包装。\n\nutoipa 5 移除了 `#[aliases]` 支持，泛型 `ApiResponse<T>` 通过 `schemas()` 直接注册\n具体实例（如 `ApiResponse<LoginResponseData>`）来生成具名 schema。",
+        "required": [
+          "code",
+          "message",
+          "request_id"
+        ],
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "description": "主题摘要（后台展示）",
+              "required": [
+                "active",
+                "manifest"
+              ],
+              "properties": {
+                "active": {
+                  "type": "boolean"
+                },
+                "manifest": {
+                  "$ref": "#/components/schemas/ThemeManifest"
+                }
+              }
+            }
+          },
+          "message": {
+            "type": "string"
+          },
+          "request_id": {
+            "type": "string"
+          }
+        }
+      },
+      "ApiResponse_Vec_TrashItem": {
+        "type": "object",
+        "description": "通用 API 响应包装。\n\nutoipa 5 移除了 `#[aliases]` 支持，泛型 `ApiResponse<T>` 通过 `schemas()` 直接注册\n具体实例（如 `ApiResponse<LoginResponseData>`）来生成具名 schema。",
+        "required": [
+          "code",
+          "message",
+          "request_id"
+        ],
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "description": "回收站中的统一条目，跨表聚合",
+              "required": [
+                "id",
+                "item_type",
+                "name",
+                "deleted_at",
+                "expires_in_days"
+              ],
+              "properties": {
+                "deleted_at": {
+                  "type": "string",
+                  "description": "删除时间"
+                },
+                "expires_in_days": {
+                  "type": "integer",
+                  "format": "int64",
+                  "description": "距离自动永久删除还剩几天（负数表示已过期）"
+                },
+                "id": {
+                  "type": "string"
+                },
+                "item_type": {
+                  "type": "string",
+                  "description": "条目类型：post / category / tag / media / media_category"
+                },
+                "name": {
+                  "type": "string",
+                  "description": "显示名称（标题或名称）"
+                },
+                "subtitle": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "附加描述（slug / 文件名等）"
+                }
+              }
+            }
+          },
+          "message": {
+            "type": "string"
+          },
+          "request_id": {
+            "type": "string"
+          }
+        }
+      },
+      "ApiResponse_Vec_Webhook": {
+        "type": "object",
+        "description": "通用 API 响应包装。\n\nutoipa 5 移除了 `#[aliases]` 支持，泛型 `ApiResponse<T>` 通过 `schemas()` 直接注册\n具体实例（如 `ApiResponse<LoginResponseData>`）来生成具名 schema。",
+        "required": [
+          "code",
+          "message",
+          "request_id"
+        ],
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "description": "Webhook 配置",
+              "required": [
+                "id",
+                "name",
+                "url",
+                "events",
+                "enabled",
+                "retry_count",
+                "max_retries",
+                "created_at",
+                "updated_at"
+              ],
+              "properties": {
+                "created_at": {
+                  "type": "string"
+                },
+                "enabled": {
+                  "type": "integer",
+                  "format": "int64"
+                },
+                "events": {
+                  "type": "string"
+                },
+                "id": {
+                  "type": "string"
+                },
+                "last_error": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "last_triggered_at": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "max_retries": {
+                  "type": "integer",
+                  "format": "int64"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "retry_count": {
+                  "type": "integer",
+                  "format": "int64"
+                },
+                "secret": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "updated_at": {
+                  "type": "string"
+                },
+                "url": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "message": {
+            "type": "string"
+          },
+          "request_id": {
+            "type": "string"
+          }
+        }
+      },
+      "ApiResponse_Webhook": {
+        "type": "object",
+        "description": "通用 API 响应包装。\n\nutoipa 5 移除了 `#[aliases]` 支持，泛型 `ApiResponse<T>` 通过 `schemas()` 直接注册\n具体实例（如 `ApiResponse<LoginResponseData>`）来生成具名 schema。",
+        "required": [
+          "code",
+          "message",
+          "request_id"
+        ],
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "data": {
+            "type": "object",
+            "description": "Webhook 配置",
+            "required": [
+              "id",
+              "name",
+              "url",
+              "events",
+              "enabled",
+              "retry_count",
+              "max_retries",
+              "created_at",
+              "updated_at"
+            ],
+            "properties": {
+              "created_at": {
+                "type": "string"
+              },
+              "enabled": {
+                "type": "integer",
+                "format": "int64"
+              },
+              "events": {
+                "type": "string"
+              },
+              "id": {
+                "type": "string"
+              },
+              "last_error": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "last_triggered_at": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "max_retries": {
+                "type": "integer",
+                "format": "int64"
+              },
+              "name": {
+                "type": "string"
+              },
+              "retry_count": {
+                "type": "integer",
+                "format": "int64"
+              },
+              "secret": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "updated_at": {
+                "type": "string"
+              },
+              "url": {
+                "type": "string"
+              }
+            }
+          },
+          "message": {
+            "type": "string"
+          },
+          "request_id": {
+            "type": "string"
+          }
+        }
+      },
+      "AuthUserInfo": {
+        "type": "object",
+        "description": "登录/注册响应中返回的用户摘要信息",
+        "required": [
+          "id",
+          "username",
+          "role"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "role": {
+            "$ref": "#/components/schemas/Role"
+          },
+          "username": {
+            "type": "string"
+          }
+        }
+      },
+      "BackupListResponse": {
+        "type": "object",
+        "required": [
+          "id",
+          "created_at",
+          "size",
+          "provider",
+          "status"
+        ],
+        "properties": {
+          "created_at": {
+            "type": "string"
+          },
+          "error_message": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "type": "string"
+          },
+          "provider": {
+            "type": "string"
+          },
+          "size": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "status": {
+            "type": "string"
+          }
+        }
+      },
+      "BackupScheduleRequest": {
+        "type": "object",
+        "required": [
+          "enabled",
+          "frequency",
+          "hour",
+          "minute",
+          "provider"
+        ],
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "frequency": {
+            "type": "string"
+          },
+          "hour": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "minute": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "provider": {
+            "type": "string"
+          }
+        }
+      },
+      "BackupScheduleResponse": {
+        "type": "object",
+        "required": [
+          "id",
+          "enabled",
+          "frequency",
+          "hour",
+          "minute",
+          "provider",
+          "created_at",
+          "updated_at"
+        ],
+        "properties": {
+          "created_at": {
+            "type": "string"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "frequency": {
+            "type": "string"
+          },
+          "hour": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "id": {
+            "type": "string"
+          },
+          "last_run_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "minute": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "next_run_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "provider": {
+            "type": "string"
+          },
+          "updated_at": {
+            "type": "string"
+          }
+        }
+      },
+      "BatchUpdateSettingsRequest": {
+        "type": "object",
+        "required": [
+          "settings"
+        ],
+        "properties": {
+          "settings": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "propertyNames": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "Category": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "slug",
+          "created_at",
+          "updated_at",
+          "sort_order"
+        ],
+        "properties": {
+          "created_at": {
+            "type": "string"
+          },
+          "deleted_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "parent_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "slug": {
+            "type": "string"
+          },
+          "sort_order": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "updated_at": {
+            "type": "string"
+          }
+        }
+      },
+      "CommentItem": {
+        "type": "object",
+        "required": [
+          "id",
+          "post_id",
+          "user_id",
+          "username",
+          "display_name",
+          "content",
+          "status",
+          "created_at",
+          "updated_at"
+        ],
+        "properties": {
+          "content": {
+            "type": "string"
+          },
+          "created_at": {
+            "type": "string"
+          },
+          "display_name": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "parent_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "post_id": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "updated_at": {
+            "type": "string"
+          },
+          "user_id": {
+            "type": "string"
+          },
+          "username": {
+            "type": "string"
+          }
+        }
+      },
+      "ContentType": {
+        "type": "string",
+        "description": "内容类型。\n\n## 序列化\nJSON 格式为 `\"post\"` / `\"page\"`。",
+        "enum": [
+          "post",
+          "page"
+        ]
+      },
+      "CreateApiKeyRequest": {
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "properties": {
+          "expires_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "ISO 8601 格式的过期时间，例如 \"2026-12-31T23:59:59Z\"，None 表示永不过期"
+          },
+          "name": {
+            "type": "string"
+          },
+          "permissions": {
+            "type": "string",
+            "description": "API Key 权限：`\"read_only\"` 或 `\"read_write\"`，默认为 `\"read_only\"`"
+          }
+        }
+      },
+      "CreateApiKeyResponse": {
+        "type": "object",
+        "description": "创建后返回的响应，仅此一次展示完整 key 明文",
+        "required": [
+          "id",
+          "name",
+          "key_prefix",
+          "api_key",
+          "permissions",
+          "created_at"
+        ],
+        "properties": {
+          "api_key": {
+            "type": "string"
+          },
+          "created_at": {
+            "type": "string"
+          },
+          "expires_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "type": "string"
+          },
+          "key_prefix": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "permissions": {
+            "type": "string"
+          }
+        }
+      },
+      "CreateBackupRequest": {
+        "type": "object",
+        "required": [
+          "provider"
+        ],
+        "properties": {
+          "provider": {
+            "type": "string"
+          }
+        }
+      },
+      "CreateCategoryRequest": {
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "properties": {
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "parent_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "slug": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "sort_order": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          }
+        }
+      },
+      "CreateCommentRequest": {
+        "type": "object",
+        "required": [
+          "content"
+        ],
+        "properties": {
+          "content": {
+            "type": "string"
+          },
+          "parent_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "CreateMediaCategoryRequest": {
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "properties": {
+          "color": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "icon": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "slug": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "sort_order": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          }
+        }
+      },
+      "CreatePostRequest": {
+        "type": "object",
+        "required": [
+          "title"
+        ],
+        "properties": {
+          "allow_comment": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "category_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "content_html": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "content_md": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "content_type": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ContentType"
+              }
+            ]
+          },
+          "cover_media_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "custom_html_path": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "excerpt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "page_render_mode": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "pinned": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "scheduled_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "slug": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/PostStatus"
+              }
+            ]
+          },
+          "tag_ids": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "title": {
+            "type": "string"
+          },
+          "visibility": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/Visibility"
+              }
+            ]
+          }
+        }
+      },
+      "CreateTagRequest": {
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "slug": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "CreateWebhookRequest": {
+        "type": "object",
+        "description": "创建 Webhook 请求",
+        "required": [
+          "name",
+          "url"
+        ],
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "events": {
+            "type": "string"
+          },
+          "max_retries": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "name": {
+            "type": "string"
+          },
+          "secret": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "url": {
+            "type": "string"
+          }
+        }
+      },
+      "CurrentUser": {
+        "type": "object",
+        "required": [
+          "id",
+          "username",
+          "email",
+          "display_name",
+          "role",
+          "status",
+          "theme_preference",
+          "language",
+          "created_at",
+          "updated_at"
+        ],
+        "properties": {
+          "avatar_media_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "bio": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "created_at": {
+            "type": "string"
+          },
+          "deleted_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "display_name": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "language": {
+            "type": "string"
+          },
+          "role": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "theme_preference": {
+            "type": "string"
+          },
+          "updated_at": {
+            "type": "string"
+          },
+          "username": {
+            "type": "string"
+          }
+        }
+      },
+      "HashMap": {
+        "type": "object",
+        "additionalProperties": {
+          "oneOf": [
+            {
+              "type": "object",
+              "required": [
+                "label",
+                "type"
+              ],
+              "properties": {
+                "default": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "label": {
+                  "type": "string"
+                },
+                "type": {
+                  "type": "string",
+                  "enum": [
+                    "text"
+                  ]
+                }
+              }
+            },
+            {
+              "type": "object",
+              "required": [
+                "label",
+                "type"
+              ],
+              "properties": {
+                "default": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "label": {
+                  "type": "string"
+                },
+                "type": {
+                  "type": "string",
+                  "enum": [
+                    "color"
+                  ]
+                }
+              }
+            },
+            {
+              "type": "object",
+              "required": [
+                "label",
+                "options",
+                "type"
+              ],
+              "properties": {
+                "default": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "label": {
+                  "type": "string"
+                },
+                "options": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/SelectOption"
+                  }
+                },
+                "type": {
+                  "type": "string",
+                  "enum": [
+                    "select"
+                  ]
+                }
+              }
+            },
+            {
+              "type": "object",
+              "required": [
+                "label",
+                "type"
+              ],
+              "properties": {
+                "default": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "format": "int32"
+                },
+                "label": {
+                  "type": "string"
+                },
+                "type": {
+                  "type": "string",
+                  "enum": [
+                    "number"
+                  ]
+                }
+              }
+            }
+          ],
+          "description": "主题配置字段定义"
+        },
+        "propertyNames": {
+          "type": "string"
+        }
+      },
+      "HealthResponse": {
+        "type": "object",
+        "description": "健康检查响应体。\n\n始终返回 200，DB 故障通过 body 中的 `status`/`db` 字段表达，\n避免触发监控系统的 5xx 告警。",
+        "required": [
+          "status",
+          "db"
+        ],
+        "properties": {
+          "db": {
+            "type": "string",
+            "description": "数据库连通性：`\"ok\"` | `\"error\"`"
+          },
+          "status": {
+            "type": "string",
+            "description": "服务整体状态：`\"ok\"` | `\"degraded\"`"
+          }
+        }
+      },
+      "LoginRequest": {
+        "type": "object",
+        "required": [
+          "login",
+          "password"
+        ],
+        "properties": {
+          "login": {
+            "type": "string"
+          },
+          "password": {
+            "type": "string"
+          },
+          "remember_me": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "turnstile_token": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Cloudflare Turnstile token（前端 widget 回调产生的 token，为空则跳过验证）"
+          }
+        }
+      },
+      "LoginResponseData": {
+        "type": "object",
+        "description": "登录/注册响应体：用户信息 + access_token",
+        "required": [
+          "user",
+          "access_token"
+        ],
+        "properties": {
+          "access_token": {
+            "type": "string"
+          },
+          "user": {
+            "$ref": "#/components/schemas/AuthUserInfo"
+          }
+        }
+      },
+      "MediaCategory": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "slug",
+          "sort_order",
+          "created_at",
+          "updated_at"
+        ],
+        "properties": {
+          "color": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "created_at": {
+            "type": "string"
+          },
+          "deleted_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "icon": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "slug": {
+            "type": "string"
+          },
+          "sort_order": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "updated_at": {
+            "type": "string"
+          }
+        }
+      },
+      "MediaItem": {
+        "type": "object",
+        "required": [
+          "id",
+          "uploader_id",
+          "kind",
+          "mime_type",
+          "original_name",
+          "stored_name",
+          "storage_path",
+          "public_url",
+          "size_bytes",
+          "created_at",
+          "updated_at",
+          "conversion_status",
+          "conversion_retries"
+        ],
+        "properties": {
+          "alt_text": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "category": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "文件分类，可为 null"
+          },
+          "conversion_error": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "转换失败时的错误信息"
+          },
+          "conversion_retries": {
+            "type": "integer",
+            "format": "int64",
+            "description": "转换重试次数"
+          },
+          "conversion_status": {
+            "type": "string",
+            "description": "转换状态：''(旧数据不转换) | 'pending' | 'converted' | 'failed'"
+          },
+          "created_at": {
+            "type": "string"
+          },
+          "deleted_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "duration_seconds": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "height": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "mime_type": {
+            "type": "string"
+          },
+          "original_name": {
+            "type": "string"
+          },
+          "public_url": {
+            "type": "string"
+          },
+          "size_bytes": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "storage_path": {
+            "type": "string"
+          },
+          "stored_name": {
+            "type": "string"
+          },
+          "updated_at": {
+            "type": "string"
+          },
+          "uploader_id": {
+            "type": "string"
+          },
+          "width": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          }
+        }
+      },
+      "PaginatedResponse_AdminCommentItem": {
+        "type": "object",
+        "required": [
+          "items",
+          "pagination"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "post_id",
+                "user_id",
+                "username",
+                "display_name",
+                "content",
+                "status",
+                "created_at",
+                "updated_at",
+                "post_title",
+                "post_slug",
+                "post_content_type"
+              ],
+              "properties": {
+                "content": {
+                  "type": "string"
+                },
+                "created_at": {
+                  "type": "string"
+                },
+                "display_name": {
+                  "type": "string"
+                },
+                "id": {
+                  "type": "string"
+                },
+                "parent_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "post_content_type": {
+                  "$ref": "#/components/schemas/ContentType"
+                },
+                "post_id": {
+                  "type": "string"
+                },
+                "post_slug": {
+                  "type": "string"
+                },
+                "post_title": {
+                  "type": "string"
+                },
+                "status": {
+                  "type": "string"
+                },
+                "updated_at": {
+                  "type": "string"
+                },
+                "user_id": {
+                  "type": "string"
+                },
+                "username": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "pagination": {
+            "$ref": "#/components/schemas/PaginationMeta"
+          }
+        }
+      },
+      "PaginatedResponse_AdminPostResponse": {
+        "type": "object",
+        "required": [
+          "items",
+          "pagination"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "allOf": [
+                {
+                  "$ref": "#/components/schemas/AdminPost"
+                },
+                {
+                  "type": "object",
+                  "required": [
+                    "tags"
+                  ],
+                  "properties": {
+                    "tags": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Tag"
+                      }
+                    }
+                  }
+                }
+              ]
+            }
+          },
+          "pagination": {
+            "$ref": "#/components/schemas/PaginationMeta"
+          }
+        }
+      },
+      "PaginatedResponse_MediaItem": {
+        "type": "object",
+        "required": [
+          "items",
+          "pagination"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "uploader_id",
+                "kind",
+                "mime_type",
+                "original_name",
+                "stored_name",
+                "storage_path",
+                "public_url",
+                "size_bytes",
+                "created_at",
+                "updated_at",
+                "conversion_status",
+                "conversion_retries"
+              ],
+              "properties": {
+                "alt_text": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "category": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "文件分类，可为 null"
+                },
+                "conversion_error": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "转换失败时的错误信息"
+                },
+                "conversion_retries": {
+                  "type": "integer",
+                  "format": "int64",
+                  "description": "转换重试次数"
+                },
+                "conversion_status": {
+                  "type": "string",
+                  "description": "转换状态：''(旧数据不转换) | 'pending' | 'converted' | 'failed'"
+                },
+                "created_at": {
+                  "type": "string"
+                },
+                "deleted_at": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "duration_seconds": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "format": "int64"
+                },
+                "height": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "format": "int64"
+                },
+                "id": {
+                  "type": "string"
+                },
+                "kind": {
+                  "type": "string"
+                },
+                "mime_type": {
+                  "type": "string"
+                },
+                "original_name": {
+                  "type": "string"
+                },
+                "public_url": {
+                  "type": "string"
+                },
+                "size_bytes": {
+                  "type": "integer",
+                  "format": "int64"
+                },
+                "storage_path": {
+                  "type": "string"
+                },
+                "stored_name": {
+                  "type": "string"
+                },
+                "updated_at": {
+                  "type": "string"
+                },
+                "uploader_id": {
+                  "type": "string"
+                },
+                "width": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "format": "int64"
+                }
+              }
+            }
+          },
+          "pagination": {
+            "$ref": "#/components/schemas/PaginationMeta"
+          }
+        }
+      },
+      "PaginationMeta": {
+        "type": "object",
+        "required": [
+          "page",
+          "page_size",
+          "total"
+        ],
+        "properties": {
+          "page": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "page_size": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "total": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "PostStatus": {
+        "type": "string",
+        "description": "文章发布状态。\n\n## 序列化\n`#[serde(rename_all = \"snake_case\")]` 保证 JSON 格式为 `\"draft\"` / `\"published\"` / `\"trashed\"`，\n与原有 API 契约完全兼容。",
+        "enum": [
+          "draft",
+          "published",
+          "scheduled",
+          "trashed"
+        ]
+      },
+      "PublicPostDetail": {
+        "type": "object",
+        "required": [
+          "id",
+          "title",
+          "slug",
+          "content_html",
+          "content_type",
+          "allow_comment",
+          "created_at",
+          "updated_at",
+          "author_display_name"
+        ],
+        "properties": {
+          "allow_comment": {
+            "type": "boolean"
+          },
+          "author_display_name": {
+            "type": "string"
+          },
+          "category_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "content_html": {
+            "type": "string"
+          },
+          "content_type": {
+            "$ref": "#/components/schemas/ContentType"
+          },
+          "cover_media_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "created_at": {
+            "type": "string"
+          },
+          "excerpt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "type": "string"
+          },
+          "published_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "slug": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "updated_at": {
+            "type": "string"
+          }
+        }
+      },
+      "PublicPostResponse": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/PublicPostDetail"
+          },
+          {
+            "type": "object",
+            "required": [
+              "tags"
+            ],
+            "properties": {
+              "tags": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/Tag"
+                }
+              }
+            }
+          }
+        ]
+      },
+      "PublicPostSummary": {
+        "type": "object",
+        "required": [
+          "id",
+          "title",
+          "slug",
+          "content_type",
+          "created_at",
+          "updated_at",
+          "author_display_name"
+        ],
+        "properties": {
+          "author_display_name": {
+            "type": "string"
+          },
+          "category_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "category_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "content_type": {
+            "$ref": "#/components/schemas/ContentType"
+          },
+          "created_at": {
+            "type": "string"
+          },
+          "excerpt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "type": "string"
+          },
+          "published_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "slug": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "updated_at": {
+            "type": "string"
+          }
+        }
+      },
+      "RegisterRequest": {
+        "type": "object",
+        "required": [
+          "username",
+          "email",
+          "password"
+        ],
+        "properties": {
+          "display_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "email": {
+            "type": "string"
+          },
+          "password": {
+            "type": "string"
+          },
+          "turnstile_token": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Cloudflare Turnstile token（前端 widget 回调产生的 token，为空则跳过验证）"
+          },
+          "username": {
+            "type": "string"
+          }
+        }
+      },
+      "RenameMediaRequest": {
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          }
+        }
+      },
+      "RestoreProgressResponse": {
+        "type": "object",
+        "required": [
+          "step",
+          "status",
+          "message"
+        ],
+        "properties": {
+          "message": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "step": {
+            "type": "string"
+          }
+        }
+      },
+      "Revision": {
+        "type": "object",
+        "description": "修订快照（含完整正文，仅详情接口返回）",
+        "required": [
+          "id",
+          "post_id",
+          "title",
+          "content_md",
+          "content_html",
+          "author_id",
+          "revision_number",
+          "created_at"
+        ],
+        "properties": {
+          "author_id": {
+            "type": "string"
+          },
+          "content_html": {
+            "type": "string"
+          },
+          "content_md": {
+            "type": "string"
+          },
+          "created_at": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "post_id": {
+            "type": "string"
+          },
+          "revision_number": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "title": {
+            "type": "string"
+          }
+        }
+      },
+      "RevisionSummary": {
+        "type": "object",
+        "description": "修订列表项（不含正文全文，避免列表接口一次性加载 10 × 25KB）",
+        "required": [
+          "id",
+          "revision_number",
+          "title",
+          "author_id",
+          "created_at",
+          "content_md_length",
+          "content_html_length"
+        ],
+        "properties": {
+          "author_id": {
+            "type": "string"
+          },
+          "content_html_length": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "content_md_length": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "created_at": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "revision_number": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "title": {
+            "type": "string"
+          }
+        }
+      },
+      "Role": {
+        "type": "string",
+        "description": "用户角色。\n\n## 变体\n- `Admin`: 系统管理员，拥有最高权限\n- `Member`: 注册用户，可以发布和管理自己的内容\n\n## 编译器优化\n不标注 `#[repr(u8)]`，让编译器自行选择最优布局。\n当前两个变体（均为 field-less），编译器会做 niche 优化：\n`Option<Role>` 仅占 1 字节 —— Admin=0, Member=1, None=2。",
+        "enum": [
+          "Admin",
+          "Member"
+        ]
+      },
+      "SaveThemeConfigRequest": {
+        "type": "object",
+        "description": "保存主题配置请求",
+        "required": [
+          "config"
+        ],
+        "properties": {
+          "config": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "object"
+            },
+            "propertyNames": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "SelectOption": {
+        "type": "object",
+        "required": [
+          "label",
+          "value"
+        ],
+        "properties": {
+          "label": {
+            "type": "string"
+          },
+          "value": {
+            "type": "string"
+          }
+        }
+      },
+      "SettingItem": {
+        "type": "object",
+        "required": [
+          "key",
+          "value"
+        ],
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "value": {
+            "type": "string"
+          }
+        }
+      },
+      "SetupInitializeRequest": {
+        "type": "object",
+        "required": [
+          "site_title",
+          "site_description",
+          "site_url",
+          "admin_url",
+          "allow_register",
+          "username",
+          "email",
+          "password"
+        ],
+        "properties": {
+          "admin_url": {
+            "type": "string"
+          },
+          "allow_register": {
+            "type": "boolean"
+          },
+          "display_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "email": {
+            "type": "string"
+          },
+          "password": {
+            "type": "string"
+          },
+          "site_description": {
+            "type": "string"
+          },
+          "site_title": {
+            "type": "string"
+          },
+          "site_url": {
+            "type": "string"
+          },
+          "username": {
+            "type": "string"
+          }
+        }
+      },
+      "SetupInitializeResponse": {
+        "type": "object",
+        "required": [
+          "token",
+          "redirect_to"
+        ],
+        "properties": {
+          "redirect_to": {
+            "type": "string"
+          },
+          "token": {
+            "type": "string"
+          }
+        }
+      },
+      "SetupStage": {
+        "type": "string",
+        "enum": [
+          "not_started",
+          "admin_created",
+          "configured",
+          "completed"
+        ]
+      },
+      "SetupStatusResponse": {
+        "type": "object",
+        "required": [
+          "installed",
+          "stage",
+          "site_title",
+          "site_description",
+          "site_url",
+          "admin_url",
+          "allow_register"
+        ],
+        "properties": {
+          "admin_url": {
+            "type": "string"
+          },
+          "allow_register": {
+            "type": "boolean"
+          },
+          "installed": {
+            "type": "boolean"
+          },
+          "site_description": {
+            "type": "string"
+          },
+          "site_title": {
+            "type": "string"
+          },
+          "site_url": {
+            "type": "string"
+          },
+          "stage": {
+            "$ref": "#/components/schemas/SetupStage"
+          }
+        }
+      },
+      "SysInfoResponse": {
+        "type": "object",
+        "required": [
+          "uptime_seconds",
+          "memory_rss_mb",
+          "database_size_mb"
+        ],
+        "properties": {
+          "database_size_mb": {
+            "type": "number",
+            "format": "double"
+          },
+          "memory_rss_mb": {
+            "type": "number",
+            "format": "double"
+          },
+          "uptime_seconds": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          }
+        }
+      },
+      "Tag": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "slug",
+          "created_at",
+          "updated_at"
+        ],
+        "properties": {
+          "created_at": {
+            "type": "string"
+          },
+          "deleted_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "slug": {
+            "type": "string"
+          },
+          "updated_at": {
+            "type": "string"
+          }
+        }
+      },
+      "ThemeConfigField": {
+        "oneOf": [
+          {
+            "type": "object",
+            "required": [
+              "label",
+              "type"
+            ],
+            "properties": {
+              "default": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "label": {
+                "type": "string"
+              },
+              "type": {
+                "type": "string",
+                "enum": [
+                  "text"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "label",
+              "type"
+            ],
+            "properties": {
+              "default": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "label": {
+                "type": "string"
+              },
+              "type": {
+                "type": "string",
+                "enum": [
+                  "color"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "label",
+              "options",
+              "type"
+            ],
+            "properties": {
+              "default": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "label": {
+                "type": "string"
+              },
+              "options": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/SelectOption"
+                }
+              },
+              "type": {
+                "type": "string",
+                "enum": [
+                  "select"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "label",
+              "type"
+            ],
+            "properties": {
+              "default": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "format": "int32"
+              },
+              "label": {
+                "type": "string"
+              },
+              "type": {
+                "type": "string",
+                "enum": [
+                  "number"
+                ]
+              }
+            }
+          }
+        ],
+        "description": "主题配置字段定义"
+      },
+      "ThemeDetailResponse": {
+        "type": "object",
+        "description": "主题详情响应（包含 manifest + 当前配置 + schema）",
+        "required": [
+          "manifest",
+          "config",
+          "schema"
+        ],
+        "properties": {
+          "config": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "object"
+            },
+            "propertyNames": {
+              "type": "string"
+            }
+          },
+          "manifest": {
+            "$ref": "#/components/schemas/ThemeManifest"
+          },
+          "schema": {
+            "$ref": "#/components/schemas/HashMap"
+          }
+        }
+      },
+      "ThemeManifest": {
+        "type": "object",
+        "description": "主题清单（从 theme.toml 读取）",
+        "required": [
+          "name",
+          "slug",
+          "version",
+          "author",
+          "description",
+          "min_colophon_version"
+        ],
+        "properties": {
+          "author": {
+            "type": "string"
+          },
+          "config": {
+            "$ref": "#/components/schemas/HashMap"
+          },
+          "description": {
+            "type": "string"
+          },
+          "min_colophon_version": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "preview_image": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "slug": {
+            "type": "string"
+          },
+          "version": {
+            "type": "string"
+          }
+        }
+      },
+      "ThemeSummary": {
+        "type": "object",
+        "description": "主题摘要（后台展示）",
+        "required": [
+          "active",
+          "manifest"
+        ],
+        "properties": {
+          "active": {
+            "type": "boolean"
+          },
+          "manifest": {
+            "$ref": "#/components/schemas/ThemeManifest"
+          }
+        }
+      },
+      "ThemeUploadResponse": {
+        "type": "object",
+        "description": "主题上传响应",
+        "required": [
+          "slug",
+          "name",
+          "version",
+          "message"
+        ],
+        "properties": {
+          "message": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "slug": {
+            "type": "string"
+          },
+          "version": {
+            "type": "string"
+          }
+        }
+      },
+      "TrashItem": {
+        "type": "object",
+        "description": "回收站中的统一条目，跨表聚合",
+        "required": [
+          "id",
+          "item_type",
+          "name",
+          "deleted_at",
+          "expires_in_days"
+        ],
+        "properties": {
+          "deleted_at": {
+            "type": "string",
+            "description": "删除时间"
+          },
+          "expires_in_days": {
+            "type": "integer",
+            "format": "int64",
+            "description": "距离自动永久删除还剩几天（负数表示已过期）"
+          },
+          "id": {
+            "type": "string"
+          },
+          "item_type": {
+            "type": "string",
+            "description": "条目类型：post / category / tag / media / media_category"
+          },
+          "name": {
+            "type": "string",
+            "description": "显示名称（标题或名称）"
+          },
+          "subtitle": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "附加描述（slug / 文件名等）"
+          }
+        }
+      },
+      "UpdateApiKeyRequest": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "UpdateCategoryRequest": {
+        "type": "object",
+        "properties": {
+          "category": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "UpdateMediaCategoryCrudRequest": {
+        "type": "object",
+        "properties": {
+          "color": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "icon": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "slug": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "sort_order": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          }
+        }
+      },
+      "UpdatePostRequest": {
+        "type": "object",
+        "properties": {
+          "allow_comment": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "category_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "content_html": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "content_md": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "content_type": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ContentType"
+              }
+            ]
+          },
+          "cover_media_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "custom_html_path": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "excerpt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "page_render_mode": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "pinned": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "scheduled_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "slug": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/PostStatus"
+              }
+            ]
+          },
+          "tag_ids": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "title": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "visibility": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/Visibility"
+              }
+            ]
+          }
+        }
+      },
+      "UpdateSettingRequest": {
+        "type": "object",
+        "required": [
+          "key",
+          "value"
+        ],
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "value": {
+            "type": "string"
+          }
+        }
+      },
+      "UpdateTagRequest": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "slug": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "UpdateWebhookRequest": {
+        "type": "object",
+        "description": "更新 Webhook 请求",
+        "properties": {
+          "enabled": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "events": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "max_retries": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "secret": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "url": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "Visibility": {
+        "type": "string",
+        "description": "文章可见性。\n\n## 序列化\nJSON 格式为 `\"public\"` / `\"private\"`。",
+        "enum": [
+          "public",
+          "private"
+        ]
+      },
+      "Webhook": {
+        "type": "object",
+        "description": "Webhook 配置",
+        "required": [
+          "id",
+          "name",
+          "url",
+          "events",
+          "enabled",
+          "retry_count",
+          "max_retries",
+          "created_at",
+          "updated_at"
+        ],
+        "properties": {
+          "created_at": {
+            "type": "string"
+          },
+          "enabled": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "events": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "last_error": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "last_triggered_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "max_retries": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "name": {
+            "type": "string"
+          },
+          "retry_count": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "secret": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "updated_at": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          }
+        }
+      },
+      "WebhookDelivery": {
+        "type": "object",
+        "description": "Webhook 投递记录",
+        "required": [
+          "id",
+          "webhook_id",
+          "event",
+          "request_url",
+          "success",
+          "created_at"
+        ],
+        "properties": {
+          "created_at": {
+            "type": "string"
+          },
+          "duration_ms": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "event": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "request_body": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "request_url": {
+            "type": "string"
+          },
+          "response_body": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "response_status": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "success": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "webhook_id": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "securitySchemes": {
+      "jwt": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "Authorization",
+        "description": "JWT access token。格式：`Bearer <token>`。登录接口返回，或从 session cookie 提取。"
+      }
+    }
+  },
+  "security": [
+    {
+      "jwt": []
+    }
+  ]
+}

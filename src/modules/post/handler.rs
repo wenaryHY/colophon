@@ -195,6 +195,14 @@ pub async fn list_admin_posts(
     )))
 }
 
+#[utoipa::path(
+    get,
+    path = "/api/v1/admin/posts/{id}",
+    tag = "admin.posts",
+    params(("id" = String, Path, description = "文章 ID")),
+    responses((status = 200, description = "文章详情", body = ApiResponse<AdminPostResponse>)),
+    security(("jwt" = []))
+)]
 pub async fn get_admin_post(
     State(state): State<Arc<AppState>>,
     _admin: AdminUser,
@@ -257,6 +265,15 @@ pub async fn create_post(
     )))
 }
 
+#[utoipa::path(
+    patch,
+    path = "/api/v1/admin/posts/{id}",
+    tag = "admin.posts",
+    params(("id" = String, Path, description = "文章 ID")),
+    request_body = super::dto::UpdatePostRequest,
+    responses((status = 200, description = "更新文章", body = ApiResponse<AdminPostResponse>)),
+    security(("jwt" = []))
+)]
 pub async fn update_post(
     State(state): State<Arc<AppState>>,
     admin: AdminUser,
@@ -268,6 +285,14 @@ pub async fn update_post(
     )))
 }
 
+#[utoipa::path(
+    delete,
+    path = "/api/v1/admin/posts/{id}",
+    tag = "admin.posts",
+    params(("id" = String, Path, description = "文章 ID")),
+    responses((status = 200, description = "删除文章", body = ApiResponse<serde_json::Value>)),
+    security(("jwt" = []))
+)]
 pub async fn delete_post(
     State(state): State<Arc<AppState>>,
     _admin: AdminUser,
@@ -279,6 +304,14 @@ pub async fn delete_post(
 }
 
 /// GET /api/v1/admin/posts/{id}/revisions — 列出修订历史（不含正文全文）
+#[utoipa::path(
+    get,
+    path = "/api/v1/admin/posts/{id}/revisions",
+    tag = "admin.posts",
+    params(("id" = String, Path, description = "文章 ID")),
+    responses((status = 200, description = "修订历史列表", body = ApiResponse<Vec<super::revision::RevisionSummary>>)),
+    security(("jwt" = []))
+)]
 pub async fn list_revisions(
     State(state): State<Arc<AppState>>,
     _admin: AdminUser,
@@ -290,6 +323,17 @@ pub async fn list_revisions(
 }
 
 /// GET /api/v1/admin/posts/{id}/revisions/{rev_id} — 获取单个修订详情
+#[utoipa::path(
+    get,
+    path = "/api/v1/admin/posts/{id}/revisions/{rev_id}",
+    tag = "admin.posts",
+    params(
+        ("id" = String, Path, description = "文章 ID"),
+        ("rev_id" = String, Path, description = "修订 ID")
+    ),
+    responses((status = 200, description = "修订详情", body = ApiResponse<super::revision::Revision>)),
+    security(("jwt" = []))
+)]
 pub async fn get_revision(
     State(state): State<Arc<AppState>>,
     _admin: AdminUser,
@@ -301,6 +345,17 @@ pub async fn get_revision(
 }
 
 /// POST /api/v1/admin/posts/{id}/revisions/{rev_id}/restore — 回滚到指定修订
+#[utoipa::path(
+    post,
+    path = "/api/v1/admin/posts/{id}/revisions/{rev_id}/restore",
+    tag = "admin.posts",
+    params(
+        ("id" = String, Path, description = "文章 ID"),
+        ("rev_id" = String, Path, description = "修订 ID")
+    ),
+    responses((status = 200, description = "回滚修订", body = ApiResponse<AdminPostResponse>)),
+    security(("jwt" = []))
+)]
 pub async fn restore_revision(
     State(state): State<Arc<AppState>>,
     admin: AdminUser,

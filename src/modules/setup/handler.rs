@@ -8,10 +8,16 @@ use crate::{
 };
 
 use super::{
-    dto::{SetupInitializeRequest, SetupStatusResponse},
+    dto::{SetupInitializeRequest, SetupInitializeResponse, SetupStatusResponse},
     service,
 };
 
+#[utoipa::path(
+    get,
+    path = "/api/v1/setup/status",
+    tag = "setup",
+    responses((status = 200, description = "安装状态", body = ApiResponse<SetupStatusResponse>))
+)]
 pub async fn status(
     State(state): State<Arc<AppState>>,
 ) -> AppResult<Json<ApiResponse<SetupStatusResponse>>> {
@@ -20,6 +26,13 @@ pub async fn status(
     )))
 }
 
+#[utoipa::path(
+    post,
+    path = "/api/v1/setup/initialize",
+    tag = "setup",
+    request_body = SetupInitializeRequest,
+    responses((status = 200, description = "初始化安装", body = ApiResponse<SetupInitializeResponse>))
+)]
 pub async fn initialize(
     State(state): State<Arc<AppState>>,
     AppJson(body): AppJson<SetupInitializeRequest>,

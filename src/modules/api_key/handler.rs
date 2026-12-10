@@ -16,6 +16,13 @@ use super::{
 };
 
 /// GET /api/v1/admin/api-keys — 列出当前用户的所有 API Key
+#[utoipa::path(
+    get,
+    path = "/api/v1/admin/api-keys",
+    tag = "admin.api_keys",
+    responses((status = 200, description = "API Key 列表", body = ApiResponse<Vec<ApiKeyListItem>>)),
+    security(("jwt" = []))
+)]
 pub async fn list_api_keys(
     State(state): State<Arc<AppState>>,
     admin: AdminUser,
@@ -37,6 +44,14 @@ pub async fn list_api_keys(
 }
 
 /// POST /api/v1/admin/api-keys — 创建新的 API Key
+#[utoipa::path(
+    post,
+    path = "/api/v1/admin/api-keys",
+    tag = "admin.api_keys",
+    request_body = CreateApiKeyRequest,
+    responses((status = 200, description = "创建 API Key", body = ApiResponse<CreateApiKeyResponse>)),
+    security(("jwt" = []))
+)]
 pub async fn create_api_key(
     State(state): State<Arc<AppState>>,
     admin: AdminUser,
@@ -87,6 +102,15 @@ pub async fn create_api_key(
 }
 
 /// PATCH /api/v1/admin/api-keys/:id — 更新 API Key 名称
+#[utoipa::path(
+    patch,
+    path = "/api/v1/admin/api-keys/{id}",
+    tag = "admin.api_keys",
+    params(("id" = String, Path, description = "API Key ID")),
+    request_body = UpdateApiKeyRequest,
+    responses((status = 200, description = "更新 API Key", body = ApiResponse<ApiKeyListItem>)),
+    security(("jwt" = []))
+)]
 pub async fn update_api_key(
     State(state): State<Arc<AppState>>,
     _admin: AdminUser,
@@ -127,6 +151,14 @@ pub async fn update_api_key(
 }
 
 /// DELETE /api/v1/admin/api-keys/:id — 撤销 API Key
+#[utoipa::path(
+    delete,
+    path = "/api/v1/admin/api-keys/{id}",
+    tag = "admin.api_keys",
+    params(("id" = String, Path, description = "API Key ID")),
+    responses((status = 200, description = "撤销 API Key", body = ApiResponse<serde_json::Value>)),
+    security(("jwt" = []))
+)]
 pub async fn revoke_api_key(
     State(state): State<Arc<AppState>>,
     _admin: AdminUser,

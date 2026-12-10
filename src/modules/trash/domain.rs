@@ -1,7 +1,7 @@
 use serde::Serialize;
 
 /// 回收站中的统一条目，跨表聚合
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, utoipa::ToSchema)]
 pub struct TrashItem {
     pub id: String,
     /// 条目类型：post / category / tag / media / media_category

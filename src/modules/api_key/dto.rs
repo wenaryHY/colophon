@@ -1,6 +1,6 @@
 use serde::{Deserialize, Serialize};
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, utoipa::ToSchema)]
 pub struct CreateApiKeyRequest {
     pub name: String,
     /// API Key 权限：`"read_only"` 或 `"read_write"`，默认为 `"read_only"`
@@ -14,13 +14,13 @@ fn default_permissions() -> String {
     "read_only".to_string()
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, utoipa::ToSchema)]
 pub struct UpdateApiKeyRequest {
     pub name: Option<String>,
 }
 
 /// 创建后返回的响应，仅此一次展示完整 key 明文
-#[derive(Debug, Serialize)]
+#[derive(Debug, Serialize, utoipa::ToSchema)]
 pub struct CreateApiKeyResponse {
     pub id: String,
     pub name: String,
@@ -32,7 +32,7 @@ pub struct CreateApiKeyResponse {
     pub created_at: String,
 }
 
-#[derive(Debug, Serialize)]
+#[derive(Debug, Serialize, utoipa::ToSchema)]
 pub struct ApiKeyListItem {
     pub id: String,
     pub name: String,

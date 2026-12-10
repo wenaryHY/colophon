@@ -8,17 +8,8 @@ import Placeholder from '@tiptap/extension-placeholder';
 import { TextStyle, Color } from '@tiptap/extension-text-style';
 import Highlight from '@tiptap/extension-highlight';
 import TextAlign from '@tiptap/extension-text-align';
-import { Markdown } from 'tiptap-markdown';
+import { Markdown } from '@tiptap/markdown';
 import { useI18n } from '../../i18n';
-
-// tiptap-markdown doesn't ship TypeScript types for editor.storage.markdown
-declare module '@tiptap/core' {
-  interface Storage {
-    markdown?: {
-      getMarkdown: () => string;
-    };
-  }
-}
 
 interface Props {
   value: string;
@@ -56,15 +47,16 @@ export function TiptapPanel({ value, onChange, onHtmlChange }: Props) {
       Highlight.configure({ multicolor: true }),
       TextAlign.configure({ types: ['heading', 'paragraph'] }),
       Markdown.configure({
-        html: true,
-        transformPastedText: true,
-        transformCopiedText: true,
+        markedOptions: {
+          gfm: true,
+        },
       }),
     ],
     content: value || '',
+    contentType: 'markdown',
     onUpdate: ({ editor }) => {
       if (isExternalUpdateRef.current) return;
-      const md = editor.storage.markdown!.getMarkdown();
+      const md = editor.getMarkdown();
       onChange(md);
       if (onHtmlChange) {
         onHtmlChange(editor.getHTML());
@@ -115,10 +107,10 @@ export function TiptapPanel({ value, onChange, onHtmlChange }: Props) {
   // Sync external value changes (e.g. from CodeMirror source panel)
   useEffect(() => {
     if (!editor) return;
-    const currentMarkdown = editor.storage.markdown!.getMarkdown();
+    const currentMarkdown = editor.getMarkdown();
     if (currentMarkdown !== value && value !== undefined) {
       isExternalUpdateRef.current = true;
-      editor.commands.setContent(value || '');
+      editor.commands.setContent(value || '', { contentType: 'markdown' });
       isExternalUpdateRef.current = false;
     }
   }, [value, editor]);
@@ -132,8 +124,7 @@ export function TiptapPanel({ value, onChange, onHtmlChange }: Props) {
       if (imageMatch) {
         editor.chain().focus().setImage({ src: imageMatch[2], alt: imageMatch[1] }).run();
       } else {
-        // Fallback: insert as text content
-        editor.chain().focus().insertContent(text).run();
+        editor.chain().focus().insertContent(text, { contentType: 'markdown' }).run();
       }
     };
   }, [editor]);

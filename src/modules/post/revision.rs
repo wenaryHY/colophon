@@ -19,7 +19,7 @@ pub const DEFAULT_MAX_REVISIONS: i64 = 10;
 const SETTING_KEY_MAX_REVISIONS: &str = "post_revision_max_count";
 
 /// 修订快照（含完整正文，仅详情接口返回）
-#[derive(Debug, Clone, Serialize, FromRow)]
+#[derive(Debug, Clone, Serialize, FromRow, utoipa::ToSchema)]
 pub struct Revision {
     pub id: String,
     pub post_id: String,
@@ -32,7 +32,7 @@ pub struct Revision {
 }
 
 /// 修订列表项（不含正文全文，避免列表接口一次性加载 10 × 25KB）
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, utoipa::ToSchema)]
 pub struct RevisionSummary {
     pub id: String,
     pub revision_number: i64,

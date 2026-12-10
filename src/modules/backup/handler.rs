@@ -18,6 +18,14 @@ use super::{
     merge, service,
 };
 
+#[utoipa::path(
+    post,
+    path = "/api/v1/admin/backup",
+    tag = "admin.backup",
+    request_body = CreateBackupRequest,
+    responses((status = 200, description = "创建备份", body = ApiResponse<serde_json::Value>)),
+    security(("jwt" = []))
+)]
 pub async fn create_backup(
     State(state): State<Arc<AppState>>,
     _admin: AdminUser,
@@ -29,6 +37,13 @@ pub async fn create_backup(
     Ok(Json(ApiResponse::success(data)))
 }
 
+#[utoipa::path(
+    get,
+    path = "/api/v1/admin/backup/list",
+    tag = "admin.backup",
+    responses((status = 200, description = "备份列表", body = ApiResponse<Vec<super::dto::BackupListResponse>>)),
+    security(("jwt" = []))
+)]
 pub async fn list_backups(
     State(state): State<Arc<AppState>>,
     _admin: AdminUser,
@@ -72,6 +87,13 @@ pub async fn restore_backup(
     Ok(Json(ApiResponse::success(data)))
 }
 
+#[utoipa::path(
+    get,
+    path = "/api/v1/admin/backup/schedule",
+    tag = "admin.backup",
+    responses((status = 200, description = "获取备份计划", body = ApiResponse<super::dto::BackupScheduleResponse>)),
+    security(("jwt" = []))
+)]
 pub async fn get_schedule(
     State(state): State<Arc<AppState>>,
     _admin: AdminUser,
@@ -80,6 +102,14 @@ pub async fn get_schedule(
     Ok(Json(ApiResponse::success(data)))
 }
 
+#[utoipa::path(
+    patch,
+    path = "/api/v1/admin/backup/schedule",
+    tag = "admin.backup",
+    request_body = BackupScheduleRequest,
+    responses((status = 200, description = "更新备份计划", body = ApiResponse<super::dto::BackupScheduleResponse>)),
+    security(("jwt" = []))
+)]
 pub async fn update_schedule(
     State(state): State<Arc<AppState>>,
     _admin: AdminUser,
@@ -89,6 +119,14 @@ pub async fn update_schedule(
     Ok(Json(ApiResponse::success(data)))
 }
 
+#[utoipa::path(
+    delete,
+    path = "/api/v1/admin/backup/{id}",
+    tag = "admin.backup",
+    params(("id" = String, Path, description = "备份 ID")),
+    responses((status = 200, description = "删除备份", body = ApiResponse<serde_json::Value>)),
+    security(("jwt" = []))
+)]
 pub async fn delete_backup(
     State(state): State<Arc<AppState>>,
     _admin: AdminUser,
@@ -125,6 +163,14 @@ pub async fn download_backup(
     ))
 }
 
+#[utoipa::path(
+    post,
+    path = "/api/v1/admin/backups/{id}/merge-restore",
+    tag = "admin.backup",
+    params(("id" = String, Path, description = "备份 ID")),
+    responses((status = 200, description = "合并恢复备份", body = ApiResponse<Vec<super::dto::RestoreProgressResponse>>)),
+    security(("jwt" = []))
+)]
 pub async fn merge_restore_backup(
     State(state): State<Arc<AppState>>,
     _admin: AdminUser,

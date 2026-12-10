@@ -20,7 +20,7 @@ use super::{
 };
 
 /// 投递记录查询参数
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, utoipa::IntoParams)]
 pub struct DeliveryQuery {
     #[serde(default)]
     pub page: Option<i64>,
@@ -38,6 +38,13 @@ impl DeliveryQuery {
 }
 
 /// GET /admin/webhooks — 列出所有 webhook
+#[utoipa::path(
+    get,
+    path = "/api/v1/admin/webhooks",
+    tag = "admin.webhooks",
+    responses((status = 200, description = "Webhook 列表", body = ApiResponse<Vec<Webhook>>)),
+    security(("jwt" = []))
+)]
 pub async fn list_webhooks(
     State(state): State<Arc<AppState>>,
     _admin: AdminUser,
@@ -48,6 +55,14 @@ pub async fn list_webhooks(
 }
 
 /// POST /admin/webhooks — 创建 webhook
+#[utoipa::path(
+    post,
+    path = "/api/v1/admin/webhooks",
+    tag = "admin.webhooks",
+    request_body = CreateWebhookRequest,
+    responses((status = 200, description = "创建 Webhook", body = ApiResponse<Webhook>)),
+    security(("jwt" = []))
+)]
 pub async fn create_webhook(
     State(state): State<Arc<AppState>>,
     _admin: AdminUser,
@@ -59,6 +74,14 @@ pub async fn create_webhook(
 }
 
 /// GET /admin/webhooks/:id — 获取单个 webhook
+#[utoipa::path(
+    get,
+    path = "/api/v1/admin/webhooks/{id}",
+    tag = "admin.webhooks",
+    params(("id" = String, Path, description = "Webhook ID")),
+    responses((status = 200, description = "Webhook 详情", body = ApiResponse<Webhook>)),
+    security(("jwt" = []))
+)]
 pub async fn get_webhook(
     State(state): State<Arc<AppState>>,
     _admin: AdminUser,
@@ -70,6 +93,15 @@ pub async fn get_webhook(
 }
 
 /// PATCH /admin/webhooks/:id — 更新 webhook
+#[utoipa::path(
+    patch,
+    path = "/api/v1/admin/webhooks/{id}",
+    tag = "admin.webhooks",
+    params(("id" = String, Path, description = "Webhook ID")),
+    request_body = UpdateWebhookRequest,
+    responses((status = 200, description = "更新 Webhook", body = ApiResponse<Webhook>)),
+    security(("jwt" = []))
+)]
 pub async fn update_webhook(
     State(state): State<Arc<AppState>>,
     _admin: AdminUser,
@@ -82,6 +114,14 @@ pub async fn update_webhook(
 }
 
 /// DELETE /admin/webhooks/:id — 删除 webhook
+#[utoipa::path(
+    delete,
+    path = "/api/v1/admin/webhooks/{id}",
+    tag = "admin.webhooks",
+    params(("id" = String, Path, description = "Webhook ID")),
+    responses((status = 200, description = "删除 Webhook", body = ApiResponse<serde_json::Value>)),
+    security(("jwt" = []))
+)]
 pub async fn delete_webhook(
     State(state): State<Arc<AppState>>,
     _admin: AdminUser,
@@ -93,6 +133,17 @@ pub async fn delete_webhook(
 }
 
 /// GET /admin/webhooks/:id/deliveries — 获取投递记录
+#[utoipa::path(
+    get,
+    path = "/api/v1/admin/webhooks/{id}/deliveries",
+    tag = "admin.webhooks",
+    params(
+        ("id" = String, Path, description = "Webhook ID"),
+        DeliveryQuery
+    ),
+    responses((status = 200, description = "Webhook 投递记录", body = ApiResponse<serde_json::Value>)),
+    security(("jwt" = []))
+)]
 pub async fn list_deliveries(
     State(state): State<Arc<AppState>>,
     _admin: AdminUser,

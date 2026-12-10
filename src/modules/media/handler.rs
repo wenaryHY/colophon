@@ -29,6 +29,14 @@ use super::{
 
 type UploadResponse = ApiResponse<MediaItem>;
 
+#[utoipa::path(
+    get,
+    path = "/api/v1/admin/media",
+    tag = "admin.media",
+    params(MediaQuery),
+    responses((status = 200, description = "媒体列表", body = ApiResponse<PaginatedResponse<MediaItem>>)),
+    security(("jwt" = []))
+)]
 pub async fn list_media(
     State(state): State<Arc<AppState>>,
     _admin: AdminUser,
@@ -40,6 +48,14 @@ pub async fn list_media(
 }
 
 /// GET /api/v1/admin/media/{id} — 获取单个媒体项详情（含 conversion_status）
+#[utoipa::path(
+    get,
+    path = "/api/v1/admin/media/{id}",
+    tag = "admin.media",
+    params(("id" = String, Path, description = "媒体 ID")),
+    responses((status = 200, description = "媒体详情", body = ApiResponse<MediaItem>)),
+    security(("jwt" = []))
+)]
 pub async fn get_media(
     State(state): State<Arc<AppState>>,
     _admin: AdminUser,
@@ -148,6 +164,14 @@ fn extract_multipart_boundary(content_type: &str) -> Option<String> {
     None
 }
 
+#[utoipa::path(
+    delete,
+    path = "/api/v1/admin/media/{id}",
+    tag = "admin.media",
+    params(("id" = String, Path, description = "媒体 ID")),
+    responses((status = 200, description = "删除媒体", body = ApiResponse<serde_json::Value>)),
+    security(("jwt" = []))
+)]
 pub async fn delete_media(
     State(state): State<Arc<AppState>>,
     _admin: AdminUser,
@@ -158,6 +182,15 @@ pub async fn delete_media(
     )))
 }
 
+#[utoipa::path(
+    patch,
+    path = "/api/v1/admin/media/{id}",
+    tag = "admin.media",
+    params(("id" = String, Path, description = "媒体 ID")),
+    request_body = RenameMediaRequest,
+    responses((status = 200, description = "重命名媒体", body = ApiResponse<serde_json::Value>)),
+    security(("jwt" = []))
+)]
 pub async fn rename_media(
     State(state): State<Arc<AppState>>,
     _admin: AdminUser,
@@ -169,6 +202,15 @@ pub async fn rename_media(
     )))
 }
 
+#[utoipa::path(
+    patch,
+    path = "/api/v1/admin/media/{id}/category",
+    tag = "admin.media",
+    params(("id" = String, Path, description = "媒体 ID")),
+    request_body = UpdateCategoryRequest,
+    responses((status = 200, description = "更新媒体分类", body = ApiResponse<serde_json::Value>)),
+    security(("jwt" = []))
+)]
 pub async fn update_media_category(
     State(state): State<Arc<AppState>>,
     _admin: AdminUser,
@@ -180,6 +222,13 @@ pub async fn update_media_category(
     )))
 }
 
+#[utoipa::path(
+    get,
+    path = "/api/v1/admin/media/categories",
+    tag = "admin.media",
+    responses((status = 200, description = "媒体分类列表", body = ApiResponse<Vec<MediaCategory>>)),
+    security(("jwt" = []))
+)]
 pub async fn list_media_categories(
     State(state): State<Arc<AppState>>,
     _admin: AdminUser,
@@ -189,6 +238,14 @@ pub async fn list_media_categories(
     )))
 }
 
+#[utoipa::path(
+    post,
+    path = "/api/v1/admin/media/categories",
+    tag = "admin.media",
+    request_body = CreateMediaCategoryRequest,
+    responses((status = 200, description = "创建媒体分类", body = ApiResponse<MediaCategory>)),
+    security(("jwt" = []))
+)]
 pub async fn create_media_category(
     State(state): State<Arc<AppState>>,
     _admin: AdminUser,
@@ -199,6 +256,15 @@ pub async fn create_media_category(
     )))
 }
 
+#[utoipa::path(
+    patch,
+    path = "/api/v1/admin/media/categories/{id}",
+    tag = "admin.media",
+    params(("id" = String, Path, description = "媒体分类 ID")),
+    request_body = UpdateMediaCategoryCrudRequest,
+    responses((status = 200, description = "更新媒体分类", body = ApiResponse<MediaCategory>)),
+    security(("jwt" = []))
+)]
 pub async fn update_media_category_crud(
     State(state): State<Arc<AppState>>,
     _admin: AdminUser,
@@ -210,6 +276,14 @@ pub async fn update_media_category_crud(
     )))
 }
 
+#[utoipa::path(
+    delete,
+    path = "/api/v1/admin/media/categories/{id}",
+    tag = "admin.media",
+    params(("id" = String, Path, description = "媒体分类 ID")),
+    responses((status = 200, description = "删除媒体分类", body = ApiResponse<serde_json::Value>)),
+    security(("jwt" = []))
+)]
 pub async fn delete_media_category(
     State(state): State<Arc<AppState>>,
     _admin: AdminUser,

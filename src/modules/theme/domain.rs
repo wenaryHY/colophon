@@ -2,7 +2,7 @@ use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 
 /// 主题配置字段定义
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, utoipa::ToSchema)]
 #[serde(tag = "type")]
 pub enum ThemeConfigField {
     #[serde(rename = "text")]
@@ -25,7 +25,7 @@ pub enum ThemeConfigField {
     Number { label: String, default: Option<i32> },
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, utoipa::ToSchema)]
 pub struct SelectOption {
     pub label: String,
     pub value: String,
@@ -38,7 +38,7 @@ pub type ThemeConfigSchema = HashMap<String, ThemeConfigField>;
 pub type ThemeConfig = HashMap<String, serde_json::Value>;
 
 /// 主题清单（从 theme.toml 读取）
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, utoipa::ToSchema)]
 pub struct ThemeManifest {
     pub name: String,
     pub slug: String,
@@ -53,7 +53,7 @@ pub struct ThemeManifest {
 }
 
 /// 主题摘要（后台展示）
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, utoipa::ToSchema)]
 pub struct ThemeSummary {
     pub active: bool,
     pub manifest: ThemeManifest,

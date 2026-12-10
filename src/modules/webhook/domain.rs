@@ -2,7 +2,7 @@ use serde::{Deserialize, Serialize};
 use sqlx::FromRow;
 
 /// Webhook 配置
-#[derive(Debug, Clone, Serialize, Deserialize, FromRow)]
+#[derive(Debug, Clone, Serialize, Deserialize, FromRow, utoipa::ToSchema)]
 pub struct Webhook {
     pub id: String,
     pub name: String,
@@ -19,7 +19,7 @@ pub struct Webhook {
 }
 
 /// Webhook 投递记录
-#[derive(Debug, Clone, Serialize, Deserialize, FromRow)]
+#[derive(Debug, Clone, Serialize, Deserialize, FromRow, utoipa::ToSchema)]
 pub struct WebhookDelivery {
     pub id: String,
     pub webhook_id: String,

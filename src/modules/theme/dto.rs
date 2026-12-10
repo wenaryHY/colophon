@@ -3,21 +3,23 @@ use crate::modules::theme::{ThemeConfig, ThemeConfigSchema, ThemeManifest};
 use serde::{Deserialize, Serialize};
 
 /// 主题详情响应（包含 manifest + 当前配置 + schema）
-#[derive(Debug, Serialize)]
+#[derive(Debug, Serialize, utoipa::ToSchema)]
 pub struct ThemeDetailResponse {
     pub manifest: ThemeManifest,
+    #[schema(value_type = HashMap<String, Object>)]
     pub config: ThemeConfig,
     pub schema: ThemeConfigSchema,
 }
 
 /// 保存主题配置请求
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, utoipa::ToSchema)]
 pub struct SaveThemeConfigRequest {
+    #[schema(value_type = HashMap<String, Object>)]
     pub config: ThemeConfig,
 }
 
 /// 主题上传响应
-#[derive(Debug, Serialize)]
+#[derive(Debug, Serialize, utoipa::ToSchema)]
 pub struct ThemeUploadResponse {
     pub slug: String,
     pub name: String,

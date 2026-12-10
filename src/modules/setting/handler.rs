@@ -13,6 +13,13 @@ use super::{
     service,
 };
 
+#[utoipa::path(
+    get,
+    path = "/api/v1/admin/settings",
+    tag = "admin.settings",
+    responses((status = 200, description = "站点设置列表", body = ApiResponse<Vec<SettingItem>>)),
+    security(("jwt" = []))
+)]
 pub async fn list_settings(
     State(state): State<Arc<AppState>>,
     _admin: AdminUser,
@@ -22,6 +29,14 @@ pub async fn list_settings(
     )))
 }
 
+#[utoipa::path(
+    patch,
+    path = "/api/v1/admin/settings",
+    tag = "admin.settings",
+    request_body = UpdateSettingRequest,
+    responses((status = 200, description = "更新站点设置", body = ApiResponse<serde_json::Value>)),
+    security(("jwt" = []))
+)]
 pub async fn update_setting(
     State(state): State<Arc<AppState>>,
     _admin: AdminUser,
@@ -32,11 +47,19 @@ pub async fn update_setting(
     )))
 }
 
-#[derive(serde::Deserialize)]
+#[derive(serde::Deserialize, utoipa::ToSchema)]
 pub struct BatchUpdateSettingsRequest {
     pub settings: HashMap<String, String>,
 }
 
+#[utoipa::path(
+    patch,
+    path = "/api/v1/admin/settings/batch",
+    tag = "admin.settings",
+    request_body = BatchUpdateSettingsRequest,
+    responses((status = 200, description = "批量更新站点设置", body = ApiResponse<serde_json::Value>)),
+    security(("jwt" = []))
+)]
 pub async fn update_settings_batch(
     State(state): State<Arc<AppState>>,
     _admin: AdminUser,

@@ -16,6 +16,13 @@ use super::{
     repository, service,
 };
 
+#[utoipa::path(
+    post,
+    path = "/api/v1/auth/register",
+    tag = "auth",
+    request_body = RegisterRequest,
+    responses((status = 200, description = "注册成功", body = ApiResponse<LoginResponseData>))
+)]
 pub async fn register(
     State(state): State<Arc<AppState>>,
     headers: HeaderMap,
@@ -135,6 +142,12 @@ pub async fn login(
     Ok((resp_headers, json).into_response())
 }
 
+#[utoipa::path(
+    post,
+    path = "/api/v1/auth/logout",
+    tag = "auth",
+    responses((status = 200, description = "登出成功", body = ApiResponse<serde_json::Value>))
+)]
 pub async fn logout(
     State(state): State<Arc<AppState>>,
     jar: CookieJar,
@@ -185,6 +198,12 @@ pub async fn logout(
     Ok((resp_headers, json).into_response())
 }
 
+#[utoipa::path(
+    post,
+    path = "/api/v1/auth/refresh",
+    tag = "auth",
+    responses((status = 200, description = "刷新 access_token", body = ApiResponse<serde_json::Value>))
+)]
 pub async fn refresh_token(
     State(state): State<Arc<AppState>>,
     jar: CookieJar,

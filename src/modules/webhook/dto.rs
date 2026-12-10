@@ -1,7 +1,7 @@
 use serde::Deserialize;
 
 /// 创建 Webhook 请求
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, utoipa::ToSchema)]
 pub struct CreateWebhookRequest {
     pub name: String,
     pub url: String,
@@ -15,7 +15,7 @@ pub struct CreateWebhookRequest {
 }
 
 /// 更新 Webhook 请求
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, utoipa::ToSchema)]
 pub struct UpdateWebhookRequest {
     pub name: Option<String>,
     pub url: Option<String>,
