@@ -36,7 +36,7 @@ async fn serve_setup_entry() -> impl IntoResponse {
 /// 认证相关路由 — register / login / logout / refresh
 pub fn auth_routes(
     cors: CorsLayer,
-    state: Arc<AppState>,
+    state: &Arc<AppState>,
     register_limit: AxumGovernorLayer<std::net::IpAddr>,
     login_limit: AxumGovernorLayer<std::net::IpAddr>,
 ) -> Router<Arc<AppState>> {
@@ -49,7 +49,7 @@ pub fn auth_routes(
             "/api/v1/auth/login",
             post(modules::auth::handler::login)
                 .route_layer(axum::middleware::from_fn_with_state(
-                    state.clone(),
+                    Arc::clone(state),
                     crate::shared::security::login_rate_limit,
                 ))
                 .route_layer(login_limit),
@@ -116,7 +116,7 @@ pub fn unguarded_routes() -> Router<Arc<AppState>> {
 }
 
 /// 前台页面渲染、静态资源、管理后台 SPA 入口
-pub fn theme_routes(state: Arc<AppState>) -> Router<Arc<AppState>> {
+pub fn theme_routes(state: &Arc<AppState>) -> Router<Arc<AppState>> {
     Router::new()
         .route("/", get(render_home_entry))
         .route("/preview", get(modules::theme::handler::preview_page))

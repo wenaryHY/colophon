@@ -29,6 +29,7 @@ pub struct DeliveryQuery {
 }
 
 impl DeliveryQuery {
+    #[must_use]
     pub fn pagination(&self) -> PaginationQuery {
         PaginationQuery {
             page: self.page,

@@ -27,12 +27,13 @@ pub async fn inject_language(
     next.run(req).await
 }
 
-/// 公共辅助：直接从 HeaderMap 解析语言
+/// 公共辅助：直接从 `HeaderMap` 解析语言
 ///
 /// 现有 handler 大多已经提取 `HeaderMap`，可直接调用本函数获取当前语言，
 /// 避免改动 handler 签名。
 ///
 /// 优先级：cookie > Accept-Language > 默认 zh
+#[must_use]
 pub fn resolve_language_from_headers(headers: &HeaderMap) -> String {
     let raw = extract_lang_from_cookie(headers)
         .or_else(|| extract_lang_from_accept_language(headers))
@@ -45,8 +46,7 @@ pub fn resolve_language_from_headers(headers: &HeaderMap) -> String {
 pub fn current_lang_from_extensions(req: &Request) -> String {
     req.extensions()
         .get::<CurrentLanguage>()
-        .map(|l| l.0.clone())
-        .unwrap_or_else(|| DEFAULT_LANG.to_string())
+        .map_or_else(|| DEFAULT_LANG.to_string(), |l| l.0.clone())
 }
 
 /// 把任意原始语言字符串归一化为支持的语言代码（zh / en）。
@@ -108,10 +108,11 @@ fn extract_lang_from_accept_language(headers: &HeaderMap) -> Option<String> {
 /// - `Path=/`：全站可用
 /// - `SameSite=Lax`：避免跨站 CSRF
 /// - 不带 `Secure`：开发期 HTTP 也可写入；生产环境由反向代理或后续配置叠加
+#[must_use]
 pub fn build_lang_cookie(lang: &str) -> String {
     // 防御：再做一次归一化，杜绝把非法值塞进 Set-Cookie
     let safe = normalize_lang(lang);
-    format!("lang={}; Max-Age=31536000; Path=/; SameSite=Lax", safe)
+    format!("lang={safe}; Max-Age=31536000; Path=/; SameSite=Lax")
 }
 
 /// 扩展类型：存储当前请求的语言（中间件注入到 request extensions）

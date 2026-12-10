@@ -13,6 +13,7 @@ pub enum SetupStage {
 }
 
 impl SetupStage {
+    #[must_use]
     pub fn as_str(self) -> &'static str {
         match self {
             Self::NotStarted => "not_started",
@@ -22,10 +23,12 @@ impl SetupStage {
         }
     }
 
+    #[must_use]
     pub fn is_completed(self) -> bool {
         matches!(self, Self::Completed)
     }
 
+    #[must_use]
     pub fn infer_legacy(setup_completed: bool, user_count: i64) -> Self {
         if setup_completed || user_count > 0 {
             return Self::Completed;

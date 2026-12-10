@@ -37,6 +37,7 @@ impl Default for ActionRegistry {
 }
 
 impl ActionRegistry {
+    #[must_use]
     pub fn new() -> Self {
         Self {
             records: Arc::new(RwLock::new(HashMap::new())),
@@ -124,7 +125,7 @@ impl ActionRegistry {
         self.records.read().await.get(action_id).cloned()
     }
 
-    /// 惰性清理：删除 completed/failed/timeout 超过 ttl_seconds 的记录
+    /// 惰性清理：删除 completed/failed/timeout 超过 `ttl_seconds` 的记录
     pub async fn cleanup_expired(&self, ttl_seconds: i64) {
         let cutoff = chrono::Utc::now() - chrono::Duration::seconds(ttl_seconds);
         let mut guard = self.records.write().await;

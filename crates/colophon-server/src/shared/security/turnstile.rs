@@ -20,18 +20,14 @@ pub async fn verify_turnstile(token: &str, secret: &str) -> bool {
         .await;
 
     match res {
-        Ok(r) => r
-            .json::<TurnstileResponse>()
-            .await
-            .map(|r| r.success)
-            .unwrap_or(false),
+        Ok(r) => r.json::<TurnstileResponse>().await.is_ok_and(|r| r.success),
         Err(_) => false,
     }
 }
 
 /// 从请求头提取 Turnstile token 并验证
 /// - 未配置 secret 时直接放行（向下兼容）
-/// - token 缺失或验证失败返回 AppError
+/// - token 缺失或验证失败返回 `AppError`
 pub async fn verify_turnstile_from_request(
     headers: &HeaderMap,
     secret: &str,

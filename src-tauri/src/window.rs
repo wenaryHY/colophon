@@ -10,7 +10,7 @@ const SERVER_PORT: u16 = 2000;
 
 /// 打开安装引导窗口，加载 /setup 页面
 pub fn open_setup_window(app: &AppHandle) -> Result<(), String> {
-    let url = format!("http://127.0.0.1:{}/setup", SERVER_PORT);
+    let url = format!("http://127.0.0.1:{SERVER_PORT}/setup");
 
     WebviewWindowBuilder::new(
         app,
@@ -23,7 +23,7 @@ pub fn open_setup_window(app: &AppHandle) -> Result<(), String> {
     .center()
     .resizable(true)
     .build()
-    .map_err(|e| format!("failed to create setup window: {}", e))?;
+    .map_err(|e| format!("failed to create setup window: {e}"))?;
 
     tracing::info!("setup window opened");
     Ok(())
@@ -31,7 +31,7 @@ pub fn open_setup_window(app: &AppHandle) -> Result<(), String> {
 
 /// 打开后台管理窗口，加载 /admin 页面
 pub fn open_admin_window(app: &AppHandle) -> Result<(), String> {
-    let url = format!("http://127.0.0.1:{}/admin", SERVER_PORT);
+    let url = format!("http://127.0.0.1:{SERVER_PORT}/admin");
 
     WebviewWindowBuilder::new(
         app,
@@ -44,7 +44,7 @@ pub fn open_admin_window(app: &AppHandle) -> Result<(), String> {
     .center()
     .resizable(true)
     .build()
-    .map_err(|e| format!("failed to create admin window: {}", e))?;
+    .map_err(|e| format!("failed to create admin window: {e}"))?;
 
     tracing::info!("admin window opened");
     Ok(())
@@ -56,14 +56,14 @@ pub fn switch_to_admin(app: &AppHandle) -> Result<(), String> {
     if let Some(setup_win) = app.get_webview_window(SETUP_WINDOW_LABEL) {
         setup_win
             .close()
-            .map_err(|e| format!("failed to close setup window: {}", e))?;
+            .map_err(|e| format!("failed to close setup window: {e}"))?;
     }
 
     // 打开后台窗口（若已存在则聚焦）
     if let Some(admin_win) = app.get_webview_window(ADMIN_WINDOW_LABEL) {
         admin_win
             .set_focus()
-            .map_err(|e| format!("failed to focus admin window: {}", e))?;
+            .map_err(|e| format!("failed to focus admin window: {e}"))?;
     } else {
         open_admin_window(app)?;
     }

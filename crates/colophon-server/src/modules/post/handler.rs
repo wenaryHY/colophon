@@ -93,7 +93,7 @@ pub async fn get_public_post(
 
 /// GET /api/v1/search — 全文搜索公开文章
 ///
-/// 基于 SQLite FTS5 的全文检索，支持中英文。
+/// 基于 `SQLite` FTS5 的全文检索，支持中英文。
 /// 仅搜索 `status=published` 且 `visibility=public` 的文章。
 /// 无需认证。
 ///
@@ -322,7 +322,7 @@ pub async fn list_revisions(
     )))
 }
 
-/// GET /api/v1/admin/posts/{id}/revisions/{rev_id} — 获取单个修订详情
+/// GET /`api/v1/admin/posts/{id}/revisions/{rev_id`} — 获取单个修订详情
 #[utoipa::path(
     get,
     path = "/api/v1/admin/posts/{id}/revisions/{rev_id}",
@@ -344,7 +344,7 @@ pub async fn get_revision(
     )))
 }
 
-/// POST /api/v1/admin/posts/{id}/revisions/{rev_id}/restore — 回滚到指定修订
+/// POST /`api/v1/admin/posts/{id}/revisions/{rev_id}/restore` — 回滚到指定修订
 #[utoipa::path(
     post,
     path = "/api/v1/admin/posts/{id}/revisions/{rev_id}/restore",
@@ -378,22 +378,24 @@ pub async fn upload_custom_page(
     while let Some(field) = multipart
         .next_field()
         .await
-        .map_err(|e| AppError::Multipart(format!("multipart field error: {}", e)))?
+        .map_err(|e| AppError::Multipart(format!("multipart field error: {e}")))?
     {
         match field.name() {
             Some("slug") => {
-                slug =
-                    Some(field.text().await.map_err(|e| {
-                        AppError::BadRequest(format!("failed to read slug: {}", e))
-                    })?);
+                slug = Some(
+                    field
+                        .text()
+                        .await
+                        .map_err(|e| AppError::BadRequest(format!("failed to read slug: {e}")))?,
+                );
             }
             Some("file") => {
                 let filename = field.file_name().unwrap_or("untitled").to_string();
-                let ct = field.content_type().map(|s| s.to_string());
+                let ct = field.content_type().map(std::string::ToString::to_string);
                 let data = field
                     .bytes()
                     .await
-                    .map_err(|e| AppError::BadRequest(format!("failed to read file: {}", e)))?
+                    .map_err(|e| AppError::BadRequest(format!("failed to read file: {e}")))?
                     .to_vec();
                 file_data = Some((filename, ct, data));
             }
@@ -413,8 +415,8 @@ pub async fn upload_custom_page(
     }))))
 }
 
-/// GET /pages/:slug — Render page based on page_render_mode
-/// - "custom_html" → serve custom HTML/ZIP directly
+/// GET /pages/:slug — Render page based on `page_render_mode`
+/// - "`custom_html`" → serve custom HTML/ZIP directly
 /// - "editor" → render via theme template (like a post, but using page template)
 pub async fn render_custom_page(
     State(state): State<Arc<AppState>>,
@@ -423,7 +425,7 @@ pub async fn render_custom_page(
 ) -> AppResult<axum::response::Response> {
     let page = super::repository::get_page_by_slug(&state.pool, &slug)
         .await?
-        .ok_or(AppError::NotFound(format!("页面 '{}' 未找到", slug)))?;
+        .ok_or(AppError::NotFound(format!("页面 '{slug}' 未找到")))?;
 
     if page.content_type != ContentType::Page
         || page.status != PostStatus::Published
@@ -432,95 +434,94 @@ pub async fn render_custom_page(
         return Err(AppError::NotFound("页面未找到或不可访问".to_string()));
     }
 
-    match page.page_render_mode.as_str() {
-        "custom_html" => {
-            // Serve custom HTML file
-            let custom_html_path = page
-                .custom_html_path
-                .ok_or(AppError::NotFound("自定义HTML路径未设置".to_string()))?;
-            let index_path = state.upload_dir.join(&custom_html_path).join("index.html");
-            if !index_path.exists() {
+    if page.page_render_mode.as_str() == "custom_html" {
+        // Serve custom HTML file
+        let custom_html_path = page
+            .custom_html_path
+            .ok_or(AppError::NotFound("自定义HTML路径未设置".to_string()))?;
+        let index_path = state.upload_dir.join(&custom_html_path).join("index.html");
+        let content = match tokio::fs::read_to_string(&index_path).await {
+            Ok(c) => c,
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
                 return Err(AppError::NotFound("自定义HTML文件不存在".to_string()));
             }
-            let content = tokio::fs::read_to_string(&index_path).await?;
-            let mut response = axum::response::Html(content).into_response();
-            crate::shared::security::mark_response_security_profile(
-                &mut response,
-                crate::shared::security::SECURITY_PROFILE_CUSTOM_HTML,
-            );
-            Ok(response)
-        }
-        _ => {
-            // "editor" mode — render via theme template using content_html
-            let ctx = TemplateContext::load(&state).await?;
-            let current_lang =
-                crate::infra::i18n_middleware::resolve_language_from_headers(&headers);
-            let plugin_guard = state.plugin_manager.read().await;
-            let env = crate::modules::theme::engine::build_template_engine(
-                &ctx,
-                &state.theme_dir,
-                &plugin_guard,
-                &state.template_env_cache,
-                &state.asset_manifest,
-                Some(&current_lang),
-            )
-            .await?;
-            let tmpl = env
-                .get_template("post.html")
-                .map_err(|e| AppError::Anyhow(anyhow::anyhow!("template error: {}", e)))?;
+            Err(e) => return Err(AppError::Io(e)),
+        };
+        let mut response = axum::response::Html(content).into_response();
+        crate::shared::security::mark_response_security_profile(
+            &mut response,
+            crate::shared::security::SECURITY_PROFILE_CUSTOM_HTML,
+        );
+        Ok(response)
+    } else {
+        // "editor" mode — render via theme template using content_html
+        let ctx = TemplateContext::load(&state).await?;
+        let current_lang = crate::infra::i18n_middleware::resolve_language_from_headers(&headers);
+        let plugin_guard = state.plugin_manager.read().await;
+        let env = crate::modules::theme::engine::build_template_engine(
+            &ctx,
+            &state.theme_dir,
+            &plugin_guard,
+            &state.template_env_cache,
+            &state.asset_manifest,
+            Some(&current_lang),
+        )
+        .await?;
+        let tmpl = env
+            .get_template("post.html")
+            .map_err(|e| AppError::Anyhow(anyhow::anyhow!("template error: {e}")))?;
 
-            let description = seo::meta::extract_description(&page.content_html, "");
-            let og_image = "";
-            let seo_meta = seo::meta::build_post_meta_with_content_type(
-                &ctx.site_title,
-                &ctx.site_url,
-                &page.title,
-                &slug,
-                Some(description.as_str()),
-                &page.content_html,
-                "",
-                og_image,
-                page.content_type,
-            );
+        let description = seo::meta::extract_description(&page.content_html, "");
+        let og_image = "";
+        let seo_meta = seo::meta::build_post_meta_with_content_type(
+            &ctx.site_title,
+            &ctx.site_url,
+            &page.title,
+            &slug,
+            Some(description.as_str()),
+            &page.content_html,
+            "",
+            og_image,
+            page.content_type,
+        );
 
-            let json_ld = seo::meta::build_post_json_ld_with_content_type(
-                &ctx.site_title,
-                &ctx.site_url,
-                &page.title,
-                &slug,
-                &description,
-                "",
-                None,
-                "",
-                page.content_type,
-            );
+        let json_ld = seo::meta::build_post_json_ld_with_content_type(
+            &ctx.site_title,
+            &ctx.site_url,
+            &page.title,
+            &slug,
+            &description,
+            "",
+            None,
+            "",
+            page.content_type,
+        );
 
-            let html = tmpl
-                .render(minijinja::context! {
-                    site_title => &ctx.site_title,
-                    seo_meta => seo_meta,
-                    json_ld => json_ld,
-                    post => minijinja::context! {
-                        title => page.title,
-                        content_html => page.content_html,
-                        slug => slug,
-                        id => page.id,
-                        published_at => "",
-                        created_at => "",
-                        category_name => "",
-                        author_display_name => "",
-                    },
-                    comments => Vec::<serde_json::Value>::new(),
-                    current_user => None::<serde_json::Value>,
-                })
-                .map_err(|e| AppError::Anyhow(anyhow::anyhow!("render error: {}", e)))?;
+        let html = tmpl
+            .render(minijinja::context! {
+                site_title => &ctx.site_title,
+                seo_meta => seo_meta,
+                json_ld => json_ld,
+                post => minijinja::context! {
+                    title => page.title,
+                    content_html => page.content_html,
+                    slug => slug,
+                    id => page.id,
+                    published_at => "",
+                    created_at => "",
+                    category_name => "",
+                    author_display_name => "",
+                },
+                comments => Vec::<serde_json::Value>::new(),
+                current_user => None::<serde_json::Value>,
+            })
+            .map_err(|e| AppError::Anyhow(anyhow::anyhow!("render error: {e}")))?;
 
-            let mut response = axum::response::Html(html).into_response();
-            crate::shared::security::mark_response_security_profile(
-                &mut response,
-                crate::shared::security::SECURITY_PROFILE_THEME_HTML,
-            );
-            Ok(response)
-        }
+        let mut response = axum::response::Html(html).into_response();
+        crate::shared::security::mark_response_security_profile(
+            &mut response,
+            crate::shared::security::SECURITY_PROFILE_THEME_HTML,
+        );
+        Ok(response)
     }
 }

@@ -12,6 +12,7 @@ pub struct S3BackupStorage {
 }
 
 impl S3BackupStorage {
+    #[must_use]
     pub fn new(client: Client, bucket: String, prefix: String) -> Self {
         Self {
             client,
@@ -23,9 +24,9 @@ impl S3BackupStorage {
     fn key(&self, backup_id: &str, file_name: &str) -> String {
         let prefix = self.prefix.trim_matches('/');
         if prefix.is_empty() {
-            format!("{}/{}", backup_id, file_name)
+            format!("{backup_id}/{file_name}")
         } else {
-            format!("{}/{}/{}", prefix, backup_id, file_name)
+            format!("{prefix}/{backup_id}/{file_name}")
         }
     }
 }

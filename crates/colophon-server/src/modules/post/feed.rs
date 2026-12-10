@@ -1,3 +1,4 @@
+use std::fmt::Write;
 use std::sync::Arc;
 
 use axum::{
@@ -48,10 +49,10 @@ async fn generate_atom_feed_xml(state: &AppState, headers: &HeaderMap) -> Result
     let site_url = {
         let cached = state.site_url.read().await.clone();
         let trimmed = cached.trim_end_matches('/');
-        if !trimmed.is_empty() {
-            trimmed.to_string()
-        } else {
+        if trimmed.is_empty() {
             infer_site_url_from_host_header(headers)
+        } else {
+            trimmed.to_string()
         }
     };
 
@@ -72,7 +73,8 @@ async fn generate_atom_feed_xml(state: &AppState, headers: &HeaderMap) -> Result
         let content = post.excerpt.as_deref().unwrap_or("");
         let author = escape_xml(&post.author_display_name);
 
-        entries.push_str(&format!(
+        let _ = write!(
+            entries,
             r#"  <entry>
     <title>{title}</title>
     <link href="{url}" />
@@ -88,7 +90,7 @@ async fn generate_atom_feed_xml(state: &AppState, headers: &HeaderMap) -> Result
             published = escape_xml(published),
             updated = escape_xml(updated),
             content = escape_xml(content),
-        ));
+        );
     }
 
     let feed_updated = posts

@@ -25,6 +25,7 @@ pub struct PluginAsset {
 }
 
 impl PluginAsset {
+    #[must_use]
     pub fn css(plugin_slug: &str, path: &str, placement: AssetPlacement) -> Self {
         Self {
             plugin_slug: plugin_slug.to_string(),
@@ -34,6 +35,7 @@ impl PluginAsset {
         }
     }
 
+    #[must_use]
     pub fn js(plugin_slug: &str, path: &str, placement: AssetPlacement) -> Self {
         Self {
             plugin_slug: plugin_slug.to_string(),
@@ -43,11 +45,12 @@ impl PluginAsset {
         }
     }
 
+    #[must_use]
     pub fn render_html(&self) -> String {
         let url = format!("/static/plugins/{}/{}", self.plugin_slug, self.path);
         match self.kind {
-            AssetKind::Css => format!(r#"<link rel="stylesheet" href="{}">"#, url),
-            AssetKind::Js => format!(r#"<script src="{}"></script>"#, url),
+            AssetKind::Css => format!(r#"<link rel="stylesheet" href="{url}">"#),
+            AssetKind::Js => format!(r#"<script src="{url}"></script>"#),
         }
     }
 }

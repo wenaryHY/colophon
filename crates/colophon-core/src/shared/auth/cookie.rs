@@ -1,13 +1,14 @@
 use crate::shared::auth::constants;
 
 /// 7 天（秒），用于"记住我"场景
-pub const REMEMBER_ME_MAX_AGE_SECONDS: u64 = 604800;
+pub const REMEMBER_ME_MAX_AGE_SECONDS: u64 = 604_800;
 /// 15 分钟（秒），用于未勾选"记住我"的短期会话
 pub const SHORT_MAX_AGE_SECONDS: u64 = 900;
 /// 1 天（秒），注册用户 refresh cookie 默认存活时长
 pub const REGISTER_DEFAULT_REFRESH_MAX_AGE_SECONDS: u64 = 86400;
 
-/// 构建 refresh_token 的 HttpOnly Secure SameSite=Strict cookie
+/// 构建 `refresh_token` 的 `HttpOnly` Secure SameSite=Strict cookie
+#[must_use]
 pub fn build_refresh_cookie(token: &str, max_age_seconds: u64, cookie_secure: bool) -> String {
     let secure = if cookie_secure { "; Secure" } else { "" };
     format!(
@@ -16,7 +17,8 @@ pub fn build_refresh_cookie(token: &str, max_age_seconds: u64, cookie_secure: bo
     )
 }
 
-/// 清除 refresh_token cookie
+/// 清除 `refresh_token` cookie
+#[must_use]
 pub fn build_clear_refresh_cookie(cookie_secure: bool) -> String {
     let secure = if cookie_secure { "; Secure" } else { "" };
     format!(
@@ -25,7 +27,8 @@ pub fn build_clear_refresh_cookie(cookie_secure: bool) -> String {
     )
 }
 
-/// 构建 session cookie（access_token），Path=/
+/// 构建 session `cookie（access_token），Path`=/
+#[must_use]
 pub fn build_session_cookie(
     access_token: &str,
     max_age_seconds: u64,
@@ -38,7 +41,8 @@ pub fn build_session_cookie(
     )
 }
 
-/// 清除 session cookie（access_token）
+/// 清除 session `cookie（access_token`）
+#[must_use]
 pub fn build_clear_session_cookie(cookie_secure: bool) -> String {
     let secure = if cookie_secure { "; Secure" } else { "" };
     format!(

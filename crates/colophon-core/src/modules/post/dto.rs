@@ -16,6 +16,7 @@ pub struct PostQuery {
 }
 
 impl PostQuery {
+    #[must_use]
     pub fn pagination(&self) -> PaginationQuery {
         PaginationQuery {
             page: self.page,
@@ -36,6 +37,7 @@ pub struct SearchQuery {
 }
 
 impl SearchQuery {
+    #[must_use]
     pub fn pagination(&self) -> PaginationQuery {
         PaginationQuery {
             page: self.page,

@@ -23,8 +23,8 @@ enum Commands {
     },
 }
 
-#[tokio::main]
-async fn main() -> anyhow::Result<()> {
+#[allow(clippy::unnecessary_wraps)]
+fn main() -> anyhow::Result<()> {
     let env_filter = tracing_subscriber::EnvFilter::try_from_default_env()
         .unwrap_or_else(|_| "colophon_schema_cli=info".into());
     tracing_subscriber::registry()
@@ -37,6 +37,6 @@ async fn main() -> anyhow::Result<()> {
         Commands::Generate {
             schema_dir,
             project_root,
-        } => colophon_schema_cli::generate::run(&project_root, &schema_dir).await,
+        } => colophon_schema_cli::generate::run(&project_root, &schema_dir),
     }
 }

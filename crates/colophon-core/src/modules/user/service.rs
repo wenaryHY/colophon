@@ -68,6 +68,8 @@ fn merge_display_name(value: Option<String>, current: &str) -> AppResult<String>
     Err(AppError::BadRequest("display_name is required".into()))
 }
 
+// JSON PATCH tri-state: omitted (`None`), explicit `null` (`Some(None)`), or updated value (`Some(Some(_))`).
+#[allow(clippy::option_option)]
 fn merge_nullable_text(value: Option<Option<String>>, current: Option<String>) -> Option<String> {
     match value {
         Some(Some(next)) => {

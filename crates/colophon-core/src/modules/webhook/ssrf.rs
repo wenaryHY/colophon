@@ -83,7 +83,7 @@ pub(super) fn is_private_or_local_url(url: &str) -> Result<bool, AppError> {
             }
             // ::ffff:0:0/96 (IPv4-mapped) — 转回 IPv4 检查
             if let Some(v4) = ipv6.to_ipv4_mapped() {
-                let mapped = format!("http://{}/", v4);
+                let mapped = format!("http://{v4}/");
                 return is_private_or_local_url(&mapped);
             }
             Ok(false)

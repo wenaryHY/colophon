@@ -14,6 +14,7 @@ pub struct MediaQuery {
 }
 
 impl MediaQuery {
+    #[must_use]
     pub fn pagination(&self) -> PaginationQuery {
         PaginationQuery {
             page: self.page,

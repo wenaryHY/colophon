@@ -335,7 +335,7 @@ fn admin_sysinfo_routes() -> Router<Arc<AppState>> {
     )
 }
 
-/// 合并所有管理后台路由（不含插件动态路由，插件路由在 build_router 中合并）
+/// 合并所有管理后台路由（不含插件动态路由，插件路由在 `build_router` 中合并）
 pub fn admin_routes() -> Router<Arc<AppState>> {
     Router::new()
         .merge(admin_category_routes())

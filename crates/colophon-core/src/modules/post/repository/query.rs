@@ -65,7 +65,7 @@ where
 }
 
 /// FTS5 trigram search with LIKE fallback (trigram tokenizer handles CJK better than unicode61).
-/// Returns PublicPostSummary items matching the keyword, optionally filtered by category/tag.
+/// Returns `PublicPostSummary` items matching the keyword, optionally filtered by category/tag.
 pub async fn search_posts<'e, E>(
     executor: E,
     keyword: &str,
@@ -123,7 +123,7 @@ where
     }
 
     // FTS5 no results → fallback to LIKE
-    let like_keyword = format!("%{}%", keyword);
+    let like_keyword = format!("%{keyword}%");
     sqlx::query_as!(
         PublicPostSummary,
         r#"
@@ -199,7 +199,7 @@ where
     }
 
     // FTS5 no results → fallback to LIKE
-    let like_keyword = format!("%{}%", keyword);
+    let like_keyword = format!("%{keyword}%");
     sqlx::query_scalar(
         "SELECT COUNT(*)
          FROM posts p
@@ -230,7 +230,7 @@ where
     E: sqlx::Executor<'e, Database = sqlx::Sqlite>,
 {
     if let Some(keyword) = keyword {
-        let like = format!("%{}%", keyword);
+        let like = format!("%{keyword}%");
         sqlx::query_as!(
             PublicPostSummary,
             r#"
@@ -303,7 +303,7 @@ where
     E: sqlx::Executor<'e, Database = sqlx::Sqlite>,
 {
     if let Some(keyword) = keyword {
-        let like = format!("%{}%", keyword);
+        let like = format!("%{keyword}%");
         sqlx::query_scalar(
             "SELECT COUNT(*)
              FROM posts
@@ -414,7 +414,7 @@ where
 }
 
 /// 批量查询多篇文章的标签。一次 IN 查询替代 N 次单独查询。
-/// 返回 HashMap<post_id, Vec<Tag>>，无标签的文章 key 不存在。
+/// 返回 `HashMap`<`post_id`, Vec<Tag>>，无标签的文章 key 不存在。
 pub async fn list_tags_for_posts<'e, E>(
     executor: E,
     post_ids: &[String],
@@ -478,7 +478,7 @@ where
         builder.push(" AND status = ").push_bind(s);
     }
     if let Some(kw) = keyword {
-        let pattern = format!("%{}%", kw);
+        let pattern = format!("%{kw}%");
         builder
             .push(" AND (title LIKE ")
             .push_bind(pattern.clone())
@@ -502,7 +502,7 @@ where
         .await
 }
 
-/// 管理后台文章计数——与 list_admin_posts 共享相同的动态 WHERE 构建模式。
+/// 管理后台文章计数——与 `list_admin_posts` 共享相同的动态 WHERE 构建模式。
 pub async fn count_admin_posts<'e, E>(
     executor: E,
     status: Option<PostStatus>,
@@ -520,7 +520,7 @@ where
         builder.push(" AND status = ").push_bind(s);
     }
     if let Some(kw) = keyword {
-        let pattern = format!("%{}%", kw);
+        let pattern = format!("%{kw}%");
         builder
             .push(" AND (title LIKE ")
             .push_bind(pattern.clone())

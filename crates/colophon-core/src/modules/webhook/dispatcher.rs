@@ -31,7 +31,7 @@ use super::{
 // ── 重试退避常量 ──
 const INITIAL_DELAY_SECONDS_FOR_WEBHOOK_RETRY: u64 = 5;
 
-/// Webhook 分发器——注册为 HookHandler 监听 post.after_save / post.after_publish 等事件
+/// Webhook 分发器——注册为 `HookHandler` 监听 `post.after_save` / `post.after_publish` 等事件
 #[derive(Clone)]
 pub struct WebhookDispatcher {
     pool: SqlitePool,
@@ -49,6 +49,7 @@ impl WebhookDispatcher {
     }
 
     /// 将本分发器包装为 action hooks
+    #[must_use]
     pub fn into_hooks(self) -> Vec<Hook> {
         let handler: Arc<dyn HookHandler> = Arc::new(self);
         vec![
@@ -75,7 +76,7 @@ impl HookHandler for WebhookDispatcher {
     }
 }
 
-/// 将 HookData 序列化为 webhook payload JSON
+/// 将 `HookData` 序列化为 webhook payload JSON
 #[allow(unreachable_patterns)]
 fn serialize_hook_data_to_json(event: &str, data: &HookData) -> serde_json::Value {
     let data_value = match data {
@@ -165,9 +166,8 @@ async fn dispatch_webhooks_for_event(
     let mut handles = Vec::with_capacity(webhooks.len());
 
     for webhook in webhooks {
-        let permit = match semaphore.clone().acquire_owned().await {
-            Ok(p) => p,
-            Err(_) => continue, // semaphore closed
+        let Ok(permit) = semaphore.clone().acquire_owned().await else {
+            continue; // semaphore closed
         };
         let pool = pool.clone();
         let webhook = webhook.clone();
@@ -181,7 +181,7 @@ async fn dispatch_webhooks_for_event(
             let start = Instant::now();
             let (success, response_status, response_body) =
                 send_webhook_with_retry(&webhook, &payload_str, &*resolver).await;
-            let duration_ms = start.elapsed().as_millis() as i64;
+            let duration_ms = i64::try_from(start.elapsed().as_millis()).unwrap_or(i64::MAX);
 
             // 记录投递日志
             if let Err(e) = repository::insert_delivery(
@@ -255,8 +255,8 @@ async fn send_webhook_with_retry(
     for attempt in 0..=max_retries {
         if attempt > 0 {
             // 标准指数退避: 5 * 2^(attempt-1), 上限 60 秒
-            let delay_secs =
-                (INITIAL_DELAY_SECONDS_FOR_WEBHOOK_RETRY * 2u64.pow(attempt as u32 - 1)).min(60);
+            let exponent = u32::try_from(attempt - 1).unwrap_or(u32::MAX);
+            let delay_secs = (INITIAL_DELAY_SECONDS_FOR_WEBHOOK_RETRY * 2u64.pow(exponent)).min(60);
             tracing::warn!(
                 module = "webhook",
                 webhook_id = %webhook.id,
@@ -286,7 +286,7 @@ async fn send_webhook_with_retry(
                 last_body = body;
             }
             Err(e) => {
-                last_body = e.to_string();
+                last_body.clone_from(&e);
                 tracing::error!(
                     module = "webhook",
                     webhook_id = %webhook.id,
@@ -313,7 +313,7 @@ fn build_hmac_signature(secret: &str, body: &str) -> String {
 /// 尝试发送一次 HTTP 请求
 ///
 /// 🔒 DNS 重绑定防护：
-/// 先用 tokio::net::lookup_host 解析域名，找到第一个非内网 IP，
+/// 先用 `tokio::net::lookup_host` 解析域名，找到第一个非内网 IP，
 /// 再通过 `reqwest::Client::builder().resolve()` 将域名强制绑定到该 IP。
 /// 这样 reqwest 不会独立解析 DNS，消除了两次解析之间 TTL=0 攻击窗口。
 /// 同时关闭自动重定向，防止通过 302 跳转到内网地址。
@@ -325,8 +325,7 @@ async fn try_send_webhook(
     payload: &str,
     resolver: &dyn DnsResolver,
 ) -> Result<(i64, String), String> {
-    let parsed =
-        url::Url::parse(&webhook.url).map_err(|e| format!("invalid webhook URL: {}", e))?;
+    let parsed = url::Url::parse(&webhook.url).map_err(|e| format!("invalid webhook URL: {e}"))?;
     let host_str = parsed
         .host_str()
         .ok_or_else(|| "webhook URL missing host".to_string())?;
@@ -336,7 +335,7 @@ async fn try_send_webhook(
     let addrs = resolver
         .lookup_host(host_str, port)
         .await
-        .map_err(|e| format!("DNS resolution failed: {}", e))?;
+        .map_err(|e| format!("DNS resolution failed: {e}"))?;
 
     // test-mode 下放行内网地址，使集成测试能向 localhost 完成端到端投递
     let safe_addr = addrs
@@ -344,8 +343,7 @@ async fn try_send_webhook(
         .find(|addr| !ssrf_protection_enabled() || !is_private_ip(&addr.ip()))
         .ok_or_else(|| {
             format!(
-                "SSRF prevention: domain '{}' resolved exclusively to private/internal IPs at delivery time",
-                host_str
+                "SSRF prevention: domain '{host_str}' resolved exclusively to private/internal IPs at delivery time"
             )
         })?;
 
@@ -356,7 +354,7 @@ async fn try_send_webhook(
         .timeout(Duration::from_secs(10))
         .redirect(reqwest::redirect::Policy::none())
         .build()
-        .map_err(|e| format!("failed to build HTTP client: {}", e))?;
+        .map_err(|e| format!("failed to build HTTP client: {e}"))?;
 
     let mut req = transient_client
         .post(webhook.url.clone())
@@ -376,7 +374,7 @@ async fn try_send_webhook(
 
     // 已禁用自动重定向（Policy::none），无需额外检查最终 URL
 
-    let status = response.status().as_u16() as i64;
+    let status = i64::from(response.status().as_u16());
     let body = match response.text().await {
         Ok(t) => t,
         Err(e) => {

@@ -6,7 +6,7 @@
 //! ## 架构
 //! - protocol:JSON-RPC newtype,隔离 rmcp SDK
 //! - policy:PolicyEvaluator trait(RBAC 首版,ABAC 演进)
-//! - registry:ToolRegistry + ToolExecutor trait,动态剥离越权工具
+//! - registry:ToolRegistry + `ToolExecutor` trait,动态剥离越权工具
 //! - handler:JSON-RPC dispatch(initialize/tools.list/tools.call)
 //! - transport:stdio + HTTP/SSE
 //! - tools:复用 post/media/tag/category/seo service 层

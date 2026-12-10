@@ -104,7 +104,7 @@ pub async fn get_revision(
 ) -> AppResult<Revision> {
     repository::get_revision(pool, post_id, revision_id)
         .await?
-        .ok_or_else(|| AppError::NotFound(format!("修订 '{}' 未找到", revision_id)))
+        .ok_or_else(|| AppError::NotFound(format!("修订 '{revision_id}' 未找到")))
 }
 
 /// 回滚到指定修订。
@@ -120,7 +120,7 @@ pub async fn restore_revision(
     let revision = get_revision(pool, post_id, revision_id).await?;
     let current = repository::current_snapshot(pool, post_id)
         .await?
-        .ok_or_else(|| AppError::NotFound(format!("文章 '{}' 未找到", post_id)))?;
+        .ok_or_else(|| AppError::NotFound(format!("文章 '{post_id}' 未找到")))?;
 
     repository::insert_revision(pool, post_id, &current, author_id).await?;
     repository::update_post_content(

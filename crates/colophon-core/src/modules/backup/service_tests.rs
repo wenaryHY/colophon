@@ -41,7 +41,7 @@ mod tests {
             panic!("Cannot load config for test");
         });
         let (event_tx, _) = broadcast::channel(16);
-        let plugin_manager = Arc::new(tokio::sync::RwLock::new(PluginManager::load().await));
+        let plugin_manager = Arc::new(tokio::sync::RwLock::new(PluginManager::load()));
 
         // 创建 AppState
         let state = AppState {

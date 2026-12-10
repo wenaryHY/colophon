@@ -38,7 +38,8 @@ impl Role {
     /// ## ABAC 扩展点
     /// 未来引入基于属性的访问控制时，此方法作为 fallback：
     /// 先查 ABAC Policy，若无匹配策略则调用此方法。
-    #[inline(always)]
+    #[inline]
+    #[must_use]
     pub fn can_access_admin(self) -> bool {
         matches!(self, Role::Admin)
     }
@@ -46,7 +47,8 @@ impl Role {
     /// 判断此角色是否可以发布内容。
     ///
     /// 当前 Admin 和 Member 均可发布，预留未来可能的"只读"角色。
-    #[inline(always)]
+    #[inline]
+    #[must_use]
     pub fn can_publish(self) -> bool {
         matches!(self, Role::Admin | Role::Member)
     }
@@ -55,7 +57,8 @@ impl Role {
     ///
     /// 用于写入 SQLite、JWT 序列化。
     /// 返回值为 `'static str`，零分配。
-    #[inline(always)]
+    #[inline]
+    #[must_use]
     pub fn as_db_str(self) -> &'static str {
         match self {
             Role::Admin => "admin",

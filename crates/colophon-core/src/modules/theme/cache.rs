@@ -19,6 +19,7 @@ pub struct TemplateContextCache {
 }
 
 impl TemplateContextCache {
+    #[must_use]
     pub fn new(ttl_secs: u64) -> Self {
         Self {
             entry: Arc::new(RwLock::new(None)),
@@ -26,6 +27,7 @@ impl TemplateContextCache {
         }
     }
 
+    #[must_use]
     pub fn with_default_ttl() -> Self {
         Self::new(DEFAULT_CACHE_TTL_SECS)
     }

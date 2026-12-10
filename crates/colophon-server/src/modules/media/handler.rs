@@ -47,7 +47,7 @@ pub async fn list_media(
     )))
 }
 
-/// GET /api/v1/admin/media/{id} — 获取单个媒体项详情（含 conversion_status）
+/// GET /api/v1/admin/media/{id} — 获取单个媒体项详情（含 `conversion_status`）
 #[utoipa::path(
     get,
     path = "/api/v1/admin/media/{id}",
@@ -95,7 +95,7 @@ pub async fn upload_media(
     while let Some(mut field) = multipart
         .next_field()
         .await
-        .map_err(|e| AppError::BadRequest(format!("multipart 解析失败: {}", e)))?
+        .map_err(|e| AppError::BadRequest(format!("multipart 解析失败: {e}")))?
     {
         match field.name() {
             Some("file") => {
@@ -104,15 +104,22 @@ pub async fn upload_media(
                     continue;
                 }
                 filename = Some(field.file_name().unwrap_or("untitled").to_string());
-                file_content_type = field.content_type().map(|ct| ct.to_string());
+                file_content_type = field.content_type().map(std::string::ToString::to_string);
 
                 // 流式读取文件内容 chunk，累加并检查大小上限
-                let max_bytes = (state.config.storage.max_upload_size_mb * 1024 * 1024) as usize;
+                let max_bytes = usize::try_from(
+                    state
+                        .config
+                        .storage
+                        .max_upload_size_mb
+                        .saturating_mul(1024 * 1024),
+                )
+                .unwrap_or(usize::MAX);
                 let mut data = Vec::new();
                 while let Some(chunk) = field
                     .chunk()
                     .await
-                    .map_err(|e| AppError::BadRequest(format!("文件读取失败: {}", e)))?
+                    .map_err(|e| AppError::BadRequest(format!("文件读取失败: {e}")))?
                 {
                     data.extend_from_slice(&chunk);
                     if data.len() > max_bytes {
@@ -128,7 +135,7 @@ pub async fn upload_media(
                 let bytes = field
                     .bytes()
                     .await
-                    .map_err(|e| AppError::BadRequest(format!("category 读取失败: {}", e)))?;
+                    .map_err(|e| AppError::BadRequest(format!("category 读取失败: {e}")))?;
                 category = String::from_utf8(bytes.to_vec()).ok();
             }
             _ => {

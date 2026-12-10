@@ -8,7 +8,7 @@ use crate::{
 
 use super::post_types::ContentType;
 
-/// Hook 调度前的文章字段快照，用于 post.before_save filter 钩子。
+/// Hook 调度前的文章字段快照，用于 `post.before_save` filter 钩子。
 pub struct BeforeSaveHookResult {
     pub title: String,
     pub content_html: String,
@@ -19,7 +19,7 @@ pub struct BeforeSaveHookResult {
     pub content_type: ContentType,
 }
 
-/// 调度 post.before_save filter 钩子，返回可能被插件修改后的字段。
+/// 调度 `post.before_save` filter 钩子，返回可能被插件修改后的字段。
 // Keep the positional parameters of this public API compatible with existing callers.
 #[allow(clippy::too_many_arguments)]
 pub async fn dispatch_post_before_save(
@@ -75,7 +75,7 @@ pub async fn dispatch_post_before_save(
     }
 }
 
-/// 调度 post.after_save action 钩子（fire-and-forget）。
+/// 调度 `post.after_save` action 钩子（fire-and-forget）。
 pub async fn dispatch_post_after_save(
     state: &AppState,
     post_id: String,
@@ -100,7 +100,7 @@ pub async fn dispatch_post_after_save(
     hook_registry.dispatch_action("post.after_save", ctx).await;
 }
 
-/// 调度 post.after_publish action 钩子（fire-and-forget）。
+/// 调度 `post.after_publish` action 钩子（fire-and-forget）。
 pub async fn dispatch_post_after_publish(
     state: &AppState,
     post_id: String,

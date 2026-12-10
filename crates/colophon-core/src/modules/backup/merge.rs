@@ -31,8 +31,8 @@ const SYSTEM_SKIP_TABLES: &[&str] = &[
     "_sqlx_migrations",
 ];
 
-fn local_backend(state: &AppState) -> AppResult<LocalBackupStorage> {
-    Ok(LocalBackupStorage::new(state.backup_root_dir()))
+fn local_backend(state: &AppState) -> LocalBackupStorage {
+    LocalBackupStorage::new(state.backup_root_dir())
 }
 
 fn hash_bytes(data: &[u8]) -> String {
@@ -49,7 +49,7 @@ fn is_safe_sqlite_ident(name: &str) -> bool {
 
 fn quote_sqlite_ident(name: &str) -> String {
     let escaped = name.replace('"', "\"\"");
-    format!("\"{}\"", escaped)
+    format!("\"{escaped}\"")
 }
 
 fn quote_sqlite_literal(value: &str) -> String {
@@ -87,7 +87,7 @@ async fn validate_sqlite_image_bytes(state: &AppState, db_bytes: &[u8]) -> AppRe
     fs::write(&tmp_path, db_bytes).await?;
 
     let tmp_literal = quote_sqlite_literal(tmp_path.to_string_lossy().as_ref());
-    let attach_sql = format!("ATTACH DATABASE '{}' AS check_db", tmp_literal);
+    let attach_sql = format!("ATTACH DATABASE '{tmp_literal}' AS check_db");
     let mut conn = state.pool.acquire().await?;
 
     let validation_result = async {
@@ -107,12 +107,11 @@ async fn validate_sqlite_image_bytes(state: &AppState, db_bytes: &[u8]) -> AppRe
     let _ = fs::remove_file(&tmp_path).await;
 
     let check_result = validation_result.map_err(|e| {
-        AppError::BadRequest(format!("备份数据库镜像不可用（完整性检查失败）: {}", e))
+        AppError::BadRequest(format!("备份数据库镜像不可用（完整性检查失败）: {e}"))
     })?;
     if check_result.to_lowercase() != "ok" {
         return Err(AppError::BadRequest(format!(
-            "备份数据库镜像损坏，integrity_check={}",
-            check_result
+            "备份数据库镜像损坏，integrity_check={check_result}"
         )));
     }
 
@@ -219,15 +218,11 @@ async fn merge_upsert_table(
 
     let pk = quote_sqlite_ident(pk_col);
     let sql = format!(
-        "INSERT INTO {table} ({columns})
-         SELECT {columns} FROM restore_db.{table}
+        "INSERT INTO {quoted_table} ({column_list})
+         SELECT {column_list} FROM restore_db.{quoted_table}
          ON CONFLICT({pk}) DO UPDATE
-         SET {assignments}
-         WHERE COALESCE(excluded.\"updated_at\", '') > COALESCE({table}.\"updated_at\", '')",
-        table = quoted_table,
-        columns = column_list,
-        pk = pk,
-        assignments = assignment_list
+         SET {assignment_list}
+         WHERE COALESCE(excluded.\"updated_at\", '') > COALESCE({quoted_table}.\"updated_at\", '')"
     );
     sqlx::query(sqlx::AssertSqlSafe(sql.as_str()))
         .execute(conn)
@@ -236,7 +231,7 @@ async fn merge_upsert_table(
 }
 
 async fn merge_post_tags(conn: &mut SqliteConnection) -> AppResult<()> {
-    let sql = r#"
+    let sql = r"
         INSERT INTO post_tags (post_id, tag_id)
         SELECT r.post_id, r.tag_id
         FROM restore_db.post_tags r
@@ -246,7 +241,7 @@ async fn merge_post_tags(conn: &mut SqliteConnection) -> AppResult<()> {
         WHERE m.post_id IS NULL
           AND (p.deleted_at IS NULL)
           AND (t.deleted_at IS NULL)
-    "#;
+    ";
     sqlx::query(sql).execute(conn).await?;
     Ok(())
 }
@@ -346,7 +341,7 @@ pub async fn merge_restore_backup(
     .await?;
 
     let result = async {
-        let backend = local_backend(&state)?;
+        let backend = local_backend(&state);
         let bytes = backend.read(&backup.id, BACKUP_ARCHIVE_NAME).await?;
 
         let mut progress = Vec::new();
@@ -356,7 +351,9 @@ pub async fn merge_restore_backup(
             message: "已完成备份包校验".into(),
         });
 
-        let (db_bytes, manifest_raw) = extract_archive(&bytes)?;
+        let (db_bytes, manifest_raw) = tokio::task::spawn_blocking(move || extract_archive(&bytes))
+            .await
+            .map_err(|e| AppError::Anyhow(anyhow::anyhow!("解压备份压缩包线程异常: {e}")))??;
         let expected_hash = hash_bytes(&db_bytes);
         let manifest_value: serde_json::Value = serde_json::from_str(&manifest_raw)
             .map_err(|e| AppError::BadRequest(format!("manifest.json 无法解析: {e}")))?;

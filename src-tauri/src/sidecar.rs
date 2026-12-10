@@ -6,7 +6,7 @@ use std::time::Duration;
 /// 等待 colophon 服务就绪（最多 10 秒）
 /// 每 500ms 轮询 /api/v1/health，超时返回 Err
 pub async fn wait_ready(port: u16) -> Result<(), String> {
-    let url = format!("http://127.0.0.1:{}/api/v1/health", port);
+    let url = format!("http://127.0.0.1:{port}/api/v1/health");
 
     let client = reqwest::Client::builder()
         .timeout(Duration::from_secs(2))
@@ -26,15 +26,14 @@ pub async fn wait_ready(port: u16) -> Result<(), String> {
         }
     }
     Err(format!(
-        "colophon service did not become ready within 10 seconds on port {}",
-        port
+        "colophon service did not become ready within 10 seconds on port {port}"
     ))
 }
 
-/// 查询安装状态，返回 setup_stage 字符串
-/// 可能的值: not_started | admin_created | configured | completed
+/// 查询安装状态，返回 `setup_stage` 字符串
+/// 可能的值: `not_started` | `admin_created` | configured | completed
 pub async fn get_setup_stage(port: u16) -> Result<String, String> {
-    let url = format!("http://127.0.0.1:{}/api/v1/setup/status", port);
+    let url = format!("http://127.0.0.1:{port}/api/v1/setup/status");
     let client = reqwest::Client::builder()
         .timeout(Duration::from_secs(5))
         .build()

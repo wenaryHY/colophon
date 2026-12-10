@@ -3,13 +3,14 @@ use std::{
     time::{Duration, Instant},
 };
 
+#[must_use]
 pub fn generate_csp_nonce() -> String {
-    let bytes: [u8; 16] = rand::random();
     use base64::Engine;
+    let bytes: [u8; 16] = rand::random();
     base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(bytes)
 }
 
-pub const LOGIN_WINDOW: Duration = Duration::from_secs(60);
+pub const LOGIN_WINDOW: Duration = Duration::from_mins(1);
 pub const MAX_LOGIN_ATTEMPTS: u32 = 8;
 /// 登录限流器的最大条目数，防止恶意 IP 扫描导致内存无限增长。
 pub const MAX_LOGIN_RATE_LIMIT_ENTRIES: usize = 10000;
@@ -31,6 +32,7 @@ struct AttemptWindow {
 }
 
 impl LoginRateLimiter {
+    #[must_use]
     pub fn new() -> Self {
         Self::default()
     }

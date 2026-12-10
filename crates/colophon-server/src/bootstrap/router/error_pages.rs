@@ -22,6 +22,7 @@ a:hover{text-decoration:underline}
 <a href="/">← 返回首页</a>&nbsp;&nbsp;<a href="/profile">个人中心</a></div>
 </body></html>"#;
 
+#[must_use]
 pub fn admin_unauthorized_response() -> Response {
     (
         StatusCode::UNAUTHORIZED,

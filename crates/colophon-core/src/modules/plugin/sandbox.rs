@@ -54,6 +54,7 @@ impl Default for WasmRuntime {
 }
 
 impl WasmRuntime {
+    #[must_use]
     pub fn new() -> Self {
         Self {
             manifests: HashMap::new(),
@@ -76,12 +77,13 @@ impl WasmRuntime {
     }
 
     /// 检查某个插件是否已加载
+    #[must_use]
     pub fn has_module(&self, plugin_id: &str) -> bool {
         self.manifests.contains_key(plugin_id)
     }
 }
 
-/// Wasm 插件 Hook 处理器 — 实现 HookHandler trait，桥接 Wasm 调用
+/// Wasm 插件 Hook 处理器 — 实现 `HookHandler` trait，桥接 Wasm 调用
 pub struct WasmHookHandler {
     pub plugin_id: String,
     pub wasm_runtime: Arc<RwLock<WasmRuntime>>,
@@ -92,15 +94,92 @@ pub struct WasmHookHandler {
 /// 双重防御：
 /// 1. extism Manifest 层的 `with_timeout(Duration::from_secs(5))` 在 Wasm 引擎
 ///    内部掐断死循环（Fuel/epoch 机制）
-/// 2. tokio 层的 `timeout()` 在外部掐断 spawn_blocking 等待
+/// 2. tokio 层的 `timeout()` 在外部掐断 `spawn_blocking` 等待
 const WASM_HOOK_TIMEOUT_SECS: u64 = 5;
+/// 纵深防御：拒绝超大返回值，防止 `serde_json` 解析时 OOM（1 MB）
+const MAX_WASM_OUTPUT_BYTES: usize = 1024 * 1024;
+
+async fn invoke_wasm_blocking(
+    runtime: Arc<RwLock<WasmRuntime>>,
+    plugin_id: &str,
+    hook_name: &str,
+    json_input: String,
+) -> AppResult<(String, u128)> {
+    let plugin_id_owned = plugin_id.to_string();
+    let blocking_task = tokio::task::spawn_blocking(move || {
+        // 读取锁获取 Manifest 引用后立即克隆，释放锁
+        let manifest = {
+            let guard = runtime.blocking_read();
+            guard
+                .manifests
+                .get(&plugin_id_owned)
+                .cloned()
+                .ok_or_else(|| PluginError::RuntimeError("plugin manifest not found".into()))?
+        };
+
+        let mut plugin = Plugin::new(&manifest, [], true)
+            .map_err(|e| PluginError::RuntimeError(e.to_string()))?;
+
+        let start = std::time::Instant::now();
+        let result: Result<String, extism::Error> = plugin.call("handle_hook", &json_input);
+        let took_ms = start.elapsed().as_millis();
+
+        // RAII: 显式释放 Plugin，确保 Wasm 线性内存正确回收
+        drop(plugin);
+
+        let output = result.map_err(|e| PluginError::RuntimeError(e.to_string()))?;
+        if output.len() > MAX_WASM_OUTPUT_BYTES {
+            return Err(PluginError::SerializationError(format!(
+                "Wasm 返回值过大: {} bytes (上限 {})",
+                output.len(),
+                MAX_WASM_OUTPUT_BYTES
+            )));
+        }
+
+        Ok((output, took_ms))
+    });
+
+    match timeout(Duration::from_secs(WASM_HOOK_TIMEOUT_SECS), blocking_task).await {
+        Ok(Ok(Ok(value))) => Ok(value),
+        Ok(Ok(Err(e))) => {
+            tracing::error!(
+                module = "wasm",
+                plugin = %plugin_id,
+                hook = %hook_name,
+                error = %e,
+                "wasm execution failed"
+            );
+            Err(AppError::Internal(format!("Wasm 插件错误: {e}")))
+        }
+        Ok(Err(join_err)) => {
+            tracing::error!(
+                module = "wasm",
+                plugin = %plugin_id,
+                hook = %hook_name,
+                error = %join_err,
+                "wasm spawn_blocking join error"
+            );
+            Err(AppError::Internal(format!("Wasm 调用线程异常: {join_err}")))
+        }
+        Err(_elapsed) => {
+            tracing::warn!(
+                module = "wasm",
+                plugin = %plugin_id,
+                hook = %hook_name,
+                timeout_secs = WASM_HOOK_TIMEOUT_SECS,
+                "wasm hook timed out"
+            );
+            Err(AppError::Internal(format!(
+                "Wasm hook '{hook_name}' 执行超时（超过 {WASM_HOOK_TIMEOUT_SECS} 秒）"
+            )))
+        }
+    }
+}
 
 #[async_trait::async_trait]
 impl HookHandler for WasmHookHandler {
     async fn run(&self, ctx: &mut HookContext) -> AppResult<()> {
-        // 1. 序列化 HookContext 为 JSON
-        // Flatten HookData: 只发送内部数据（去掉 Rust enum 包装），
-        // 插件不需要知道宿主的序列化格式。
+        // 1. 序列化 HookContext 为 JSON（扁平化去掉 Rust enum 包装）
         let inner_data = hook_data_to_value(&ctx.data)?;
         let request = HookRequest {
             hook_name: ctx.hook_name.clone(),
@@ -109,85 +188,14 @@ impl HookHandler for WasmHookHandler {
         let json_input = serde_json::to_string(&request)
             .map_err(|e| AppError::Internal(format!("Wasm 请求序列化失败: {e}")))?;
 
-        // 2. 通过 spawn_blocking 调用 Wasm（extism::Plugin::call 是同步的）
-        let runtime = self.wasm_runtime.clone();
-        let plugin_id = self.plugin_id.clone();
-
-        let blocking_task = tokio::task::spawn_blocking(move || {
-            // 读取锁获取 Manifest 引用后立即克隆，释放锁
-            let manifest =
-                {
-                    let guard = runtime.blocking_read();
-                    guard.manifests.get(&plugin_id).cloned().ok_or_else(|| {
-                        PluginError::RuntimeError("plugin manifest not found".into())
-                    })?
-                };
-
-            let mut plugin = Plugin::new(&manifest, [], true)
-                .map_err(|e| PluginError::RuntimeError(e.to_string()))?;
-
-            let start = std::time::Instant::now();
-            let result: Result<String, extism::Error> = plugin.call("handle_hook", &json_input);
-            let took_ms = start.elapsed().as_millis();
-
-            // RAII: 显式释放 Plugin，确保 Wasm 线性内存正确回收
-            drop(plugin);
-
-            let output = result.map_err(|e| PluginError::RuntimeError(e.to_string()))?;
-
-            // 纵深防御：拒绝超大返回值，防止 serde_json 解析时 OOM
-            const MAX_WASM_OUTPUT_BYTES: usize = 1024 * 1024; // 1MB
-            if output.len() > MAX_WASM_OUTPUT_BYTES {
-                return Err(PluginError::SerializationError(format!(
-                    "Wasm 返回值过大: {} bytes (上限 {})",
-                    output.len(),
-                    MAX_WASM_OUTPUT_BYTES
-                )));
-            }
-
-            Ok((output, took_ms))
-        });
-
-        // 3. 带超时的 await
-        let spawn_result =
-            timeout(Duration::from_secs(WASM_HOOK_TIMEOUT_SECS), blocking_task).await;
-
-        let (json_output, took_ms) = match spawn_result {
-            Ok(Ok(Ok(value))) => value,
-            Ok(Ok(Err(e))) => {
-                tracing::error!(
-                    module = "wasm",
-                    plugin = %self.plugin_id,
-                    hook = %ctx.hook_name,
-                    error = %e,
-                    "wasm execution failed"
-                );
-                return Err(AppError::Internal(format!("Wasm 插件错误: {e}")));
-            }
-            Ok(Err(join_err)) => {
-                tracing::error!(
-                    module = "wasm",
-                    plugin = %self.plugin_id,
-                    hook = %ctx.hook_name,
-                    error = %join_err,
-                    "wasm spawn_blocking join error"
-                );
-                return Err(AppError::Internal(format!("Wasm 调用线程异常: {join_err}")));
-            }
-            Err(_elapsed) => {
-                tracing::warn!(
-                    module = "wasm",
-                    plugin = %self.plugin_id,
-                    hook = %ctx.hook_name,
-                    timeout_secs = WASM_HOOK_TIMEOUT_SECS,
-                    "wasm hook timed out"
-                );
-                return Err(AppError::Internal(format!(
-                    "Wasm hook '{0}' 执行超时（超过 {1} 秒）",
-                    ctx.hook_name, WASM_HOOK_TIMEOUT_SECS
-                )));
-            }
-        };
+        // 2. 通过 spawn_blocking + timeout 调用 Wasm
+        let (json_output, took_ms) = invoke_wasm_blocking(
+            self.wasm_runtime.clone(),
+            &self.plugin_id,
+            &ctx.hook_name,
+            json_input,
+        )
+        .await?;
 
         tracing::debug!(
             module = "wasm",
@@ -231,9 +239,9 @@ impl HookHandler for WasmHookHandler {
     }
 }
 
-/// 将 HookData 转换为扁平的 serde_json::Value（去掉外部 tagged enum 包装）
+/// 将 `HookData` 转换为扁平的 `serde_json::Value（去掉外部` tagged enum 包装）
 fn hook_data_to_value(data: &HookData) -> Result<serde_json::Value, AppError> {
-    use super::hook::*;
+    use super::hook::HookData;
     let value = match data {
         HookData::PostBeforeSave(d) => serde_json::to_value(d),
         HookData::PostAfterSave(d) => serde_json::to_value(d),
@@ -244,9 +252,9 @@ fn hook_data_to_value(data: &HookData) -> Result<serde_json::Value, AppError> {
     value.map_err(|e| AppError::Internal(format!("HookData 序列化失败: {e}")))
 }
 
-/// 将扁平的 serde_json::Value 重新包装为 HookData enum
+/// 将扁平的 `serde_json::Value` 重新包装为 `HookData` enum
 fn value_to_hook_data(hook_name: &str, value: serde_json::Value) -> Result<HookData, AppError> {
-    use super::hook::*;
+    use super::hook::HookData;
     let data = match hook_name {
         "post.before_save" => HookData::PostBeforeSave(
             serde_json::from_value(value)

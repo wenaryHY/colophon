@@ -17,6 +17,7 @@ pub struct SetupSnapshot {
 }
 
 impl SetupSnapshot {
+    #[must_use]
     pub fn needs_state_backfill(&self) -> bool {
         self.persisted_stage != Some(self.stage)
             || self.setup_completed != self.stage.is_completed()

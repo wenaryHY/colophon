@@ -90,7 +90,7 @@ where
     .await
 }
 
-/// 根据 key_hash 查询 ApiKey 及其关联的 user 信息，用于认证
+/// 根据 `key_hash` 查询 `ApiKey` 及其关联的 user 信息，用于认证
 pub async fn find_api_key_with_user_by_hash<'e, E>(
     executor: E,
     key_hash: &str,

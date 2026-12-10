@@ -31,8 +31,10 @@ pub async fn create_backup(
     _admin: AdminUser,
     Json(body): Json<CreateBackupRequest>,
 ) -> Result<Json<ApiResponse<serde_json::Value>>, AppError> {
-    let provider = BackupProvider::from_str(&body.provider)
-        .ok_or_else(|| AppError::BadRequest("provider 仅支持 local / s3".into()))?;
+    let provider: BackupProvider = body
+        .provider
+        .parse()
+        .map_err(|_| AppError::BadRequest("provider 仅支持 local / s3".into()))?;
     let data = service::create_backup(state, provider).await?;
     Ok(Json(ApiResponse::success(data)))
 }
@@ -144,12 +146,13 @@ pub async fn download_backup(
 ) -> Result<impl IntoResponse, AppError> {
     reject_path_traversal(&id)?;
     let backup_path = state.backup_root_dir().join(&id).join("backup.zip");
-
-    if !backup_path.exists() {
-        return Err(AppError::NotFound("备份文件未找到".to_string()));
-    }
-
-    let file: Vec<u8> = tokio::fs::read(&backup_path).await?;
+    let file: Vec<u8> = match tokio::fs::read(&backup_path).await {
+        Ok(bytes) => bytes,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+            return Err(AppError::NotFound("备份文件未找到".to_string()));
+        }
+        Err(e) => return Err(AppError::Io(e)),
+    };
 
     Ok((
         [

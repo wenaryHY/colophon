@@ -70,7 +70,7 @@ pub async fn list_enabled_webhooks_for_event<'e, E>(
 where
     E: sqlx::Executor<'e, Database = sqlx::Sqlite>,
 {
-    let pattern = format!("%{}%", event);
+    let pattern = format!("%{event}%");
     sqlx::query_as!(
         Webhook,
         r#"
@@ -111,7 +111,7 @@ where
     E: sqlx::Executor<'e, Database = sqlx::Sqlite>,
 {
     let id = Uuid::new_v4().to_string();
-    let enabled_int: i64 = if enabled { 1 } else { 0 };
+    let enabled_int: i64 = i64::from(enabled);
     sqlx::query(
         "INSERT INTO webhooks (id, name, url, events, secret, enabled, max_retries) VALUES (?, ?, ?, ?, ?, ?, ?)",
     )
@@ -172,7 +172,7 @@ where
             .await?;
     }
     if let Some(en) = enabled {
-        let en_int: i64 = if en { 1 } else { 0 };
+        let en_int: i64 = i64::from(en);
         sqlx::query("UPDATE webhooks SET enabled = ?, updated_at = datetime('now') WHERE id = ?")
             .bind(en_int)
             .bind(id)
@@ -243,7 +243,7 @@ where
     E: sqlx::Executor<'e, Database = sqlx::Sqlite>,
 {
     let id = Uuid::new_v4().to_string();
-    let success_int: i64 = if success { 1 } else { 0 };
+    let success_int: i64 = i64::from(success);
     sqlx::query(
         "INSERT INTO webhook_deliveries (id, webhook_id, event, request_url, request_body, response_status, response_body, duration_ms, success) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
     )
@@ -262,7 +262,7 @@ where
 }
 
 /// 插入事件级失败记录（当 DB 查询 webhook 列表失败时，防止事件静默丢失）
-/// 先通过 INSERT OR IGNORE 确保 __event_failed__ 哨兵 webhook 存在（满足外键约束），
+/// 先通过 INSERT OR IGNORE 确保 __`event_failed`__ 哨兵 webhook 存在（满足外键约束），
 /// 再插入 delivery 记录。哨兵 webhook 的 enabled=0，不会被正常查询匹配。
 pub async fn insert_failed_webhook_event<'e, E>(
     executor: E,

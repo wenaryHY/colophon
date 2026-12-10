@@ -30,6 +30,7 @@ pub struct SearchPageQuery {
 }
 
 impl SearchPageQuery {
+    #[must_use]
     pub fn pagination(&self) -> crate::shared::pagination::PaginationQuery {
         crate::shared::pagination::PaginationQuery {
             page: self.page,
@@ -38,7 +39,7 @@ impl SearchPageQuery {
     }
 }
 
-/// 搜索页：/search?keyword=xxx&page=1&page_size=20
+/// `搜索页：/search?keyword=xxx&page=1&page_size=20`
 pub async fn render_search(
     State(state): State<Arc<AppState>>,
     Extension(csp_nonce): Extension<crate::shared::security::CspNonce>,
@@ -59,10 +60,12 @@ pub async fn render_search(
 
     let keyword = query.keyword.trim().to_string();
     let (page_i64, page_size_i64, offset) = query.pagination().normalized(20, 100);
-    let page = page_i64 as u32;
-    let page_size = page_size_i64 as u32;
+    let page = u32::try_from(page_i64.max(1)).unwrap_or(u32::MAX);
+    let page_size = u32::try_from(page_size_i64.max(1)).unwrap_or(u32::MAX);
 
-    let (posts, total) = if !keyword.is_empty() {
+    let (posts, total) = if keyword.is_empty() {
+        (Vec::new(), 0i64)
+    } else {
         let posts = crate::modules::post::repository::search_posts(
             &state.pool,
             &keyword,
@@ -72,22 +75,16 @@ pub async fn render_search(
             offset,
         )
         .await
-        .map_err(|e| AppError::Anyhow(anyhow::anyhow!("Database error: {}", e)))?;
+        .map_err(|e| AppError::Anyhow(anyhow::anyhow!("Database error: {e}")))?;
         let total =
             crate::modules::post::repository::count_search_posts(&state.pool, &keyword, None, None)
                 .await
-                .map_err(|e| AppError::Anyhow(anyhow::anyhow!("Database error: {}", e)))?;
+                .map_err(|e| AppError::Anyhow(anyhow::anyhow!("Database error: {e}")))?;
         (posts, total)
-    } else {
-        (Vec::new(), 0i64)
     };
 
-    let total_u32 = if total > 0 { total as u32 } else { 0u32 };
-    let total_pages = if total > 0 {
-        ((total as f64) / (page_size_i64 as f64)).ceil() as u32
-    } else {
-        0u32
-    };
+    let total_u32 = u32::try_from(total.max(0)).unwrap_or(u32::MAX);
+    let total_pages = super::calculate_total_pages(total, page_size);
 
     let ctx = match TemplateContext::load(&state).await {
         Ok(c) => c,
@@ -113,7 +110,7 @@ pub async fn render_search(
     let seo_description = if keyword.is_empty() {
         format!("在 {} 中搜索文章", ctx.site_title)
     } else {
-        format!("搜索「{}」的结果，共 {} 篇", keyword, total)
+        format!("搜索「{keyword}」的结果，共 {total} 篇")
     };
     let seo_meta = crate::modules::seo::meta::build_home_meta(
         &page_title,

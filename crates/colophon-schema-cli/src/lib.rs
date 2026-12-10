@@ -1,7 +1,7 @@
 //! Schema-as-Code CLI 模块。
 //!
 //! 职责：
-//! - 解析 `schemas/*.toml` 为 ColophonSchema
+//! - 解析 `schemas/*.toml` 为 `ColophonSchema`
 //! - 通过 Context Builder 加工为 TemplateContext（供模板引擎使用）
 
 pub mod context;
@@ -16,7 +16,7 @@ use anyhow::{Context, Result};
 use self::context::build_context;
 use self::types::{ColophonSchema, TemplateContext};
 
-/// 从单个 TOML 文件解析并构建 TemplateContext。
+/// 从单个 TOML 文件解析并构建 `TemplateContext`。
 pub fn parse_schema_file(path: &Path) -> Result<TemplateContext> {
     let content = std::fs::read_to_string(path)
         .with_context(|| format!("无法读取 Schema 文件: {}", path.display()))?;
@@ -27,7 +27,7 @@ pub fn parse_schema_file(path: &Path) -> Result<TemplateContext> {
     build_context(schema).with_context(|| format!("Schema 校验失败: {}", path.display()))
 }
 
-/// 扫描目录下所有 `*.toml` 文件，解析并构建 TemplateContext 列表。
+/// 扫描目录下所有 `*.toml` 文件，解析并构建 `TemplateContext` 列表。
 pub fn parse_schema_dir(dir: &Path) -> Result<Vec<TemplateContext>> {
     if !dir.is_dir() {
         anyhow::bail!("Schema 目录不存在: {}", dir.display());
@@ -37,7 +37,7 @@ pub fn parse_schema_dir(dir: &Path) -> Result<Vec<TemplateContext>> {
 
     let entries: Vec<_> = std::fs::read_dir(dir)
         .with_context(|| format!("无法读取目录: {}", dir.display()))?
-        .filter_map(|e| e.ok())
+        .filter_map(std::result::Result::ok)
         .filter(|e| e.path().extension().is_some_and(|ext| ext == "toml"))
         .collect();
 

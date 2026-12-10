@@ -66,9 +66,8 @@ pub async fn register(
     let refresh_id = uuid::Uuid::new_v4().to_string();
     let family_id = uuid::Uuid::new_v4().to_string();
     // DB expires_at 对齐 cookie Max-Age
-    let expires_at = (chrono::Utc::now()
-        + chrono::Duration::seconds(refresh_expires_in_seconds as i64))
-    .to_rfc3339();
+    let refresh_ttl = i64::try_from(refresh_expires_in_seconds).unwrap_or(i64::MAX);
+    let expires_at = (chrono::Utc::now() + chrono::Duration::seconds(refresh_ttl)).to_rfc3339();
     repository::save_refresh_token(
         &state.pool,
         &refresh_id,
@@ -119,8 +118,7 @@ pub async fn login(
     // 防止攻击者通过响应时间差异枚举用户
     let stored_hash = user_opt
         .as_ref()
-        .map(|u| u.password_hash.as_str())
-        .unwrap_or(DUMMY_HASH);
+        .map_or(DUMMY_HASH, |u| u.password_hash.as_str());
     if !verify_password(&body.password, stored_hash).await? {
         tracing::warn!(
             module = "auth",
@@ -131,17 +129,14 @@ pub async fn login(
         return Err(AppError::Unauthorized);
     }
 
-    let user = match user_opt {
-        Some(u) => u,
-        None => {
-            tracing::warn!(
-                module = "auth",
-                event = "login_user_not_found",
-                login = %login_trimmed,
-                "login rejected"
-            );
-            return Err(AppError::Unauthorized);
-        }
+    let Some(user) = user_opt else {
+        tracing::warn!(
+            module = "auth",
+            event = "login_user_not_found",
+            login = %login_trimmed,
+            "login rejected"
+        );
+        return Err(AppError::Unauthorized);
     };
 
     if user.status != "active" {
@@ -182,9 +177,8 @@ pub async fn login(
     let refresh_id = uuid::Uuid::new_v4().to_string();
     let family_id = uuid::Uuid::new_v4().to_string();
     // DB expires_at 对齐 cookie Max-Age
-    let expires_at = (chrono::Utc::now()
-        + chrono::Duration::seconds(refresh_expires_in_seconds as i64))
-    .to_rfc3339();
+    let refresh_ttl = i64::try_from(refresh_expires_in_seconds).unwrap_or(i64::MAX);
+    let expires_at = (chrono::Utc::now() + chrono::Duration::seconds(refresh_ttl)).to_rfc3339();
     repository::save_refresh_token(
         &state.pool,
         &refresh_id,

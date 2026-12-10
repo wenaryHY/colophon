@@ -140,7 +140,24 @@ pub async fn upload_theme_archive(
 
     let theme_data = theme_data.ok_or(AppError::BadRequest("No file uploaded".to_string()))?;
 
-    // 解析 zip 包
+    let theme_dir_base = state.theme_dir.clone();
+    let manifest =
+        tokio::task::spawn_blocking(move || extract_theme_archive(&theme_dir_base, theme_data))
+            .await
+            .map_err(|e| AppError::Anyhow(anyhow::anyhow!("主题解压线程异常: {e}")))??;
+
+    Ok(Json(ApiResponse::success(ThemeUploadResponse {
+        slug: manifest.slug.clone(),
+        name: manifest.name.clone(),
+        version: manifest.version.clone(),
+        message: "主题已上传".to_string(),
+    })))
+}
+
+fn extract_theme_archive(
+    theme_dir_base: &std::path::Path,
+    theme_data: Vec<u8>,
+) -> AppResult<ThemeManifest> {
     let cursor = std::io::Cursor::new(theme_data);
     let mut archive = zip::ZipArchive::new(cursor)
         .map_err(|_| AppError::BadRequest("Invalid zip file".to_string()))?;
@@ -157,10 +174,10 @@ pub async fn upload_theme_archive(
 
     // 解析 manifest
     let manifest: ThemeManifest = toml::from_str(&manifest_content)
-        .map_err(|e| AppError::BadRequest(format!("Failed to parse theme.toml: {}", e)))?;
+        .map_err(|e| AppError::BadRequest(format!("Failed to parse theme.toml: {e}")))?;
 
     // 提取主题到 themes 目录
-    let theme_dir = state.theme_dir.join(&manifest.slug);
+    let theme_dir = theme_dir_base.join(&manifest.slug);
     if theme_dir.exists() {
         std::fs::remove_dir_all(&theme_dir).map_err(AppError::Io)?;
     }
@@ -170,11 +187,11 @@ pub async fn upload_theme_archive(
         for i in 0..archive.len() {
             let mut file = archive
                 .by_index(i)
-                .map_err(|e| AppError::Anyhow(anyhow::anyhow!("Failed to read archive: {}", e)))?;
+                .map_err(|e| AppError::Anyhow(anyhow::anyhow!("Failed to read archive: {e}")))?;
             let entry_path = file
                 .enclosed_name()
                 .ok_or_else(|| AppError::BadRequest("ZIP contains invalid path entry".to_string()))?
-                .to_path_buf();
+                .clone();
             let outpath = theme_dir.join(entry_path);
 
             if file.is_dir() {
@@ -216,12 +233,7 @@ pub async fn upload_theme_archive(
         ));
     }
 
-    Ok(Json(ApiResponse::success(ThemeUploadResponse {
-        slug: manifest.slug.clone(),
-        name: manifest.name.clone(),
-        version: manifest.version.clone(),
-        message: "主题已上传".to_string(),
-    })))
+    Ok(manifest)
 }
 
 /// 验证主题 slug 是否安全（不含路径穿越字符）
@@ -260,11 +272,11 @@ pub async fn delete_theme(
     }
 
     let theme_path = state.theme_dir.join(&slug);
-    if !theme_path.exists() {
-        return Err(AppError::NotFound(format!("主题 '{}' 不存在", slug)));
+    if !tokio::fs::try_exists(&theme_path).await? {
+        return Err(AppError::NotFound(format!("主题 '{slug}' 不存在")));
     }
 
-    std::fs::remove_dir_all(&theme_path).map_err(|e| {
+    tokio::fs::remove_dir_all(&theme_path).await.map_err(|e| {
         tracing::error!(
             module = "theme",
             event = "delete_theme_io_error",

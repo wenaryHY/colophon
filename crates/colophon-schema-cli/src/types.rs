@@ -20,7 +20,7 @@ pub struct ColophonSchema {
 pub struct CollectionDef {
     /// Rust 侧模型名，如 "Category"。
     pub name: String,
-    /// SQLite 表名，如 "categories"。
+    /// `SQLite` 表名，如 "categories"。
     pub table: String,
     /// 用户可读的显示名，如 "分类"。
     pub display_name: Option<String>,
@@ -45,6 +45,8 @@ pub struct FeaturesDef {
 /// `is_updatable`、`is_auto_generated`、`rust_type`、`sqlite_type`
 /// 在 schema 文件解析后由 Context Builder 加工填充，
 /// 在锁文件解析后直接从文件中恢复。
+// Flat TOML schema & `.colophon.lock` wire representation.
+#[allow(clippy::struct_excessive_bools)]
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct FieldDef {
     pub name: String,
@@ -76,26 +78,26 @@ fn default_true() -> bool {
 
 // ── 模板上下文 ─────────────────────────────────────────────────────────────
 
-/// 供模板引擎使用的完整上下文，由 Context Builder 从 ColophonSchema 加工而来。
+/// 供模板引擎使用的完整上下文，由 Context Builder 从 `ColophonSchema` 加工而来。
 #[derive(Debug, Serialize)]
 pub struct TemplateContext {
     /// Rust 模型名，如 "Category"。
     pub model_name: String,
-    /// SQLite 表名，如 "categories"。
+    /// `SQLite` 表名，如 "categories"。
     pub table_name: String,
     /// 用户可读显示名，如 "分类"。
     pub display_name: String,
     /// 功能开关，供模板条件渲染使用。
     pub features: FeaturesDef,
-    /// 所有字段（含自动注入的 id、timestamps、soft_delete、sort_order）。
+    /// 所有字段（含自动注入的 `id、timestamps、soft_delete、sort_order`）。
     pub fields: Vec<FieldDef>,
-    /// CreateDTO 字段：过滤掉 computed 字段，每项附带 create_type。
+    /// `CreateDTO` 字段：过滤掉 computed 字段，每项附带 `create_type`。
     pub create_fields: Vec<TemplateField>,
-    /// UpdateDTO 字段：过滤掉 id 字段，每项附带 update_type。
+    /// `UpdateDTO` 字段：过滤掉 id 字段，每项附带 `update_type`。
     pub update_fields: Vec<TemplateField>,
-    /// INSERT 语句字段：过滤掉 auto_generated 字段。
+    /// INSERT 语句字段：过滤掉 `auto_generated` 字段。
     pub insert_fields: Vec<TemplateField>,
-    /// SELECT 列列表，逗号分隔，如 "id, name, slug, created_at"。
+    /// SELECT 列列表，逗号分隔，如 "id, name, slug, `created_at`"。
     pub select_columns: String,
     /// INSERT 列列表，逗号分隔（不含 id），如 "name, slug"。
     pub insert_columns: String,
@@ -105,10 +107,10 @@ pub struct TemplateContext {
     pub update_set_clause: String,
 }
 
-/// 带模板渲染类型信息的字段，从 FieldDef 转换而来。
+/// 带模板渲染类型信息的字段，从 `FieldDef` 转换而来。
 ///
-/// 使用组合模式：内部包含 FieldDef，额外添加 create_type / update_type / param_type。
-/// 通过 Deref 可以直接访问 FieldDef 的所有字段。
+/// 使用组合模式：内部包含 FieldDef，额外添加 `create_type` / `update_type` / `param_type`。
+/// 通过 Deref 可以直接访问 `FieldDef` 的所有字段。
 #[derive(Debug, Clone, Serialize)]
 pub struct TemplateField {
     /// 内部 FieldDef，包含所有基础字段。

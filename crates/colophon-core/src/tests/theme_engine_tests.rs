@@ -33,8 +33,8 @@ mod theme_engine_tests {
         std::fs::canonicalize(&raw).unwrap_or(raw)
     }
 
-    async fn plugin_manager() -> PluginManager {
-        PluginManager::load().await
+    fn plugin_manager() -> PluginManager {
+        PluginManager::load()
     }
 
     fn empty_env_cache() -> Arc<RwLock<HashMap<String, Environment<'static>>>> {
@@ -54,7 +54,7 @@ mod theme_engine_tests {
         let result = build_template_engine(
             &ctx,
             &theme_dir(),
-            &plugin_manager().await,
+            &plugin_manager(),
             &cache,
             &manifest,
             None,
@@ -75,7 +75,7 @@ mod theme_engine_tests {
         let env = build_template_engine(
             &ctx,
             &theme_dir(),
-            &plugin_manager().await,
+            &plugin_manager(),
             &cache,
             &manifest,
             None,
@@ -112,7 +112,7 @@ mod theme_engine_tests {
         let env = build_template_engine(
             &ctx,
             &theme_dir(),
-            &plugin_manager().await,
+            &plugin_manager(),
             &cache,
             &manifest,
             None,
@@ -135,7 +135,7 @@ mod theme_engine_tests {
         let env = build_template_engine(
             &ctx,
             &theme_dir(),
-            &plugin_manager().await,
+            &plugin_manager(),
             &cache,
             &manifest,
             None,
@@ -158,7 +158,7 @@ mod theme_engine_tests {
         let env = build_template_engine(
             &ctx,
             &theme_dir(),
-            &plugin_manager().await,
+            &plugin_manager(),
             &cache,
             &manifest,
             None,
@@ -183,7 +183,7 @@ mod theme_engine_tests {
         let env = build_template_engine(
             &ctx,
             &theme_dir(),
-            &plugin_manager().await,
+            &plugin_manager(),
             &cache,
             &manifest,
             None,

@@ -17,7 +17,7 @@ mod impl_s3 {
     use aws_sdk_s3::operation::head_object::HeadObjectError;
     use aws_sdk_s3::primitives::ByteStream;
 
-    use super::*;
+    use super::{AppError, S3StorageConfig, StorageBackend};
     use crate::infra::storage::traits::validate_storage_key;
 
     #[derive(Clone)]
@@ -29,12 +29,8 @@ mod impl_s3 {
     }
 
     impl S3Storage {
-        pub fn new(
-            client: Client,
-            bucket: String,
-            prefix: String,
-            public_url: Option<String>,
-        ) -> Self {
+        #[must_use]
+        pub fn new(client: Client, bucket: String, prefix: &str, public_url: Option<&str>) -> Self {
             Self {
                 client,
                 bucket,
@@ -84,8 +80,8 @@ mod impl_s3 {
             Ok(Self::new(
                 client,
                 cfg.bucket.trim().to_string(),
-                cfg.prefix.clone(),
-                Some(cfg.public_url.clone()),
+                &cfg.prefix,
+                Some(cfg.public_url.as_str()),
             ))
         }
 
@@ -255,7 +251,7 @@ mod impl_s3 {
                         }
                     }
                     if resp.is_truncated() == Some(true) {
-                        token = resp.next_continuation_token().map(|s| s.to_string());
+                        token = resp.next_continuation_token().map(str::to_string);
                     } else {
                         break;
                     }
@@ -268,8 +264,8 @@ mod impl_s3 {
         fn get_public_url(&self, path: &str) -> String {
             let trimmed = path.trim_start_matches('/');
             match self.public_url {
-                Some(ref base) => format!("{}/{}", base, trimmed),
-                None => format!("/uploads/{}", trimmed),
+                Some(ref base) => format!("{base}/{trimmed}"),
+                None => format!("/uploads/{trimmed}"),
             }
         }
 
@@ -288,6 +284,7 @@ pub async fn build_s3_storage(cfg: &S3StorageConfig) -> Result<Arc<dyn StorageBa
 }
 
 #[cfg(not(feature = "s3"))]
+#[allow(clippy::unused_async)]
 pub async fn build_s3_storage(_cfg: &S3StorageConfig) -> Result<Arc<dyn StorageBackend>, AppError> {
     Err(AppError::Internal(
         "S3 存储后端需要开启 Cargo feature `s3` 编译（--features s3）".into(),

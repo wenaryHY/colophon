@@ -1,5 +1,6 @@
 use pulldown_cmark::{Options, Parser, html};
 
+#[must_use]
 pub fn markdown_to_html(markdown: &str) -> String {
     let mut options = Options::empty();
     options.insert(Options::ENABLE_TABLES);
@@ -10,6 +11,7 @@ pub fn markdown_to_html(markdown: &str) -> String {
     sanitize_html(&html_out)
 }
 
+#[must_use]
 pub fn sanitize_html(html: &str) -> String {
     let mut builder = ammonia::Builder::default();
     builder.add_tags(&["span", "mark"]);

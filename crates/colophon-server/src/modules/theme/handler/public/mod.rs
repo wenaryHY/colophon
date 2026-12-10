@@ -31,6 +31,12 @@ pub use taxonomy::{
     render_categories_list, render_category_archive, render_tag_archive, render_tags_list,
 };
 
+pub(super) fn calculate_total_pages(total: i64, page_size: u32) -> u32 {
+    let total_u64 = u64::try_from(total.max(0)).unwrap_or(0);
+    let per_page = u64::from(page_size.max(1));
+    u32::try_from(total_u64.div_ceil(per_page)).unwrap_or(u32::MAX)
+}
+
 pub(super) fn resolve_effective_site_url<'a>(
     ctx: &'a TemplateContext,
     headers: &HeaderMap,
@@ -99,10 +105,10 @@ pub(super) fn render_template_html(
 ) -> AppResult<Response> {
     let tmpl = env
         .get_template(template_name)
-        .map_err(|e| AppError::Anyhow(anyhow::anyhow!("Template error: {}", e)))?;
+        .map_err(|e| AppError::Anyhow(anyhow::anyhow!("Template error: {e}")))?;
     let rendered = tmpl
         .render(context)
-        .map_err(|e| AppError::Anyhow(anyhow::anyhow!("Render error: {}", e)))?;
+        .map_err(|e| AppError::Anyhow(anyhow::anyhow!("Render error: {e}")))?;
     let mut response = Html(rendered).into_response();
     crate::shared::security::mark_response_security_profile(
         &mut response,
@@ -178,11 +184,11 @@ async fn try_render_error_template(
 
     let tmpl = env
         .get_template(template_name)
-        .map_err(|e| AppError::Anyhow(anyhow::anyhow!("Template error: {}", e)))?;
+        .map_err(|e| AppError::Anyhow(anyhow::anyhow!("Template error: {e}")))?;
 
     let rendered = tmpl
         .render(minijinja::context! {})
-        .map_err(|e| AppError::Anyhow(anyhow::anyhow!("Render error: {}", e)))?;
+        .map_err(|e| AppError::Anyhow(anyhow::anyhow!("Render error: {e}")))?;
 
     Ok(rendered)
 }

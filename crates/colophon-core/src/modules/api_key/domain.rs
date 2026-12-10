@@ -16,7 +16,7 @@ pub struct ApiKey {
     pub updated_at: String,
 }
 
-/// 仅含 user 基本信息的 ApiKey 查询结果，用于认证时构造 AuthUser
+/// 仅含 user 基本信息的 `ApiKey` 查询结果，用于认证时构造 `AuthUser`
 #[derive(Debug, Clone, FromRow)]
 pub struct ApiKeyWithUser {
     pub api_key_id: String,

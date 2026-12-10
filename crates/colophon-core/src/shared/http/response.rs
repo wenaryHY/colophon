@@ -62,6 +62,7 @@ impl<T: Serialize> ApiResponse<T> {
 }
 
 impl<T: Serialize> PaginatedResponse<T> {
+    #[must_use]
     pub fn new(items: Vec<T>, page: i64, page_size: i64, total: i64) -> Self {
         Self {
             items,

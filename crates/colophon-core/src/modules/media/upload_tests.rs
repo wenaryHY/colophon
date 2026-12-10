@@ -50,7 +50,7 @@ mod upload_tests {
             "http://test.local/admin".to_string(),
             crate::modules::setup::domain::SetupStage::Completed,
             Arc::new(tokio::sync::RwLock::new(
-                crate::modules::plugin::manager::PluginManager::load().await,
+                crate::modules::plugin::manager::PluginManager::load(),
             )),
         )
         .expect("Failed to create AppState");
@@ -146,7 +146,7 @@ mod upload_tests {
                 "http://test.local/admin".into(),
                 crate::modules::setup::domain::SetupStage::Completed,
                 Arc::new(tokio::sync::RwLock::new(
-                    crate::modules::plugin::manager::PluginManager::load().await,
+                    crate::modules::plugin::manager::PluginManager::load(),
                 )),
             )
             .unwrap(),

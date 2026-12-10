@@ -145,6 +145,14 @@ mod forwarded_ip_extractor_tests {
         let result = extractor.extract(&parts).unwrap();
         // 期望：使用 ConnectInfo 中的真实对端 IP
         assert_eq!(result.key, parse_ip("8.8.8.8"));
+
+        let loopback_parts = make_parts_with_headers_and_connect_info(
+            vec![("x-forwarded-for", "192.168.1.1")],
+            "127.0.0.1",
+        );
+        let no_trust = make_extractor_no_trust();
+        let no_trust_result = no_trust.extract(&loopback_parts).unwrap();
+        assert_eq!(no_trust_result.key, parse_ip("127.0.0.1"));
     }
 }
 

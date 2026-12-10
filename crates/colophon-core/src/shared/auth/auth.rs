@@ -38,6 +38,7 @@ impl AuthUser {
     /// - `"admin:access"` — 委托给 `self.role.can_access_admin()`
     /// - 其他 — deny-by-default
     #[allow(dead_code)]
+    #[must_use]
     pub fn has_permission(&self, action: &str) -> bool {
         match action {
             "admin:access" => self.role.can_access_admin(),
@@ -57,7 +58,7 @@ pub fn session_token_from_headers(headers: &HeaderMap) -> Option<String> {
         .iter()
         .filter_map(|val| val.to_str().ok())
         .flat_map(|raw| raw.split(';'))
-        .filter_map(|pair| {
+        .find_map(|pair| {
             let (name, value) = pair.trim().split_once('=')?;
             if name.trim() == target {
                 Some(value.trim().to_string())
@@ -65,13 +66,12 @@ pub fn session_token_from_headers(headers: &HeaderMap) -> Option<String> {
                 None
             }
         })
-        .next()
 }
 
 /// 从 X-API-Key header 提取并 hash，查询 DB 验证
 /// API Key 权限由创建时指定的 permissions 字段决定：
-/// - read_only → Role::Member（仅 GET 路由）
-/// - read_write → Role::Admin（全权限，包括 /api/v1/admin/*）
+/// - `read_only` → `Role::Member（仅` GET 路由）
+/// - `read_write` → `Role::Admin（全权限，包括` /api/v1/admin/*）
 #[cfg(feature = "axum")]
 async fn authenticate_via_api_key(
     api_key_plaintext: &str,

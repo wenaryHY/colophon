@@ -1,6 +1,6 @@
 use crate::shared::error::{AppError, AppResult};
 
-/// 验证字段非空，空则返回 BadRequest
+/// 验证字段非空，空则返回 `BadRequest`
 pub fn require_non_empty<'a>(value: &'a str, field_name: &str) -> AppResult<&'a str> {
     if value.trim().is_empty() {
         return Err(AppError::BadRequest(format!("{field_name} is required")));

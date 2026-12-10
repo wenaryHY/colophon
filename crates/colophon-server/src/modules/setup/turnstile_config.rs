@@ -16,7 +16,7 @@ pub struct TurnstileConfigResponse {
 /// 如果配置中 `turnstile_site_key` 为空字符串，`site_key` 字段为 `null`，
 /// 前端据此判断是否需要渲染 Turnstile widget。
 ///
-/// 注意：本端点直接返回 `TurnstileConfigResponse`，不包装 ApiResponse 信封。
+/// 注意：本端点直接返回 `TurnstileConfigResponse`，不包装 `ApiResponse` 信封。
 ///
 /// # Response
 /// 启用时：

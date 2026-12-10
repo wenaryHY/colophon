@@ -194,7 +194,7 @@ where
         .collect())
 }
 
-/// 恢复（清除 deleted_at）
+/// 恢复（清除 `deleted_at`）
 pub async fn restore_item<'e, E>(executor: E, item_type: &str, id: &str) -> AppResult<bool>
 where
     E: sqlx::Executor<'e, Database = sqlx::Sqlite>,
@@ -260,7 +260,7 @@ pub async fn purge_expired<'e, E>(executor: E, retention_days: i64) -> AppResult
 where
     E: sqlx::Executor<'e, Database = sqlx::Sqlite> + Copy,
 {
-    let threshold = format!("-{} days", retention_days);
+    let threshold = format!("-{retention_days} days");
     let tables = [
         ("post_tags", "post_id", "posts"),
         ("post_tags", "tag_id", "tags"),
@@ -268,10 +268,7 @@ where
     // 先清理关联表中引用已过期软删除的记录
     for (junction_table, fk_col, parent_table) in &tables {
         let sql = format!(
-            "DELETE FROM {junction} WHERE {fk} IN (SELECT id FROM {parent} WHERE deleted_at IS NOT NULL AND deleted_at < datetime('now', ?))",
-            junction = junction_table,
-            fk = fk_col,
-            parent = parent_table,
+            "DELETE FROM {junction_table} WHERE {fk_col} IN (SELECT id FROM {parent_table} WHERE deleted_at IS NOT NULL AND deleted_at < datetime('now', ?))",
         );
         sqlx::query(sqlx::AssertSqlSafe(sql.as_str()))
             .bind(&threshold)
@@ -290,14 +287,13 @@ where
     ];
     for table in &entity_tables {
         let sql = format!(
-            "DELETE FROM {} WHERE deleted_at IS NOT NULL AND deleted_at < datetime('now', ?)",
-            table
+            "DELETE FROM {table} WHERE deleted_at IS NOT NULL AND deleted_at < datetime('now', ?)"
         );
         let result = sqlx::query(sqlx::AssertSqlSafe(sql.as_str()))
             .bind(&threshold)
             .execute(executor)
             .await?;
-        total_purged += result.rows_affected() as i64;
+        total_purged += i64::try_from(result.rows_affected()).unwrap_or(i64::MAX);
     }
     Ok(total_purged)
 }

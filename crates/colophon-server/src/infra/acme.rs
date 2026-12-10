@@ -13,7 +13,6 @@
 //! - 调试期建议保持 `production = false`（staging），避免触发速率限制。
 
 use std::net::{IpAddr, SocketAddr};
-use std::path::Path;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -35,7 +34,7 @@ pub fn validate(settings: &AcmeSettings) -> AppResult<()> {
 }
 
 /// 校验统一 `[tls]` 配置，提前暴露配置错误（而不是等到运行时握手失败）。
-pub fn validate_tls(settings: &TlsConfig) -> AppResult<()> {
+pub async fn validate_tls(settings: &TlsConfig) -> AppResult<()> {
     match settings.mode {
         TlsMode::Off => Ok(()),
         TlsMode::Acme => validate_acme_fields(&settings.domains, &settings.email),
@@ -50,13 +49,19 @@ pub fn validate_tls(settings: &TlsConfig) -> AppResult<()> {
                     "TLS 模式为 manual 但未配置私钥路径（tls.key_path）".into(),
                 ));
             }
-            if !Path::new(&settings.cert_path).is_file() {
+            let cert_is_file = tokio::fs::metadata(&settings.cert_path)
+                .await
+                .is_ok_and(|m| m.is_file());
+            if !cert_is_file {
                 return Err(AppError::Internal(format!(
                     "TLS 证书文件不存在: {}",
                     settings.cert_path
                 )));
             }
-            if !Path::new(&settings.key_path).is_file() {
+            let key_is_file = tokio::fs::metadata(&settings.key_path)
+                .await
+                .is_ok_and(|m| m.is_file());
+            if !key_is_file {
                 return Err(AppError::Internal(format!(
                     "TLS 私钥文件不存在: {}",
                     settings.key_path
@@ -100,7 +105,7 @@ fn build_http_router(http01_service: Option<TowerHttp01ChallengeService>) -> Rou
 /// 根据 `[tls]` / `[acme]` 配置以 HTTPS 启动服务，并在 `http_port` 提供 HTTP-01 质询或 HTTPS 跳转。
 pub async fn serve(state: Arc<AppState>, app: Router) -> AppResult<()> {
     let settings = state.config.effective_tls();
-    validate_tls(&settings)?;
+    validate_tls(&settings).await?;
 
     let host: IpAddr =
         state.config.server.host.parse().map_err(|_| {
@@ -227,7 +232,9 @@ async fn redirect_to_https(headers: HeaderMap, uri: Uri) -> Response {
         .get(header::HOST)
         .and_then(|value| value.to_str().ok())
         .unwrap_or("localhost");
-    let path = uri.path_and_query().map(|pq| pq.as_str()).unwrap_or("/");
+    let path = uri
+        .path_and_query()
+        .map_or("/", axum::http::uri::PathAndQuery::as_str);
     Redirect::permanent(&format!("https://{host}{path}")).into_response()
 }
 
@@ -283,14 +290,15 @@ mod tests {
         assert!(validate(&settings(vec!["example.com"], "a@b.com")).is_ok());
     }
 
-    #[test]
-    fn validate_tls_accepts_http01_and_alpn01() {
+    #[tokio::test]
+    async fn validate_tls_accepts_http01_and_alpn01() {
         assert!(
             validate_tls(&tls_acme(
                 AcmeChallenge::Http01,
                 vec!["example.com"],
                 "a@b.com"
             ))
+            .await
             .is_ok()
         );
         assert!(
@@ -299,19 +307,20 @@ mod tests {
                 vec!["example.com"],
                 "a@b.com"
             ))
+            .await
             .is_ok()
         );
     }
 
-    #[test]
-    fn validate_tls_manual_checks_paths_and_existing_files() {
+    #[tokio::test]
+    async fn validate_tls_manual_checks_paths_and_existing_files() {
         let missing = TlsConfig {
             mode: TlsMode::Manual,
             cert_path: "".into(),
             key_path: "".into(),
             ..TlsConfig::default()
         };
-        assert!(validate_tls(&missing).is_err());
+        assert!(validate_tls(&missing).await.is_err());
 
         let non_existent = TlsConfig {
             mode: TlsMode::Manual,
@@ -319,13 +328,13 @@ mod tests {
             key_path: "/nonexistent/key.pem".into(),
             ..TlsConfig::default()
         };
-        assert!(validate_tls(&non_existent).is_err());
+        assert!(validate_tls(&non_existent).await.is_err());
 
         let dir = tempfile::tempdir().unwrap();
         let cert = dir.path().join("cert.pem");
         let key = dir.path().join("key.pem");
-        std::fs::write(&cert, b"dummy cert").unwrap();
-        std::fs::write(&key, b"dummy key").unwrap();
+        tokio::fs::write(&cert, b"dummy cert").await.unwrap();
+        tokio::fs::write(&key, b"dummy key").await.unwrap();
 
         let valid = TlsConfig {
             mode: TlsMode::Manual,
@@ -333,7 +342,7 @@ mod tests {
             key_path: key.to_string_lossy().into_owned(),
             ..TlsConfig::default()
         };
-        assert!(validate_tls(&valid).is_ok());
+        assert!(validate_tls(&valid).await.is_ok());
     }
 
     #[test]

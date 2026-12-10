@@ -14,7 +14,7 @@ pub async fn list_media<'e, E>(
 where
     E: sqlx::Executor<'e, Database = sqlx::Sqlite>,
 {
-    let like = keyword.map(|k| format!("%{}%", k));
+    let like = keyword.map(|k| format!("%{k}%"));
 
     let mut sql = String::from("SELECT * FROM media WHERE deleted_at IS NULL");
     if kind.is_some() {
@@ -51,7 +51,7 @@ pub async fn count_media<'e, E>(
 where
     E: sqlx::Executor<'e, Database = sqlx::Sqlite>,
 {
-    let like = keyword.map(|k| format!("%{}%", k));
+    let like = keyword.map(|k| format!("%{k}%"));
 
     let mut sql = String::from("SELECT COUNT(*) FROM media WHERE deleted_at IS NULL");
     if kind.is_some() {

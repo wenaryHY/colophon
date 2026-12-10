@@ -3,8 +3,8 @@
 //! ## 设计原则
 //! - 编译期类型安全：枚举替代字符串，编译期检查合法性
 //! - 零开销：Copy + field-less enum，编译器 niche 优化
-//! - API 兼容：serde 序列化为 snake_case 字符串，与原有 JSON 格式一致
-//! - sqlx 兼容：实现 Type/Decode/Encode，可直接用于 FromRow 和参数绑定
+//! - API 兼容：serde 序列化为 `snake_case` 字符串，与原有 JSON 格式一致
+//! - sqlx 兼容：实现 Type/Decode/Encode，可直接用于 `FromRow` 和参数绑定
 
 use std::str::FromStr;
 
@@ -32,7 +32,8 @@ pub enum PostStatus {
 
 impl PostStatus {
     /// 返回数据库存储字符串，零分配。
-    #[inline(always)]
+    #[inline]
+    #[must_use]
     pub fn as_str(self) -> &'static str {
         match self {
             PostStatus::Draft => "draft",
@@ -82,7 +83,8 @@ pub enum Visibility {
 
 impl Visibility {
     /// 返回数据库存储字符串，零分配。
-    #[inline(always)]
+    #[inline]
+    #[must_use]
     pub fn as_str(self) -> &'static str {
         match self {
             Visibility::Public => "public",
@@ -130,7 +132,8 @@ pub enum ContentType {
 
 impl ContentType {
     /// 返回数据库存储字符串，零分配。
-    #[inline(always)]
+    #[inline]
+    #[must_use]
     pub fn as_str(self) -> &'static str {
         match self {
             ContentType::Post => "post",
@@ -139,13 +142,15 @@ impl ContentType {
     }
 
     /// 是否为 page 类型。
-    #[inline(always)]
+    #[inline]
+    #[must_use]
     pub fn is_page(self) -> bool {
         matches!(self, ContentType::Page)
     }
 
     /// 是否为 post 类型。
-    #[inline(always)]
+    #[inline]
+    #[must_use]
     pub fn is_post(self) -> bool {
         matches!(self, ContentType::Post)
     }

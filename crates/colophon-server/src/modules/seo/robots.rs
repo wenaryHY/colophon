@@ -14,8 +14,7 @@ pub async fn serve_robots(State(state): State<Arc<AppState>>) -> impl IntoRespon
         String::from("User-agent: *\nDisallow: /admin\nDisallow: /api\n")
     } else {
         format!(
-            "User-agent: *\nDisallow: /admin\nDisallow: /api\n\nSitemap: {}/sitemap.xml\n",
-            site_url
+            "User-agent: *\nDisallow: /admin\nDisallow: /api\n\nSitemap: {site_url}/sitemap.xml\n"
         )
     };
 

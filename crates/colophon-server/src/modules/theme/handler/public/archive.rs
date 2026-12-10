@@ -73,14 +73,14 @@ pub async fn render_author_archive(
         page_size,
     )
     .await
-    .map_err(|e| AppError::Anyhow(anyhow::anyhow!("Database error: {}", e)))?;
+    .map_err(|e| AppError::Anyhow(anyhow::anyhow!("Database error: {e}")))?;
 
     let total =
         crate::modules::post::repository::count_posts_by_author_username(&state.pool, &username)
             .await
-            .map_err(|e| AppError::Anyhow(anyhow::anyhow!("Database error: {}", e)))?;
+            .map_err(|e| AppError::Anyhow(anyhow::anyhow!("Database error: {e}")))?;
 
-    let total_pages = ((total as f64) / (page_size as f64)).ceil() as u32;
+    let total_pages = super::calculate_total_pages(total, page_size);
 
     let ctx = match TemplateContext::load(&state).await {
         Ok(c) => c,

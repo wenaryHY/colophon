@@ -7,6 +7,7 @@ task_local! {
     pub static CURRENT_REQUEST_ID: String;
 }
 
+#[must_use]
 pub fn generate_request_id() -> String {
     format!("srv_{}", uuid::Uuid::new_v4())
 }

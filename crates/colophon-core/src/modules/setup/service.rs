@@ -112,7 +112,7 @@ async fn build_write_model(body: SetupInitializeRequest) -> AppResult<SetupWrite
     let display_name = body
         .display_name
         .as_deref()
-        .map(|value| value.trim())
+        .map(str::trim)
         .filter(|value| !value.is_empty())
         .unwrap_or(&username)
         .to_string();

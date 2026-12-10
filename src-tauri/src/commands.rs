@@ -20,6 +20,6 @@ pub async fn get_server_status() -> Result<String, String> {
     match reqwest::get(url).await {
         Ok(resp) if resp.status().is_success() => Ok("ready".to_string()),
         Ok(resp) => Ok(format!("unhealthy: {}", resp.status())),
-        Err(e) => Ok(format!("unreachable: {}", e)),
+        Err(e) => Ok(format!("unreachable: {e}")),
     }
 }

@@ -26,7 +26,7 @@ pub struct McpRequest {
 /// JSON-RPC 协议级错误。
 ///
 /// 错误码遵循 JSON-RPC 2.0 + MCP 2025-03-26 规范。
-/// 业务错误不走此类型,走 CallToolResult.is_error = true。
+/// 业务错误不走此类型,走 `CallToolResult.is_error` = true。
 ///
 /// 序列化时通过 [`JsonRpcError`] 出现在线格式上,
 /// 产生 `{"code": -32700, "message": "Parse error"}` 形态。
@@ -49,6 +49,7 @@ pub enum McpProtocolError {
 
 impl McpProtocolError {
     /// 返回 JSON-RPC error code。
+    #[must_use]
     pub fn code(&self) -> i32 {
         match self {
             Self::ParseError => -32700,
@@ -61,6 +62,7 @@ impl McpProtocolError {
     }
 
     /// 返回人类可读的错误消息。
+    #[must_use]
     pub fn message(&self) -> String {
         match self {
             Self::ParseError => "Parse error".into(),
@@ -117,8 +119,8 @@ pub enum ContentBlock {
 
 /// tools/call 的返回结果。
 ///
-/// 关键:业务错误走 is_error = true,不走 JSON-RPC error。
-/// 仅协议级错误(未知工具/参数非法)走 McpProtocolError。
+/// 关键:业务错误走 `is_error` = true,不走 JSON-RPC error。
+/// 仅协议级错误(未知工具/参数非法)走 `McpProtocolError`。
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct CallToolResult {
     pub content: Vec<ContentBlock>,
@@ -135,7 +137,7 @@ impl CallToolResult {
         }
     }
 
-    /// 构造业务错误的文本结果(is_error = true)。
+    /// `构造业务错误的文本结果(is_error` = true)。
     pub fn error(msg: impl Into<String>) -> Self {
         Self {
             content: vec![ContentBlock::Text { text: msg.into() }],

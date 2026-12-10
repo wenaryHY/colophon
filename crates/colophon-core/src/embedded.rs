@@ -22,6 +22,7 @@ fn is_safe_relative_path(path: &str) -> bool {
 }
 
 /// Read a template string from the embedded `default` theme (`templates/<name>`).
+#[must_use]
 pub fn get_default_theme_template(name: &str) -> Option<String> {
     if !is_safe_relative_path(name) {
         return None;
@@ -31,7 +32,22 @@ pub fn get_default_theme_template(name: &str) -> Option<String> {
     String::from_utf8(file.data.into_owned()).ok()
 }
 
+/// List all UTF-8 template files bundled inside the embedded `default` theme,
+/// returning `(relative_template_name, content)` pairs without the `templates/` prefix.
+#[must_use]
+pub fn list_default_theme_templates() -> Vec<(String, String)> {
+    EmbeddedDefaultTheme::iter()
+        .filter_map(|path| {
+            let rel = path.strip_prefix("templates/")?.to_string();
+            let file = EmbeddedDefaultTheme::get(path.as_ref())?;
+            let content = String::from_utf8(file.data.into_owned()).ok()?;
+            Some((rel, content))
+        })
+        .collect()
+}
+
 /// Read a static asset byte slice from the embedded `default` theme (`static/<path>`).
+#[must_use]
 pub fn get_default_theme_static(path: &str) -> Option<Vec<u8>> {
     if !is_safe_relative_path(path) {
         return None;
@@ -41,12 +57,14 @@ pub fn get_default_theme_static(path: &str) -> Option<Vec<u8>> {
 }
 
 /// Read the `theme.toml` manifest string from the embedded `default` theme.
+#[must_use]
 pub fn get_default_theme_manifest_str() -> Option<String> {
     let file = EmbeddedDefaultTheme::get("theme.toml")?;
     String::from_utf8(file.data.into_owned()).ok()
 }
 
 /// Read a global static asset from the embedded `static/` directory.
+#[must_use]
 pub fn get_global_static(path: &str) -> Option<Vec<u8>> {
     if !is_safe_relative_path(path) {
         return None;

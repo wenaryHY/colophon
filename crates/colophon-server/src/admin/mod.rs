@@ -76,8 +76,7 @@ fn apply_svg_sandbox_csp_if_svg(response: &mut Response) {
         .headers()
         .get(header::CONTENT_TYPE)
         .and_then(|v| v.to_str().ok())
-        .map(|v| v.starts_with("image/svg+xml"))
-        .unwrap_or(false);
+        .is_some_and(|v| v.starts_with("image/svg+xml"));
 
     if is_svg {
         response.headers_mut().insert(

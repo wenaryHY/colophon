@@ -1,4 +1,4 @@
-//! `colophon export` 命令：将 SQLite 数据库内容导出为 JSON 文件，供静态站点生成器（Astro/Next.js）使用。
+//! `colophon export` 命令：将 `SQLite` 数据库内容导出为 JSON 文件，供静态站点生成器（Astro/Next.js）使用。
 
 use std::path::{Path, PathBuf};
 
@@ -11,9 +11,13 @@ pub async fn run(database: PathBuf, output_dir: PathBuf, upload_dir: PathBuf) ->
     // 解析上传目录的绝对路径（导出前确保文件复制源目录存在）
     let upload_dir_absolute = resolve_path(&upload_dir)?;
 
-    std::fs::create_dir_all(&output_dir).context("无法创建输出目录")?;
+    tokio::fs::create_dir_all(&output_dir)
+        .await
+        .context("无法创建输出目录")?;
     let media_output_dir = output_dir.join("media");
-    std::fs::create_dir_all(&media_output_dir).context("无法创建媒体输出目录")?;
+    tokio::fs::create_dir_all(&media_output_dir)
+        .await
+        .context("无法创建媒体输出目录")?;
 
     let pool = open_database(&database).await?;
 
@@ -69,7 +73,7 @@ async fn query_json_rows(pool: &SqlitePool, sql: &'static str) -> Result<Vec<Str
     Ok(rows.into_iter().map(|(json,)| json).collect())
 }
 
-fn write_json_array(path: &Path, items: &[String]) -> Result<()> {
+async fn write_json_array(path: &Path, items: &[String]) -> Result<()> {
     // 手动拼接 JSON 数组以实现 pretty-print，避免两次解析（str → Value → str）
     let mut buf = String::from("[\n");
     for (i, item) in items.iter().enumerate() {
@@ -89,7 +93,9 @@ fn write_json_array(path: &Path, items: &[String]) -> Result<()> {
         buf.pop();
     }
     buf.push_str("\n]\n");
-    std::fs::write(path, &buf).context("写入 JSON 文件失败")?;
+    tokio::fs::write(path, &buf)
+        .await
+        .context("写入 JSON 文件失败")?;
     Ok(())
 }
 
@@ -98,7 +104,7 @@ fn write_json_array(path: &Path, items: &[String]) -> Result<()> {
 /// 导出已发布文章（posts），包含作者、分类信息。
 async fn export_posts(pool: &SqlitePool, output_dir: &Path) -> Result<()> {
     eprintln!("  导出 posts...");
-    let sql = r#"
+    let sql = r"
         SELECT json_object(
             'id',             p.id,
             'title',          p.title,
@@ -130,18 +136,18 @@ async fn export_posts(pool: &SqlitePool, output_dir: &Path) -> Result<()> {
           AND p.content_type = 'post'
           AND p.deleted_at IS NULL
         ORDER BY p.published_at DESC
-    "#;
+    ";
     let rows = query_json_rows(pool, sql).await?;
     let path = output_dir.join("posts.json");
-    write_json_array(&path, &rows)?;
+    write_json_array(&path, &rows).await?;
     eprintln!("    -> {} 篇文章", rows.len());
     Ok(())
 }
 
-/// 导出页面（content_type = 'page'），不区分发布状态（未发布的页面也导出供预览）。
+/// `导出页面（content_type` = 'page'），不区分发布状态（未发布的页面也导出供预览）。
 async fn export_pages(pool: &SqlitePool, output_dir: &Path) -> Result<()> {
     eprintln!("  导出 pages...");
-    let sql = r#"
+    let sql = r"
         SELECT json_object(
             'id',               p.id,
             'title',            p.title,
@@ -166,10 +172,10 @@ async fn export_pages(pool: &SqlitePool, output_dir: &Path) -> Result<()> {
         WHERE p.content_type = 'page'
           AND p.deleted_at IS NULL
         ORDER BY p.title ASC
-    "#;
+    ";
     let rows = query_json_rows(pool, sql).await?;
     let path = output_dir.join("pages.json");
-    write_json_array(&path, &rows)?;
+    write_json_array(&path, &rows).await?;
     eprintln!("    -> {} 个页面", rows.len());
     Ok(())
 }
@@ -177,7 +183,7 @@ async fn export_pages(pool: &SqlitePool, output_dir: &Path) -> Result<()> {
 /// 导出标签。
 async fn export_tags(pool: &SqlitePool, output_dir: &Path) -> Result<()> {
     eprintln!("  导出 tags...");
-    let sql = r#"
+    let sql = r"
         SELECT json_object(
             'id',         t.id,
             'name',       t.name,
@@ -188,10 +194,10 @@ async fn export_tags(pool: &SqlitePool, output_dir: &Path) -> Result<()> {
         FROM tags t
         WHERE t.deleted_at IS NULL
         ORDER BY t.name ASC
-    "#;
+    ";
     let rows = query_json_rows(pool, sql).await?;
     let path = output_dir.join("tags.json");
-    write_json_array(&path, &rows)?;
+    write_json_array(&path, &rows).await?;
     eprintln!("    -> {} 个标签", rows.len());
     Ok(())
 }
@@ -199,7 +205,7 @@ async fn export_tags(pool: &SqlitePool, output_dir: &Path) -> Result<()> {
 /// 导出分类。
 async fn export_categories(pool: &SqlitePool, output_dir: &Path) -> Result<()> {
     eprintln!("  导出 categories...");
-    let sql = r#"
+    let sql = r"
         SELECT json_object(
             'id',          c.id,
             'name',        c.name,
@@ -213,10 +219,10 @@ async fn export_categories(pool: &SqlitePool, output_dir: &Path) -> Result<()> {
         FROM categories c
         WHERE c.deleted_at IS NULL
         ORDER BY c.sort_order ASC, c.name ASC
-    "#;
+    ";
     let rows = query_json_rows(pool, sql).await?;
     let path = output_dir.join("categories.json");
-    write_json_array(&path, &rows)?;
+    write_json_array(&path, &rows).await?;
     eprintln!("    -> {} 个分类", rows.len());
     Ok(())
 }
@@ -224,7 +230,7 @@ async fn export_categories(pool: &SqlitePool, output_dir: &Path) -> Result<()> {
 /// 导出文章—标签多对多关系。
 async fn export_post_tags(pool: &SqlitePool, output_dir: &Path) -> Result<()> {
     eprintln!("  导出 post_tags...");
-    let sql = r#"
+    let sql = r"
         SELECT json_object(
             'post_id',  pt.post_id,
             'tag_id',   pt.tag_id,
@@ -235,10 +241,10 @@ async fn export_post_tags(pool: &SqlitePool, output_dir: &Path) -> Result<()> {
         JOIN tags t ON t.id = pt.tag_id
         WHERE t.deleted_at IS NULL
         ORDER BY pt.post_id, t.name ASC
-    "#;
+    ";
     let rows = query_json_rows(pool, sql).await?;
     let path = output_dir.join("post_tags.json");
-    write_json_array(&path, &rows)?;
+    write_json_array(&path, &rows).await?;
     eprintln!("    -> {} 条关联", rows.len());
     Ok(())
 }
@@ -246,7 +252,7 @@ async fn export_post_tags(pool: &SqlitePool, output_dir: &Path) -> Result<()> {
 /// 导出站点设置（key-value 对）。
 async fn export_settings(pool: &SqlitePool, output_dir: &Path) -> Result<()> {
     eprintln!("  导出 settings...");
-    let sql = r#"
+    let sql = r"
         SELECT json_object(
             'key',        s.key,
             'value',      s.value,
@@ -254,10 +260,10 @@ async fn export_settings(pool: &SqlitePool, output_dir: &Path) -> Result<()> {
         )
         FROM settings s
         ORDER BY s.key ASC
-    "#;
+    ";
     let rows = query_json_rows(pool, sql).await?;
     let path = output_dir.join("settings.json");
-    write_json_array(&path, &rows)?;
+    write_json_array(&path, &rows).await?;
     eprintln!("    -> {} 项设置", rows.len());
     Ok(())
 }
@@ -265,7 +271,7 @@ async fn export_settings(pool: &SqlitePool, output_dir: &Path) -> Result<()> {
 /// 导出媒体元数据（不复制文件本身）。
 async fn export_media_metadata(pool: &SqlitePool, output_dir: &Path) -> Result<()> {
     eprintln!("  导出 media metadata...");
-    let sql = r#"
+    let sql = r"
         SELECT json_object(
             'id',           m.id,
             'kind',         m.kind,
@@ -285,10 +291,10 @@ async fn export_media_metadata(pool: &SqlitePool, output_dir: &Path) -> Result<(
         FROM media m
         WHERE m.deleted_at IS NULL
         ORDER BY m.created_at DESC
-    "#;
+    ";
     let rows = query_json_rows(pool, sql).await?;
     let path = output_dir.join("media.json");
-    write_json_array(&path, &rows)?;
+    write_json_array(&path, &rows).await?;
     eprintln!("    -> {} 个媒体文件", rows.len());
     Ok(())
 }
@@ -309,22 +315,24 @@ async fn export_media_files(pool: &SqlitePool, output_dir: &Path, upload_dir: &P
         let source = upload_dir.join(storage_path);
         let dest = media_output_dir.join(storage_path);
 
-        if !source.exists() {
+        if !tokio::fs::try_exists(&source).await? {
             eprintln!("    警告: 媒体文件不存在: {}", source.display());
             continue;
         }
 
         // 确保目标父目录存在
         if let Some(parent) = dest.parent() {
-            std::fs::create_dir_all(parent)
+            tokio::fs::create_dir_all(parent)
+                .await
                 .with_context(|| format!("无法创建目录: {}", parent.display()))?;
         }
 
-        std::fs::copy(&source, &dest)
+        tokio::fs::copy(&source, &dest)
+            .await
             .with_context(|| format!("复制文件失败: {} -> {}", source.display(), dest.display()))?;
         copied += 1;
     }
 
-    eprintln!("    -> 复制了 {} 个媒体文件", copied);
+    eprintln!("    -> 复制了 {copied} 个媒体文件");
     Ok(())
 }

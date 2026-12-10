@@ -12,6 +12,7 @@ pub struct LocalBackupStorage {
 }
 
 impl LocalBackupStorage {
+    #[must_use]
     pub fn new(root_dir: PathBuf) -> Self {
         Self { root_dir }
     }

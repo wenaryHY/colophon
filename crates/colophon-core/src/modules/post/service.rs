@@ -1,3 +1,4 @@
+use std::path::Path;
 use std::sync::Arc;
 
 use chrono::{DateTime, NaiveDateTime, TimeZone, Utc};
@@ -27,19 +28,19 @@ use super::{
     repository, revision,
 };
 
-/// SQLite datetime 格式，用于 scheduled_at 的 UTC 存储。
+/// `SQLite` datetime 格式，用于 `scheduled_at` 的 UTC 存储。
 pub(crate) const SQLITE_DATETIME_FORMAT: &str = "%Y-%m-%d %H:%M:%S";
 
-fn normalize_status(value: Option<PostStatus>) -> AppResult<PostStatus> {
-    Ok(value.unwrap_or_default())
+fn normalize_status(value: Option<PostStatus>) -> PostStatus {
+    value.unwrap_or_default()
 }
 
-fn normalize_visibility(value: Option<Visibility>) -> AppResult<Visibility> {
-    Ok(value.unwrap_or(Visibility::Public))
+fn normalize_visibility(value: Option<Visibility>) -> Visibility {
+    value.unwrap_or(Visibility::Public)
 }
 
-fn normalize_content_type(value: Option<ContentType>) -> AppResult<ContentType> {
-    Ok(value.unwrap_or_default())
+fn normalize_content_type(value: Option<ContentType>) -> ContentType {
+    value.unwrap_or_default()
 }
 
 fn normalize_page_render_mode(value: Option<&str>, is_page: bool) -> String {
@@ -52,13 +53,13 @@ fn normalize_page_render_mode(value: Option<&str>, is_page: bool) -> String {
     }
 }
 
-/// 将用户输入的 scheduled_at 时间字符串转换为 UTC 时间字符串。
+/// 将用户输入的 `scheduled_at` 时间字符串转换为 UTC 时间字符串。
 ///
 /// 支持的输入格式：
 /// - 带时区的 ISO 8601: "2026-06-27T20:00:00+08:00" → 直接转 UTC
-/// - 不带时区的本地时间: "2026-06-27T20:00:00" → 按 site_timezone 转 UTC
+/// - 不带时区的本地时间: "2026-06-27T20:00:00" → 按 `site_timezone` 转 UTC
 ///
-/// 返回格式: "2026-06-27 12:00:00" (SQLite datetime 格式)
+/// 返回格式: "2026-06-27 12:00:00" (`SQLite` datetime 格式)
 fn convert_scheduled_at_to_utc(scheduled_at: &str, site_timezone: &str) -> AppResult<String> {
     // 尝试解析带时区的 ISO 8601
     if let Ok(dt) = DateTime::parse_from_rfc3339(scheduled_at) {
@@ -71,14 +72,13 @@ fn convert_scheduled_at_to_utc(scheduled_at: &str, site_timezone: &str) -> AppRe
         .or_else(|_| NaiveDateTime::parse_from_str(scheduled_at, SQLITE_DATETIME_FORMAT))
         .map_err(|_| {
             AppError::BadRequest(format!(
-                "无效的时间格式: '{}'。请使用 ISO 8601 格式，如 '2026-06-27T20:00:00'",
-                scheduled_at
+                "无效的时间格式: '{scheduled_at}'。请使用 ISO 8601 格式，如 '2026-06-27T20:00:00'"
             ))
         })?;
 
     let tz: Tz = site_timezone
         .parse()
-        .map_err(|_| AppError::BadRequest(format!("无效的时区: '{}'", site_timezone)))?;
+        .map_err(|_| AppError::BadRequest(format!("无效的时区: '{site_timezone}'")))?;
 
     let local_dt = match tz.from_local_datetime(&naive) {
         chrono::LocalResult::Single(dt) => dt,
@@ -88,8 +88,7 @@ fn convert_scheduled_at_to_utc(scheduled_at: &str, site_timezone: &str) -> AppRe
         }
         chrono::LocalResult::None => {
             return Err(AppError::BadRequest(format!(
-                "时间 '{}' 在时区 '{}' 中不存在（夏令时跳过），请调整时间",
-                scheduled_at, site_timezone
+                "时间 '{scheduled_at}' 在时区 '{site_timezone}' 中不存在（夏令时跳过），请调整时间"
             )));
         }
     };
@@ -98,13 +97,12 @@ fn convert_scheduled_at_to_utc(scheduled_at: &str, site_timezone: &str) -> AppRe
     Ok(utc.format(SQLITE_DATETIME_FORMAT).to_string())
 }
 
-/// 验证 scheduled_at 是否在未来。
+/// 验证 `scheduled_at` 是否在未来。
 fn validate_scheduled_at_is_future(scheduled_at_utc: &str) -> AppResult<()> {
     let naive =
         NaiveDateTime::parse_from_str(scheduled_at_utc, SQLITE_DATETIME_FORMAT).map_err(|_| {
             AppError::BadRequest(format!(
-                "无法解析定时发布时间: '{}'，请使用正确的时间格式",
-                scheduled_at_utc
+                "无法解析定时发布时间: '{scheduled_at_utc}'，请使用正确的时间格式"
             ))
         })?;
 
@@ -128,6 +126,8 @@ fn validate_scheduled_at_is_future(scheduled_at_utc: &str) -> AppResult<()> {
 /// the trash). If `desired_slug` is already taken, a 6-character random suffix is
 /// appended and retried until a free slug is found, so callers never surface a
 /// conflict error to the user.
+const MAX_RETRY_ATTEMPTS_FOR_SLUG_RANDOM_SUFFIX: u32 = 10;
+
 async fn resolve_unique_post_slug(
     pool: &sqlx::SqlitePool,
     desired_slug: &str,
@@ -136,17 +136,16 @@ async fn resolve_unique_post_slug(
     if !repository::slug_exists(pool, desired_slug, exclude_post_id).await? {
         return Ok(desired_slug.to_string());
     }
-    const MAX_RETRY_ATTEMPTS_FOR_SLUG_RANDOM_SUFFIX: u32 = 10;
     for _attempt in 0..MAX_RETRY_ATTEMPTS_FOR_SLUG_RANDOM_SUFFIX {
         let random_suffix: String = Uuid::new_v4().to_string().chars().take(6).collect();
-        let slug_with_random_suffix = format!("{}-{}", desired_slug, random_suffix);
+        let slug_with_random_suffix = format!("{desired_slug}-{random_suffix}");
         if !repository::slug_exists(pool, &slug_with_random_suffix, exclude_post_id).await? {
             return Ok(slug_with_random_suffix);
         }
     }
     // After 10 failed attempts, fall back to a full UUID suffix
     let fallback_suffix = Uuid::new_v4().to_string();
-    let slug_with_long_suffix = format!("{}-{}", desired_slug, fallback_suffix);
+    let slug_with_long_suffix = format!("{desired_slug}-{fallback_suffix}");
     if !repository::slug_exists(pool, &slug_with_long_suffix, exclude_post_id).await? {
         return Ok(slug_with_long_suffix);
     }
@@ -200,7 +199,7 @@ pub async fn search_posts(
 pub async fn get_public_post(state: Arc<AppState>, slug: &str) -> AppResult<PublicPostResponse> {
     let post = repository::get_public_post_by_slug(&state.pool, slug)
         .await?
-        .ok_or(AppError::NotFound(format!("文章 '{}' 未找到", slug)))?;
+        .ok_or(AppError::NotFound(format!("文章 '{slug}' 未找到")))?;
     let tags = repository::list_post_tags(&state.pool, &post.id).await?;
     Ok(PublicPostResponse { post, tags })
 }
@@ -243,8 +242,74 @@ pub async fn list_admin_posts(
 pub async fn get_admin_post(state: Arc<AppState>, id: &str) -> AppResult<AdminPostResponse> {
     let post = repository::get_admin_post(&state.pool, id)
         .await?
-        .ok_or(AppError::NotFound(format!("文章 '{}' 未找到", id)))?;
+        .ok_or(AppError::NotFound(format!("文章 '{id}' 未找到")))?;
     attach_admin_post(state.as_ref(), post).await
+}
+
+fn resolve_create_schedule(
+    requested_status: Option<PostStatus>,
+    scheduled_at: Option<&str>,
+    site_timezone: &str,
+) -> AppResult<(PostStatus, Option<String>)> {
+    if let Some(sa) = scheduled_at {
+        let utc = convert_scheduled_at_to_utc(sa, site_timezone)?;
+        validate_scheduled_at_is_future(&utc)?;
+        let status = match requested_status {
+            Some(PostStatus::Trashed) => PostStatus::Trashed,
+            Some(PostStatus::Published | PostStatus::Draft | PostStatus::Scheduled) | None => {
+                PostStatus::Scheduled
+            }
+        };
+        let scheduled = (status == PostStatus::Scheduled).then_some(utc);
+        return Ok((status, scheduled));
+    }
+
+    let status = normalize_status(requested_status);
+    if status == PostStatus::Scheduled {
+        return Err(AppError::BadRequest(
+            "设置定时发布状态必须提供 scheduled_at 时间".to_string(),
+        ));
+    }
+    Ok((status, None))
+}
+
+fn resolve_update_schedule(
+    requested_status: Option<PostStatus>,
+    scheduled_at: Option<&str>,
+    current_status: PostStatus,
+    current_scheduled_at: Option<&str>,
+    site_timezone: &str,
+) -> AppResult<(PostStatus, Option<String>)> {
+    if let Some(sa) = scheduled_at {
+        let utc = convert_scheduled_at_to_utc(sa, site_timezone)?;
+        validate_scheduled_at_is_future(&utc)?;
+        let status = match requested_status {
+            Some(PostStatus::Trashed) => PostStatus::Trashed,
+            Some(PostStatus::Published | PostStatus::Draft | PostStatus::Scheduled) | None => {
+                PostStatus::Scheduled
+            }
+        };
+        let scheduled = (status == PostStatus::Scheduled).then_some(utc);
+        return Ok((status, scheduled));
+    }
+
+    let Some(requested) = requested_status else {
+        return Ok((current_status, current_scheduled_at.map(str::to_string)));
+    };
+
+    match requested {
+        PostStatus::Scheduled => Err(AppError::BadRequest(
+            "设置定时发布状态必须提供 scheduled_at 时间".to_string(),
+        )),
+        PostStatus::Draft | PostStatus::Published => Ok((requested, None)),
+        PostStatus::Trashed => Ok((requested, current_scheduled_at.map(str::to_string))),
+    }
+}
+
+async fn load_site_timezone(pool: &sqlx::SqlitePool) -> String {
+    crate::modules::setting::repository::get_string(pool, "site_timezone", "UTC")
+        .await
+        .unwrap_or_else(|_| "UTC".to_string())
 }
 
 pub async fn create_post(
@@ -254,77 +319,38 @@ pub async fn create_post(
 ) -> AppResult<AdminPostResponse> {
     require_non_empty(&body.title, "title")?;
 
-    let mut title = body.title.trim().to_string();
-    let mut content_type = normalize_content_type(body.content_type)?;
-    let is_page = content_type.is_page();
-    let page_render_mode = normalize_page_render_mode(body.page_render_mode.as_deref(), is_page);
+    let title = body.title.trim().to_string();
+    let content_type = normalize_content_type(body.content_type);
+    let page_render_mode =
+        normalize_page_render_mode(body.page_render_mode.as_deref(), content_type.is_page());
 
-    // Both content_md and custom_html_path are preserved independently.
-    // page_render_mode determines which one is used for front-end rendering.
     let content_md = body
         .content_md
         .filter(|s| !s.is_empty())
         .unwrap_or_default();
 
-    let slug_from_user_or_generated_from_title = body
+    let desired_slug = body
         .slug
         .filter(|value| !value.trim().is_empty())
-        .map(|value| value.trim().to_string())
-        .unwrap_or_else(|| slugify(&body.title));
+        .map_or_else(|| slugify(&body.title), |value| value.trim().to_string());
+    let slug = resolve_unique_post_slug(&state.pool, &desired_slug, None).await?;
 
-    let mut slug =
-        resolve_unique_post_slug(&state.pool, &slug_from_user_or_generated_from_title, None)
-            .await?;
+    let site_timezone = load_site_timezone(&state.pool).await;
 
-    // 读取 site_timezone 设置
-    let site_timezone =
-        crate::modules::setting::repository::get_string(&state.pool, "site_timezone", "UTC")
-            .await
-            .unwrap_or_else(|_| "UTC".to_string());
+    let (status, scheduled_at_utc) =
+        resolve_create_schedule(body.status, body.scheduled_at.as_deref(), &site_timezone)?;
 
-    // 处理定时发布
-    let (status, scheduled_at_utc) = if let Some(ref sa) = body.scheduled_at {
-        let utc = convert_scheduled_at_to_utc(sa, &site_timezone)?;
-        validate_scheduled_at_is_future(&utc)?;
-        // 如果用户没有显式指定 status，或者指定为 Draft/Published，强制设为 Scheduled
-        let status = match body.status {
-            Some(PostStatus::Published) | Some(PostStatus::Draft) | None => PostStatus::Scheduled,
-            Some(PostStatus::Trashed) => {
-                // Trashed 状态与 scheduled_at 不兼容，忽略 scheduled_at
-                PostStatus::Trashed
-            }
-            Some(PostStatus::Scheduled) => PostStatus::Scheduled,
-        };
-        // 如果最终状态不是 Scheduled，清空 scheduled_at
-        if status != PostStatus::Scheduled {
-            (status, None)
-        } else {
-            (status, Some(utc))
-        }
-    } else {
-        let status = normalize_status(body.status)?;
-        // 如果没有 scheduled_at 但 status 是 Scheduled，报错
-        if status == PostStatus::Scheduled {
-            return Err(AppError::BadRequest(
-                "设置定时发布状态必须提供 scheduled_at 时间".to_string(),
-            ));
-        }
-        (status, None)
-    };
-
-    let visibility = normalize_visibility(body.visibility)?;
-    let mut content_html = body
+    let visibility = normalize_visibility(body.visibility);
+    let content_html = body
         .content_html
         .filter(|h| !h.trim().is_empty())
-        .map(|h| sanitize_html(&h))
-        .unwrap_or_else(|| markdown_to_html(&content_md));
-    let mut excerpt = body.excerpt.clone();
-    let mut category_id = body.category_id.clone();
-    let mut tags = body.tag_ids.clone().unwrap_or_default();
+        .map_or_else(|| markdown_to_html(&content_md), |h| sanitize_html(&h));
+    let excerpt = body.excerpt.clone();
+    let category_id = body.category_id.clone();
+    let tags = body.tag_ids.clone().unwrap_or_default();
     let has_original_tags = body.tag_ids.is_some();
 
-    // =============== Hook: post.before_save (Filter) ===============
-    let hook_result = hook_dispatcher::dispatch_post_before_save(
+    let mut hook_result = hook_dispatcher::dispatch_post_before_save(
         state.as_ref(),
         title,
         content_html,
@@ -335,32 +361,26 @@ pub async fn create_post(
         content_type,
     )
     .await?;
-    title = hook_result.title;
-    content_html = hook_result.content_html;
-    excerpt = hook_result.excerpt;
-    slug = hook_result.slug;
-    tags = hook_result.tags;
-    category_id = hook_result.category_id;
-    content_type = hook_result.content_type;
-
-    slug = resolve_unique_post_slug(&state.pool, &slug, None).await?;
+    hook_result.slug = resolve_unique_post_slug(&state.pool, &hook_result.slug, None).await?;
 
     let id = repository::insert_post(
         &state.pool,
         NewPostParams {
             author_id: &auth.id,
-            title: &title,
-            slug: &slug,
-            excerpt: excerpt.as_deref(),
+            title: &hook_result.title,
+            slug: &hook_result.slug,
+            excerpt: hook_result.excerpt.as_deref(),
             content_md: &content_md,
-            content_html: &content_html,
+            content_html: &hook_result.content_html,
             cover_media_id: body.cover_media_id.as_deref(),
             status,
             visibility,
-            category_id: category_id.as_deref(),
-            allow_comment: body.allow_comment.unwrap_or(content_type.is_post()),
+            category_id: hook_result.category_id.as_deref(),
+            allow_comment: body
+                .allow_comment
+                .unwrap_or(hook_result.content_type.is_post()),
             pinned: body.pinned.unwrap_or(false),
-            content_type,
+            content_type: hook_result.content_type,
             custom_html_path: body.custom_html_path.as_deref(),
             page_render_mode: &page_render_mode,
             scheduled_at: scheduled_at_utc.as_deref(),
@@ -368,40 +388,31 @@ pub async fn create_post(
     )
     .await?;
 
-    // Pages don't have tags
-    if content_type.is_post() && (has_original_tags || !tags.is_empty()) {
-        repository::replace_tags(&state.pool, &id, &tags).await?;
+    if hook_result.content_type.is_post() && (has_original_tags || !hook_result.tags.is_empty()) {
+        repository::replace_tags(&state.pool, &id, &hook_result.tags).await?;
     }
 
-    // =============== Hooks: post.after_save + post.after_publish (Action) ===============
-    let post = repository::get_admin_post(&state.pool, &id)
-        .await?
-        .ok_or(AppError::NotFound("文章未找到".to_string()))?;
-    let old_status = PostStatus::Draft.to_string();
-    hook_dispatcher::dispatch_post_after_save(
-        state.as_ref(),
-        id.clone(),
-        post.title.clone(),
-        post.slug.clone(),
-        true,
-        post.status.to_string(),
-        old_status.clone(),
-    )
-    .await;
-
-    if post.status == PostStatus::Published {
-        hook_dispatcher::dispatch_post_after_publish(
-            state.as_ref(),
-            id.clone(),
-            post.title.clone(),
-            post.slug.clone(),
-            old_status,
-            PostStatus::Published.to_string(),
-        )
-        .await;
-    }
+    dispatch_post_save_action_hooks(state.as_ref(), &id, true, PostStatus::Draft).await?;
 
     get_admin_post(state, &id).await
+}
+
+fn resolve_updated_content(
+    body_md: Option<String>,
+    body_html: Option<String>,
+    current_md: &str,
+    current_html: &str,
+) -> (String, String) {
+    let content_md_changed = body_md.as_ref().is_some_and(|md| md != current_md);
+    let content_md = body_md.unwrap_or_else(|| current_md.to_string());
+    let content_html = if content_md_changed {
+        markdown_to_html(&content_md)
+    } else {
+        body_html
+            .filter(|h| !h.trim().is_empty())
+            .map_or_else(|| current_html.to_string(), |h| sanitize_html(&h))
+    };
+    (content_md, content_html)
 }
 
 pub async fn update_post(
@@ -412,113 +423,59 @@ pub async fn update_post(
 ) -> AppResult<AdminPostResponse> {
     let current = repository::get_admin_post(&state.pool, id)
         .await?
-        .ok_or(AppError::NotFound(format!("文章 '{}' 未找到", id)))?;
+        .ok_or(AppError::NotFound(format!("文章 '{id}' 未找到")))?;
 
     let old_status = current.status;
 
-    let mut content_type =
-        normalize_content_type(body.content_type.or(Some(current.content_type)))?;
-
-    let is_page = content_type.is_page();
+    let content_type = normalize_content_type(body.content_type.or(Some(current.content_type)));
     let page_render_mode = normalize_page_render_mode(
         body.page_render_mode
             .as_deref()
             .or(Some(&current.page_render_mode)),
-        is_page,
+        content_type.is_page(),
     );
-
     let custom_html_path = body
         .custom_html_path
         .as_deref()
         .or(current.custom_html_path.as_deref());
 
-    // Both sides are preserved independently.
-    // If content_md is provided, update it.
-    // If content_md changed and content_html is not explicitly provided (or unchanged),
-    // regenerate content_html from the new content_md.
-    let content_md_changed = body
-        .content_md
-        .as_ref()
-        .is_some_and(|md| md != &current.content_md);
-    let content_md = body
-        .content_md
-        .clone()
-        .unwrap_or(current.content_md.clone());
-    let mut content_html = if content_md_changed {
-        markdown_to_html(&content_md)
-    } else {
-        body.content_html
-            .filter(|h| !h.trim().is_empty())
-            .map(|h| sanitize_html(&h))
-            .unwrap_or_else(|| current.content_html.clone())
-    };
+    let (content_md, content_html) = resolve_updated_content(
+        body.content_md,
+        body.content_html,
+        &current.content_md,
+        &current.content_html,
+    );
 
-    let mut title = body.title.unwrap_or(current.title.clone());
-    let slug_from_user_or_kept_from_current = body
+    let title = body.title.unwrap_or_else(|| current.title.clone());
+    let desired_slug = body
         .slug
         .map(|value| value.trim().to_string())
         .filter(|value| !value.is_empty())
         .unwrap_or_else(|| current.slug.clone());
-    let mut slug =
-        resolve_unique_post_slug(&state.pool, &slug_from_user_or_kept_from_current, Some(id))
-            .await?;
-    let mut excerpt = body.excerpt.or(current.excerpt.clone());
-    let cover_media_id = body.cover_media_id.or(current.cover_media_id.clone());
+    let slug = resolve_unique_post_slug(&state.pool, &desired_slug, Some(id)).await?;
+    let excerpt = body.excerpt.or_else(|| current.excerpt.clone());
+    let cover_media_id = body
+        .cover_media_id
+        .or_else(|| current.cover_media_id.clone());
 
-    // 读取 site_timezone 设置
-    let site_timezone =
-        crate::modules::setting::repository::get_string(&state.pool, "site_timezone", "UTC")
-            .await
-            .unwrap_or_else(|_| "UTC".to_string());
+    let site_timezone = load_site_timezone(&state.pool).await;
 
-    // 处理定时发布状态机
-    let (status, scheduled_at_utc) = if let Some(ref sa) = body.scheduled_at {
-        let utc = convert_scheduled_at_to_utc(sa, &site_timezone)?;
-        validate_scheduled_at_is_future(&utc)?;
-        let status = match body.status {
-            Some(PostStatus::Published) | Some(PostStatus::Draft) | None => PostStatus::Scheduled,
-            Some(PostStatus::Trashed) => PostStatus::Trashed,
-            Some(PostStatus::Scheduled) => PostStatus::Scheduled,
-        };
-        // 如果最终状态不是 Scheduled，清空 scheduled_at
-        if status != PostStatus::Scheduled {
-            (status, None)
-        } else {
-            (status, Some(utc))
-        }
-    } else if let Some(requested_status) = body.status {
-        // 没有传 scheduled_at，但传了 status
-        match requested_status {
-            PostStatus::Scheduled => {
-                // 从 Draft/Published 切换到 Scheduled 但没有提供时间，报错
-                return Err(AppError::BadRequest(
-                    "设置定时发布状态必须提供 scheduled_at 时间".to_string(),
-                ));
-            }
-            PostStatus::Draft => {
-                // 从 Scheduled 降级到 Draft，清空 scheduled_at
-                (requested_status, None)
-            }
-            PostStatus::Published => {
-                // 发布时清空 scheduled_at
-                (requested_status, None)
-            }
-            _ => (requested_status, current.scheduled_at.clone()),
-        }
-    } else {
-        // 都没传，保持当前状态
-        (current.status, current.scheduled_at.clone())
-    };
+    let (status, scheduled_at_utc) = resolve_update_schedule(
+        body.status,
+        body.scheduled_at.as_deref(),
+        current.status,
+        current.scheduled_at.as_deref(),
+        &site_timezone,
+    )?;
 
-    let visibility = normalize_visibility(body.visibility.or(Some(current.visibility)))?;
-    let mut category_id = body.category_id.or(current.category_id.clone());
+    let visibility = normalize_visibility(body.visibility.or(Some(current.visibility)));
+    let category_id = body.category_id.or_else(|| current.category_id.clone());
     let allow_comment = body.allow_comment.unwrap_or(current.allow_comment);
     let pinned = body.pinned.unwrap_or(current.pinned);
-    let mut tags = body.tag_ids.clone().unwrap_or_default();
+    let tags = body.tag_ids.clone().unwrap_or_default();
     let has_original_tags = body.tag_ids.is_some();
 
-    // =============== Hook: post.before_save (Filter) ===============
-    let hook_result = hook_dispatcher::dispatch_post_before_save(
+    let mut hook_result = hook_dispatcher::dispatch_post_before_save(
         state.as_ref(),
         title,
         content_html,
@@ -529,17 +486,8 @@ pub async fn update_post(
         content_type,
     )
     .await?;
-    title = hook_result.title;
-    content_html = hook_result.content_html;
-    excerpt = hook_result.excerpt;
-    slug = hook_result.slug;
-    tags = hook_result.tags;
-    category_id = hook_result.category_id;
-    content_type = hook_result.content_type;
+    hook_result.slug = resolve_unique_post_slug(&state.pool, &hook_result.slug, Some(id)).await?;
 
-    slug = resolve_unique_post_slug(&state.pool, &slug, Some(id)).await?;
-
-    // 正文变化时才记录修订：保存「变更前」的快照，供后续回滚
     revision::record_revision_if_content_changed(
         &state.pool,
         id,
@@ -557,18 +505,18 @@ pub async fn update_post(
         &state.pool,
         UpdatePostParams {
             post_id: id,
-            title: &title,
-            slug: &slug,
-            excerpt: excerpt.as_deref(),
+            title: &hook_result.title,
+            slug: &hook_result.slug,
+            excerpt: hook_result.excerpt.as_deref(),
             content_md: &content_md,
-            content_html: &content_html,
+            content_html: &hook_result.content_html,
             cover_media_id: cover_media_id.as_deref(),
             status,
             visibility,
-            category_id: category_id.as_deref(),
+            category_id: hook_result.category_id.as_deref(),
             allow_comment,
             pinned,
-            content_type,
+            content_type: hook_result.content_type,
             custom_html_path,
             page_render_mode: &page_render_mode,
             scheduled_at: scheduled_at_utc.as_deref(),
@@ -578,28 +526,38 @@ pub async fn update_post(
     .await?;
 
     // Pages don't have tags; only update tags for posts
-    if content_type.is_post() && (has_original_tags || !tags.is_empty()) {
-        repository::replace_tags(&state.pool, id, &tags).await?;
+    if hook_result.content_type.is_post() && (has_original_tags || !hook_result.tags.is_empty()) {
+        repository::replace_tags(&state.pool, id, &hook_result.tags).await?;
     }
 
-    // =============== Hooks: post.after_save + post.after_publish (Action) ===============
+    dispatch_post_save_action_hooks(state.as_ref(), id, false, old_status).await?;
+
+    get_admin_post(state, id).await
+}
+
+async fn dispatch_post_save_action_hooks(
+    state: &AppState,
+    id: &str,
+    is_new: bool,
+    old_status: PostStatus,
+) -> AppResult<()> {
     let post = repository::get_admin_post(&state.pool, id)
         .await?
         .ok_or(AppError::NotFound("文章未找到".to_string()))?;
     hook_dispatcher::dispatch_post_after_save(
-        state.as_ref(),
+        state,
         id.to_string(),
         post.title.clone(),
         post.slug.clone(),
-        false,
+        is_new,
         post.status.to_string(),
         old_status.to_string(),
     )
     .await;
 
-    if post.status == PostStatus::Published && old_status != PostStatus::Published {
+    if post.status == PostStatus::Published && (is_new || old_status != PostStatus::Published) {
         hook_dispatcher::dispatch_post_after_publish(
-            state.as_ref(),
+            state,
             id.to_string(),
             post.title.clone(),
             post.slug.clone(),
@@ -609,7 +567,7 @@ pub async fn update_post(
         .await;
     }
 
-    get_admin_post(state, id).await
+    Ok(())
 }
 
 pub async fn delete_post(state: Arc<AppState>, id: &str) -> AppResult<serde_json::Value> {
@@ -648,15 +606,15 @@ pub async fn restore_revision(
     get_admin_post(state, id).await
 }
 
-/// 确认文章存在，避免对不存在的 post_id 返回空列表而非 404
+/// 确认文章存在，避免对不存在的 `post_id` 返回空列表而非 404
 async fn ensure_post_exists(state: &Arc<AppState>, id: &str) -> AppResult<()> {
     repository::get_admin_post(&state.pool, id)
         .await?
         .map(|_| ())
-        .ok_or_else(|| AppError::NotFound(format!("文章 '{}' 未找到", id)))
+        .ok_or_else(|| AppError::NotFound(format!("文章 '{id}' 未找到")))
 }
 
-/// Upload custom HTML/ZIP for a page, return relative path for custom_html_path
+/// Upload custom HTML/ZIP for a page, return relative path for `custom_html_path`
 pub async fn upload_custom_page(
     state: Arc<AppState>,
     slug: &str,
@@ -665,13 +623,20 @@ pub async fn upload_custom_page(
     data: Vec<u8>,
 ) -> AppResult<String> {
     let page_dir = state.upload_dir.join("pages").join(slug);
-    if page_dir.exists() {
+    if tokio::fs::try_exists(&page_dir).await? {
         tokio::fs::remove_dir_all(&page_dir).await?;
     }
     tokio::fs::create_dir_all(&page_dir).await?;
 
     let ct = content_type.as_deref().unwrap_or("");
-    if ct.contains("zip") || filename.ends_with(".zip") {
+    let is_zip = ct.contains("zip")
+        || Path::new(&filename)
+            .extension()
+            .is_some_and(|ext| ext.eq_ignore_ascii_case("zip"));
+    let is_html = Path::new(&filename)
+        .extension()
+        .is_some_and(|ext| ext.eq_ignore_ascii_case("html") || ext.eq_ignore_ascii_case("htm"));
+    if is_zip {
         // Extract ZIP — run in spawn_blocking to avoid non-Send futures
         let page_dir_clone = page_dir.clone();
         let data_clone = data.clone();
@@ -679,8 +644,8 @@ pub async fn upload_custom_page(
             extract_zip(&data_clone, &page_dir_clone)
         })
         .await
-        .map_err(|e| AppError::Anyhow(anyhow::anyhow!("spawn_blocking error: {}", e)))??;
-    } else if filename.ends_with(".html") || filename.ends_with(".htm") {
+        .map_err(|e| AppError::Anyhow(anyhow::anyhow!("spawn_blocking error: {e}")))??;
+    } else if is_html {
         // Single HTML file → save as index.html
         let outpath = page_dir.join("index.html");
         tokio::fs::write(&outpath, &data).await?;
@@ -693,7 +658,7 @@ pub async fn upload_custom_page(
 
     // Verify index.html exists
     let index_path = page_dir.join("index.html");
-    if !index_path.exists() {
+    if !tokio::fs::try_exists(&index_path).await? {
         let _ = tokio::fs::remove_dir_all(&page_dir).await;
         return Err(AppError::BadRequest(
             "ZIP must contain an index.html file".into(),
@@ -701,24 +666,24 @@ pub async fn upload_custom_page(
     }
 
     // Return relative path from upload_dir
-    let relative = format!("pages/{}", slug);
+    let relative = format!("pages/{slug}");
     Ok(relative)
 }
 
-/// Synchronous ZIP extraction (called from spawn_blocking)
+/// Synchronous ZIP extraction (called from `spawn_blocking`)
 fn extract_zip(data: &[u8], dest_dir: &std::path::Path) -> AppResult<()> {
     let cursor = std::io::Cursor::new(data);
     let mut archive = zip::ZipArchive::new(cursor)
-        .map_err(|e| AppError::BadRequest(format!("Invalid zip file: {}", e)))?;
+        .map_err(|e| AppError::BadRequest(format!("Invalid zip file: {e}")))?;
 
     for i in 0..archive.len() {
         let mut file = archive
             .by_index(i)
-            .map_err(|e| AppError::BadRequest(format!("Failed to read zip entry: {}", e)))?;
+            .map_err(|e| AppError::BadRequest(format!("Failed to read zip entry: {e}")))?;
         let entry_path = file
             .enclosed_name()
             .ok_or_else(|| AppError::BadRequest("ZIP contains invalid path entry".into()))?
-            .to_path_buf();
+            .clone();
         let outpath = dest_dir.join(entry_path);
 
         if file.is_dir() {

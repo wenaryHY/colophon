@@ -22,13 +22,14 @@ pub struct DbTemplateDataProvider<'a> {
 }
 
 impl<'a> DbTemplateDataProvider<'a> {
+    #[must_use]
     pub fn new(pool: &'a SqlitePool) -> Self {
         Self { pool }
     }
 }
 
 #[async_trait]
-impl<'a> TemplateDataProvider for DbTemplateDataProvider<'a> {
+impl TemplateDataProvider for DbTemplateDataProvider<'_> {
     async fn get_active_theme(&self) -> AppResult<String> {
         super::repository::get_active_theme(self.pool).await
     }

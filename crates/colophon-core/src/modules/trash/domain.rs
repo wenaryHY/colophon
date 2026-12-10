@@ -4,7 +4,7 @@ use serde::Serialize;
 #[derive(Debug, Clone, Serialize, utoipa::ToSchema)]
 pub struct TrashItem {
     pub id: String,
-    /// 条目类型：post / category / tag / media / media_category
+    /// 条目类型：post / category / tag / media / `media_category`
     pub item_type: String,
     /// 显示名称（标题或名称）
     pub name: String,

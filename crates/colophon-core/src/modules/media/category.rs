@@ -62,7 +62,7 @@ pub async fn update_category(
 ) -> AppResult<MediaCategory> {
     let current = get_category(&state.pool, id)
         .await?
-        .ok_or(AppError::NotFound(format!("媒体分类 '{}' 未找到", id)))?;
+        .ok_or(AppError::NotFound(format!("媒体分类 '{id}' 未找到")))?;
 
     let name = body.name.unwrap_or(current.name);
     let trimmed_name = name.trim().to_string();
@@ -98,13 +98,13 @@ pub async fn update_category(
 
     get_category(&state.pool, id)
         .await?
-        .ok_or(AppError::NotFound(format!("媒体分类 '{}' 未找到", id)))
+        .ok_or(AppError::NotFound(format!("媒体分类 '{id}' 未找到")))
 }
 
 pub async fn delete_category(state: Arc<AppState>, id: &str) -> AppResult<serde_json::Value> {
     let category = get_category(&state.pool, id)
         .await?
-        .ok_or(AppError::NotFound(format!("媒体分类 '{}' 未找到", id)))?;
+        .ok_or(AppError::NotFound(format!("媒体分类 '{id}' 未找到")))?;
     if ["image", "audio", "video", "document", "archive", "other"].contains(&category.slug.as_str())
     {
         return Err(AppError::BadRequest(
@@ -134,7 +134,7 @@ pub async fn ensure_category_exists_or_resolve(
     category: Option<&str>,
     ext: &str,
 ) -> AppResult<String> {
-    if let Some(category) = category.map(|v| v.trim()).filter(|v| !v.is_empty()) {
+    if let Some(category) = category.map(str::trim).filter(|v| !v.is_empty()) {
         let exists: i64 =
             sqlx::query_scalar(
                 "SELECT COUNT(1) FROM media_categories WHERE (id = ? OR slug = ?) AND deleted_at IS NULL",
