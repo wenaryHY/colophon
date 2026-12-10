@@ -3,75 +3,38 @@
 [![English](https://img.shields.io/badge/lang-English-blue)](README.md)
 [![中文](https://img.shields.io/badge/lang-中文-ff6b35)](README.zh-CN.md)
 
-A CMS for the $6 VPS. Single binary, single-file backup, <20 MB idle memory. No Node runtime, no reverse proxy, no Docker required.
+Colophon is a self-hosted CMS for a themed blog or a headless site. One executable serves the site, admin and REST API with SQLite WAL. The server runs without Node.js, an external database or a reverse proxy.
 
-## Quick Start
+## Quick start
 
-**One-command install (Linux VPS):**
+Download your platform archive from [GitHub Releases](https://github.com/wenaryHY/colophon/releases). Put the executable in an empty directory, run it from that directory, and open `http://127.0.0.1:2000/admin` to complete setup. The default configuration, admin bundle and default theme are embedded. Colophon creates its database and working directories on first launch.
 
-```bash
-curl -fsSL https://raw.githubusercontent.com/wenaryHY/colophon/master/scripts/install.sh | bash
+- [Single-binary blog](examples/single-binary-blog/README.md)
+- [Headless CMS with Astro](examples/headless-astro/README.md)
+
+### Build from source
+
+Use Rust 1.94 or newer and Node.js 22.12 or newer. The repository's Linux x86-64 Cargo configuration uses the `mold` linker.
+
+```sh
+npm ci --prefix src/admin/ui
+npm run build --prefix src/admin/ui
+SQLX_OFFLINE=true cargo build --locked --release -p colophon-server --bin colophon
 ```
 
-Open `http://YOUR_IP:2000/admin` -- the setup wizard runs on first launch. Supports Debian/Ubuntu (apt) and Fedora/CentOS (dnf/yum) on x86_64 and aarch64.
+The executable is in `target/release/`. Run `npm run dev:watch` for development or `npm run verify` for the local acceptance suite.
 
-**Build from source (3 commands):**
+### HTTPS and storage
 
-```bash
-git clone https://github.com/wenaryHY/colophon.git && cd colophon
-cd src/admin/ui && npm ci && cd - && cargo build --release -p colophon
-cargo run --release
+Configure `[tls]` in `config/local.toml`. `off` serves HTTP. `acme` issues and renews certificates using HTTP-01 or TLS-ALPN-01. `manual` loads the PEM files at `cert_path` and `key_path`. Set a unique `COLOPHON__AUTH__SECRET` for production. [ACME example](examples/single-binary-blog/config.toml)
+
+Media uses `SqliteBlobStorage` by default (`[storage].driver = "sqlite"`). The `local` driver uses the upload directory. The `s3` driver requires a build with `--features s3` and an S3-compatible service.
+
+```sh
+colophon migrate-media --from local --to sqlite --dry-run
 ```
 
-Requires Rust 1.75+, Node.js 22+, SQLite 3. The admin panel is fully embedded in the binary -- no separate frontend server.
-
-**Development:**
-
-Run the backend server and frontend Vite dev server concurrently:
-
-```bash
-npm install
-npm run dev
-```
-
-**Docker:**
-
-```bash
-docker build -t colophon .
-docker run -d -p 3000:3000 \
-  -e COLOPHON__AUTH__SECRET="$(openssl rand -hex 32)" \
-  -v colophon-data:/app/data \
-  colophon
-```
-
-The Docker image includes Litestream for continuous SQLite replication to S3-compatible storage.
-
-## Why Colophon
-
-Most CMS platforms run on Node.js or PHP, pull in dozens of runtime dependencies, and idle at 150--500 MB of RAM. Colophon compiles to a single static binary that serves your site, admin panel, and API from one process using **under 20 MB of memory**.
-
-The entire request path -- from TLS termination to SQLite query -- lives inside a Rust async runtime with zero garbage-collection pauses. This yields **sub-10ms p95 response times** on commodity VPS hardware, even with SQLite WAL mode out of the box. No Redis, no opcache, no tuning required.
-
-Backup generates a ZIP archive containing the database and media files. (Roadmap: Q3 will migrate media to SQLite BLOB for true single-file backup — `cp colophon.db` is all you need.)
-
-## Comparison
-
-Colophon competes in the headless CMS and blogging-platform space. The table below compares it against the most common alternatives on the dimensions that matter for self-hosted deployments.
-
-| | Colophon | Strapi | Directus | Ghost | WordPress |
-|---|---|---|---|---|---|
-| **Language** | Rust | Node.js | Node.js | Node.js | PHP |
-| **Idle RAM** | ~20 MB | ~300 MB | ~250 MB | ~150 MB | ~256 MB |
-| **Response p95** | <10 ms | -- | -- | ~50 ms | ~200 ms |
-| **Binary / deps size** | ~14 MB (single file) | ~500 MB (node_modules) | ~400 MB (node_modules) | ~300 MB (node_modules) | N/A |
-| **Backup** | One ZIP (DB + media) | DB dump + uploads/ | DB dump + uploads/ | DB + content/ | DB dump + wp-content/ |
-| **Deployment** | Copy binary, run | npm install, configure, node server + DB | npm install, configure, node server + DB | Ghost CLI + Node + DB | LAMP/LEMP stack |
-| **Min VPS** | 512 MB ($4/mo) | 2 GB ($18/mo) | 2 GB ($18/mo) | 1 GB ($6/mo) | 1 GB ($6/mo) |
-| **Database** | SQLite (zero-config) | PostgreSQL / MySQL / SQLite | PostgreSQL / MySQL / SQLite | MySQL | MySQL |
-| **Plugin model** | WebAssembly (Wasm) sandbox | JavaScript, runtime | JavaScript, runtime | JavaScript, runtime | PHP, runtime |
-| **License** | AGPLv3 | MIT | BSL / MIT | MIT | GPLv2 |
-
-Colophon's plugin system is WebAssembly-native: plugins are pre-compiled `.wasm` modules executed in an isolated Extism sandbox at runtime. This is fundamentally different from Node or PHP plugin models -- safer by construction with zero risk of crashing the core server.
+Remove `--dry-run` to copy the media and then configure the destination driver. Use the admin backup workflow while the server runs. Stop Colophon cleanly before copying the database file itself. Local or S3 media, disk overrides and custom HTML pages require separate copies when migrating by database file.
 
 ## Architecture
 
@@ -102,7 +65,7 @@ Colophon's plugin system is WebAssembly-native: plugins are pre-compiled `.wasm`
 - **Auth:** Argon2id password hashing, JWT with refresh tokens, session cookies, API keys
 - **Templates:** MiniJinja engine; themes are ZIP archives with a `theme.toml` manifest and visual config panel
 - **Search:** SQLite FTS5 virtual tables, incrementally rebuilt on content change
-- **Desktop:** Tauri 2 (optional), sharing the same `lib.rs` entry point as the server
+- **Desktop:** Tauri 2 (optional), running the server in-process
 
 ## Features
 
@@ -111,7 +74,8 @@ Colophon's plugin system is WebAssembly-native: plugins are pre-compiled `.wasm`
 | Feature | Description |
 |---|---|
 | Dual content types | Posts and Pages with separate URL namespaces |
-| Dual-mode editor | Tiptap WYSIWYG and CodeMirror source mode, one-click toggle |
+| Dual-mode editor | Tiptap visual editing and CodeMirror Markdown source. Articles with cards use the visual editor |
+| Sections and cards | Reorder theme sections on the homepage and saved pages with iframe preview. Articles support callouts, galleries, columns, buttons and article cards |
 | Hierarchical taxonomy | Nested category trees with multi-tag association |
 | Full-text search | SQLite FTS5 with incremental indexing on content change |
 | SEO toolkit | Auto-generated sitemap, robots.txt, OpenGraph and JSON-LD metadata |
@@ -121,7 +85,7 @@ Colophon's plugin system is WebAssembly-native: plugins are pre-compiled `.wasm`
 
 | Feature | Description |
 |---|---|
-| Media library | Local storage with category-based organization |
+| Media library | Categories and SQLite BLOB, local or S3-compatible storage |
 | Supported formats | Images (WebP, PNG, JPEG, GIF, SVG) and audio (MP3, WAV, OGG) |
 | Cover images | Per-post cover with automatic thumbnail generation |
 
@@ -147,9 +111,8 @@ Colophon's plugin system is WebAssembly-native: plugins are pre-compiled `.wasm`
 
 | Feature | Description |
 |---|---|
-| Single binary deploy | One file + one config directory; scp to your server |
+| Single binary deploy | Copy the executable and run it |
 | One-command deploy script | Builds, uploads, backs up DB, restarts service, health-checks |
-| Docker support | Official image with Litestream for continuous SQLite replication |
 | Backup & restore | Local snapshot with one-click restore and cron scheduling |
 | API versioning | `/api/v1/` stable routes with legacy fallback |
 
@@ -202,73 +165,19 @@ Each plugin is strictly isolated:
 
 Enable or disable plugins instantly from the admin panel. See [Plugin Guide](docs/plugin-guide.md).
 
-## Performance
+## Performance and roadmap
 
-Measured on a $6/mo VPS (1 vCPU, 1 GB RAM) serving the default theme with ~100 posts. Benchmarks run with Criterion on Rust 1.75+.
+Colophon targets an idle footprint below 20 MB on minimal deployments. Results depend on platform, configuration and enabled features. [Benchmark baseline and methodology](crates/colophon-server/benches/BASELINE.md)
 
-### Database query
+Planned work includes Wasm instance reuse, localized articles and pages, and desktop packaging.
 
-| Operation | Colophon | Note |
-|---|---|---|
-| Single-row lookup (by slug) | ~30.5 us | Indexed |
-| Single-row lookup (by id) | ~33 us | Indexed |
-| List 20 posts | ~124 us | SELECT with LIMIT 20 |
-| Insert post | ~39.6 us | INSERT with indexes |
+## Static export
 
-### Vs. Strapi / Directus (single-row query)
-
-| | Colophon | Strapi | Directus |
-|---|---|---|---|
-| Single-row lookup | ~33 us | ~500 us | ~400 us |
-| Ratio | 1x | 15x slower | 12x slower |
-
-### JSON serialization
-
-| Data size | Serialize | Deserialize |
-|---|---|---|
-| 1 post | ~350 ns | ~420 ns |
-| 10 posts | ~3.3 us | ~4.2 us |
-| 100 posts | ~32.0 us | ~43.3 us |
-
-SQLite with WAL mode and proper indexing handles concurrent reads and writes without external coordination. No connection pooling, no cache warming, no read replicas.
-
-Full benchmark methodology and scripts: [benches/BASELINE.md](benches/BASELINE.md).
-
-## Roadmap
-
-### Now (Q2 2026)
-
-- [x] Post lifecycle action tracking
-- [x] Webhook reliability improvements with retry logic
-- [x] `colophon export` command — exports JSON + media for Astro/Next.js static generation
-- [ ] Mobile editor UX polish
-- [ ] English documentation site
-
-### Next (Q3 2026)
-
-- [ ] Media assets migration to SQLite BLOB — true single-file backup (`cp colophon.db`)
-- [ ] Multi-language content support (per-post locale)
-- [ ] Theme marketplace with one-click install
-- [ ] Managed hosting early access
-
-### Later
-
-- [ ] Custom content types via `custom_fields` JSON column
-- [ ] GraphQL API alongside REST
-- [ ] Image lazy-loading with blur-up placeholders
-
-## Static Export (since Q2 2026)
-
-The `colophon export` command extracts all content and media for static site generation:
-
-```bash
-# Export all content and media
+```sh
 colophon export --output ./static-data
-
-# Use directly in your frontend build
-# Astro: import posts from '../static-data/posts.json'
-# Next.js: const posts = require('./static-data/posts.json')
 ```
+
+Use the exported `posts.json` and media in a static site generator, or fetch articles directly at build time with the [Astro REST example](examples/headless-astro/README.md).
 
 ## Community
 

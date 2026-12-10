@@ -1,0 +1,31 @@
+---
+import { listPosts } from '../lib/colophon';
+
+const posts = await listPosts();
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Colophon articles</title>
+  </head>
+  <body>
+    <main>
+      <h1>Colophon articles</h1>
+      {posts.length ? (
+        <ul>
+          {posts.map(post => (
+            <li>
+              <a href={`/posts/${encodeURIComponent(post.slug)}/`}>{post.title}</a>
+              {post.excerpt && <p>{post.excerpt}</p>}
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p>Publish an article in Colophon to see it here.</p>
+      )}
+    </main>
+  </body>
+</html>

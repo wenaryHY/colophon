@@ -1,0 +1,29 @@
+---
+import { getPost, listPosts } from '../../lib/colophon';
+
+export async function getStaticPaths() {
+  return (await listPosts()).map(post => ({
+    params: { slug: post.slug },
+  }));
+}
+
+const post = await getPost(Astro.params.slug);
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{post.title}</title>
+  </head>
+  <body>
+    <main>
+      <a href="/">All articles</a>
+      <article>
+        <h1>{post.title}</h1>
+        <div set:html={post.content_html} />
+      </article>
+    </main>
+  </body>
+</html>
