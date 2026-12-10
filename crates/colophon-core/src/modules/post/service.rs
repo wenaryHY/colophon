@@ -18,6 +18,7 @@ use crate::{
 };
 
 use super::{
+    document::{load_document, render_for_storage},
     domain::{AdminPost, PublicPostSummary},
     dto::{
         AdminPostResponse, CreatePostRequest, PostQuery, PublicPostResponse, SearchQuery,
@@ -157,7 +158,16 @@ async fn resolve_unique_post_slug(
 
 async fn attach_admin_post(state: &AppState, post: AdminPost) -> AppResult<AdminPostResponse> {
     let tags = repository::list_post_tags(&state.pool, &post.id).await?;
-    Ok(AdminPostResponse { post, tags })
+    let content_document = load_document(&state.pool, &post.id)
+        .await?
+        .map(|raw| serde_json::from_str(&raw))
+        .transpose()
+        .map_err(|error| AppError::Anyhow(error.into()))?;
+    Ok(AdminPostResponse {
+        post,
+        tags,
+        content_document,
+    })
 }
 
 pub async fn list_public_posts(
@@ -234,7 +244,11 @@ pub async fn list_admin_posts(
     let mut items = Vec::with_capacity(posts.len());
     for post in posts {
         let tags = tags_map.get(&post.id).cloned().unwrap_or_default();
-        items.push(AdminPostResponse { post, tags });
+        items.push(AdminPostResponse {
+            post,
+            tags,
+            content_document: None,
+        });
     }
 
     Ok(PaginatedResponse::new(items, page, page_size, total))
@@ -342,10 +356,24 @@ pub async fn create_post(
         resolve_create_schedule(body.status, body.scheduled_at.as_deref(), &site_timezone)?;
 
     let visibility = normalize_visibility(body.visibility);
-    let content_html = body
-        .content_html
-        .filter(|h| !h.trim().is_empty())
-        .map_or_else(|| markdown_to_html(&content_md), |h| sanitize_html(&h));
+    let (content_md, content_html, content_document) = match body.content_document {
+        Some(document) if content_type.is_post() => {
+            let (rendered, serialized) = render_for_storage(document).await?;
+            (rendered.text, rendered.html, Some(serialized))
+        }
+        Some(_) => {
+            return Err(AppError::BadRequest(
+                "Article documents are only supported on posts".into(),
+            ));
+        }
+        None => {
+            let html = body
+                .content_html
+                .filter(|h| !h.trim().is_empty())
+                .map_or_else(|| markdown_to_html(&content_md), |h| sanitize_html(&h));
+            (content_md, html, None)
+        }
+    };
     let excerpt = body.excerpt.clone();
     let category_id = body.category_id.clone();
     let tags = body.tag_ids.clone().unwrap_or_default();
@@ -373,6 +401,7 @@ pub async fn create_post(
             excerpt: hook_result.excerpt.as_deref(),
             content_md: &content_md,
             content_html: &hook_result.content_html,
+            content_document: content_document.as_deref(),
             cover_media_id: body.cover_media_id.as_deref(),
             status,
             visibility,
@@ -416,11 +445,66 @@ fn resolve_updated_content(
     (content_md, content_html)
 }
 
+async fn resolve_article_update(
+    body: &mut UpdatePostRequest,
+    current: &AdminPost,
+    current_document: Option<&str>,
+    content_type: ContentType,
+) -> AppResult<(String, String, Option<String>)> {
+    if let Some(document) = body.content_document.take() {
+        if !content_type.is_post() {
+            return Err(AppError::BadRequest(
+                "Article documents are only supported on posts".into(),
+            ));
+        }
+        let (rendered, serialized) = render_for_storage(document).await?;
+        return Ok((rendered.text, rendered.html, Some(serialized)));
+    }
+    let replaces_content = body.content_md.is_some() || body.content_html.is_some();
+    let (markdown, html) = resolve_updated_content(
+        body.content_md.take(),
+        body.content_html.take(),
+        &current.content_md,
+        &current.content_html,
+    );
+    let document = if !replaces_content && content_type.is_post() {
+        current_document.map(str::to_owned)
+    } else {
+        None
+    };
+    Ok((markdown, html, document))
+}
+
+async fn snapshot_before_update(
+    pool: &sqlx::SqlitePool,
+    current: &AdminPost,
+    current_document: Option<String>,
+    content_md: &str,
+    content_document: Option<&str>,
+    author_id: &str,
+) -> AppResult<()> {
+    let before = revision::PostSnapshot {
+        title: current.title.clone(),
+        content_md: current.content_md.clone(),
+        content_html: current.content_html.clone(),
+        content_document: current_document,
+    };
+    revision::record_revision_if_content_changed(
+        pool,
+        &current.id,
+        &before,
+        content_md,
+        content_document,
+        author_id,
+    )
+    .await
+}
+
 pub async fn update_post(
     state: Arc<AppState>,
     auth: &AuthUser,
     id: &str,
-    body: UpdatePostRequest,
+    mut body: UpdatePostRequest,
 ) -> AppResult<AdminPostResponse> {
     let current = repository::get_admin_post(&state.pool, id)
         .await?
@@ -435,17 +519,18 @@ pub async fn update_post(
             .or(Some(&current.page_render_mode)),
         content_type.is_page(),
     );
+    let current_document = load_document(&state.pool, id).await?;
+    let (content_md, content_html, content_document) = resolve_article_update(
+        &mut body,
+        &current,
+        current_document.as_deref(),
+        content_type,
+    )
+    .await?;
     let custom_html_path = body
         .custom_html_path
         .as_deref()
         .or(current.custom_html_path.as_deref());
-
-    let (content_md, content_html) = resolve_updated_content(
-        body.content_md,
-        body.content_html,
-        &current.content_md,
-        &current.content_html,
-    );
 
     let title = body.title.unwrap_or_else(|| current.title.clone());
     let desired_slug = body
@@ -489,15 +574,12 @@ pub async fn update_post(
     .await?;
     hook_result.slug = resolve_unique_post_slug(&state.pool, &hook_result.slug, Some(id)).await?;
 
-    revision::record_revision_if_content_changed(
+    snapshot_before_update(
         &state.pool,
-        id,
-        &revision::PostSnapshot {
-            title: current.title.clone(),
-            content_md: current.content_md.clone(),
-            content_html: current.content_html.clone(),
-        },
+        &current,
+        current_document,
         &content_md,
+        content_document.as_deref(),
         &auth.id,
     )
     .await?;
@@ -511,6 +593,7 @@ pub async fn update_post(
             excerpt: hook_result.excerpt.as_deref(),
             content_md: &content_md,
             content_html: &hook_result.content_html,
+            content_document: content_document.as_deref(),
             cover_media_id: cover_media_id.as_deref(),
             status,
             visibility,
@@ -732,6 +815,7 @@ mod resolve_unique_post_slug_tests {
                 excerpt: None,
                 content_md: "",
                 content_html: "",
+                content_document: None,
                 cover_media_id: None,
                 status: PostStatus::Draft,
                 visibility: Visibility::Public,

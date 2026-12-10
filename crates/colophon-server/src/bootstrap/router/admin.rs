@@ -96,6 +96,10 @@ fn admin_post_routes() -> Router<Arc<AppState>> {
             get(modules::post::handler::list_admin_posts).post(modules::post::handler::create_post),
         )
         .route(
+            "/api/v1/admin/posts/document-preview",
+            post(modules::post::handler::preview_document),
+        )
+        .route(
             "/api/v1/admin/posts/{id}",
             get(modules::post::handler::get_admin_post)
                 .patch(modules::post::handler::update_post)

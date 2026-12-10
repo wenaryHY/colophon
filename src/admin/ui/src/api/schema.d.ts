@@ -420,6 +420,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/posts/document-preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["preview_document"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/posts/{id}": {
         parameters: {
             query?: never;
@@ -909,6 +925,7 @@ export interface components {
             visibility: components["schemas"]["Visibility"];
         };
         AdminPostResponse: components["schemas"]["AdminPost"] & {
+            content_document?: null | components["schemas"]["ArticleDocument"];
             tags: components["schemas"]["Tag"][];
         };
         ApiKeyListItem: {
@@ -930,6 +947,7 @@ export interface components {
             /** Format: int32 */
             code: number;
             data?: components["schemas"]["AdminPost"] & {
+                content_document?: null | components["schemas"]["ArticleDocument"];
                 tags: components["schemas"]["Tag"][];
             };
             message: string;
@@ -952,6 +970,21 @@ export interface components {
                 last_used_at?: string | null;
                 name: string;
                 permissions: string;
+            };
+            message: string;
+            request_id: string;
+        };
+        /**
+         * @description 通用 API 响应包装。
+         *
+         *     utoipa 5 移除了 `#[aliases]` 支持，泛型 `ApiResponse<T>` 通过 `schemas()` 直接注册
+         *     具体实例（如 `ApiResponse<LoginResponseData>`）来生成具名 schema。
+         */
+        ApiResponse_ArticlePreview: {
+            /** Format: int32 */
+            code: number;
+            data?: {
+                html: string;
             };
             message: string;
             request_id: string;
@@ -1199,6 +1232,7 @@ export interface components {
             code: number;
             data?: {
                 items: (components["schemas"]["AdminPost"] & {
+                    content_document?: null | components["schemas"]["ArticleDocument"];
                     tags: components["schemas"]["Tag"][];
                 })[];
                 pagination: components["schemas"]["PaginationMeta"];
@@ -1266,6 +1300,7 @@ export interface components {
             /** @description 修订快照（含完整正文，仅详情接口返回） */
             data?: {
                 author_id: string;
+                content_document?: string | null;
                 content_html: string;
                 content_md: string;
                 created_at: string;
@@ -1604,6 +1639,14 @@ export interface components {
             message: string;
             request_id: string;
         };
+        ArticleDocument: {
+            root: components["schemas"]["DocumentNode"];
+            /** Format: int32 */
+            version: number;
+        };
+        ArticlePreview: {
+            html: string;
+        };
         /** @description 登录/注册响应中返回的用户摘要信息 */
         AuthUserInfo: {
             id: string;
@@ -1731,6 +1774,7 @@ export interface components {
         CreatePostRequest: {
             allow_comment?: boolean | null;
             category_id?: string | null;
+            content_document?: null | components["schemas"]["ArticleDocument"];
             content_html?: string | null;
             content_md?: string | null;
             content_type?: null | components["schemas"]["ContentType"];
@@ -1774,6 +1818,21 @@ export interface components {
             theme_preference: string;
             updated_at: string;
             username: string;
+        };
+        DocumentMark: {
+            attrs?: {
+                [key: string]: unknown;
+            };
+            type: string;
+        };
+        DocumentNode: {
+            attrs?: {
+                [key: string]: unknown;
+            };
+            content?: components["schemas"]["DocumentNode"][];
+            marks?: components["schemas"]["DocumentMark"][];
+            text?: string | null;
+            type: string;
         };
         HashMap: {
             [key: string]: {
@@ -1894,6 +1953,7 @@ export interface components {
         };
         PaginatedResponse_AdminPostResponse: {
             items: (components["schemas"]["AdminPost"] & {
+                content_document?: null | components["schemas"]["ArticleDocument"];
                 tags: components["schemas"]["Tag"][];
             })[];
             pagination: components["schemas"]["PaginationMeta"];
@@ -2001,6 +2061,7 @@ export interface components {
         /** @description 修订快照（含完整正文，仅详情接口返回） */
         Revision: {
             author_id: string;
+            content_document?: string | null;
             content_html: string;
             content_md: string;
             created_at: string;
@@ -2201,6 +2262,7 @@ export interface components {
         UpdatePostRequest: {
             allow_comment?: boolean | null;
             category_id?: string | null;
+            content_document?: null | components["schemas"]["ArticleDocument"];
             content_html?: string | null;
             content_md?: string | null;
             content_type?: null | components["schemas"]["ContentType"];
@@ -3065,6 +3127,29 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    preview_document: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ArticleDocument"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponse_ArticlePreview"];
+                };
             };
         };
     };

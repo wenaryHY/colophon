@@ -16,14 +16,15 @@ pub async fn insert_revision(
 
     sqlx::query(
         r"INSERT INTO post_revisions
-           (id, post_id, title, content_md, content_html, author_id, revision_number)
-           VALUES (?, ?, ?, ?, ?, ?, ?)",
+           (id, post_id, title, content_md, content_html, content_document, author_id, revision_number)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
     )
     .bind(&id)
     .bind(post_id)
     .bind(&snapshot.title)
     .bind(&snapshot.content_md)
     .bind(&snapshot.content_html)
+    .bind(&snapshot.content_document)
     .bind(author_id)
     .bind(revision_number)
     .execute(pool)
@@ -47,7 +48,7 @@ pub async fn list_revisions(
     post_id: &str,
 ) -> Result<Vec<Revision>, sqlx::Error> {
     sqlx::query_as::<_, Revision>(
-        r"SELECT id, post_id, title, content_md, content_html,
+        r"SELECT id, post_id, title, content_md, content_html, content_document,
                   author_id, revision_number, created_at
            FROM post_revisions
            WHERE post_id = ?
@@ -65,7 +66,7 @@ pub async fn get_revision(
     revision_id: &str,
 ) -> Result<Option<Revision>, sqlx::Error> {
     sqlx::query_as::<_, Revision>(
-        r"SELECT id, post_id, title, content_md, content_html,
+        r"SELECT id, post_id, title, content_md, content_html, content_document,
                   author_id, revision_number, created_at
            FROM post_revisions
            WHERE id = ? AND post_id = ?",
@@ -106,7 +107,7 @@ pub async fn current_snapshot(
     post_id: &str,
 ) -> Result<Option<PostSnapshot>, sqlx::Error> {
     sqlx::query_as::<_, PostSnapshot>(
-        "SELECT title, content_md, content_html FROM posts WHERE id = ?",
+        "SELECT title, content_md, content_html, content_document FROM posts WHERE id = ?",
     )
     .bind(post_id)
     .fetch_optional(pool)
@@ -120,15 +121,17 @@ pub async fn update_post_content(
     title: &str,
     content_md: &str,
     content_html: &str,
+    content_document: Option<&str>,
 ) -> Result<(), sqlx::Error> {
     sqlx::query(
         r"UPDATE posts
-           SET title = ?, content_md = ?, content_html = ?, updated_at = datetime('now')
+           SET title = ?, content_md = ?, content_html = ?, content_document = ?, updated_at = datetime('now')
            WHERE id = ?",
     )
     .bind(title)
     .bind(content_md)
     .bind(content_html)
+    .bind(content_document)
     .bind(post_id)
     .execute(pool)
     .await?;

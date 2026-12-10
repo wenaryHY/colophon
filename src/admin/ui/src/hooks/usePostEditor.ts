@@ -15,6 +15,7 @@ function postDraftFields(post?: AdminPost): DraftFields {
     title: post?.title ?? '',
     content: post?.content_md ?? '',
     contentHtml: post?.content_html ?? '',
+    contentDocument: post?.content_document ?? undefined,
     excerpt: post?.excerpt ?? '',
     categoryId: post?.category_id ?? '',
     tagIds: post?.tags?.map(tag => tag.id) ?? [],
@@ -35,6 +36,7 @@ export function usePostEditor(id?: string) {
   const [userProvidedSlugOverride, setUserProvidedSlugOverride] = useState('');
   const [content, setContent] = useState('');
   const [contentHtml, setContentHtml] = useState('');
+  const [contentDocument, setContentDocument] = useState<DraftFields['contentDocument']>();
   const [excerpt, setExcerpt] = useState('');
   const [status, setStatus] = useState<'published' | 'draft'>('draft');
   const [categoryId, setCategoryId] = useState('');
@@ -47,7 +49,7 @@ export function usePostEditor(id?: string) {
   const [renderModeChoice, setRenderModeChoice] = useState<{ resolve: (mode: PageEditMode) => void } | null>(null);
   const [initialDraft, setInitialDraft] = useState<string | null>(null);
   const initialized = useRef(false);
-  const form = { title, content, contentHtml, excerpt, categoryId, tagIds: selectedTagIds };
+  const form = { title, content, contentHtml, contentDocument, excerpt, categoryId, tagIds: selectedTagIds };
   const { restore, clear, isSaving: isAutoSaving, lastSavedAt } = useAutoSaveDraft(
     id,
     form,
@@ -64,6 +66,7 @@ export function usePostEditor(id?: string) {
     setTitle(fields.title);
     setContent(fields.content);
     setContentHtml(fields.contentHtml);
+    setContentDocument(fields.contentDocument);
     setExcerpt(fields.excerpt);
     setCategoryId(fields.categoryId);
     setSelectedTagIds(fields.tagIds);
@@ -162,6 +165,7 @@ export function usePostEditor(id?: string) {
         excerpt: excerpt.trim() || null,
         content_md: content,
         content_html: contentHtml || undefined,
+        content_document: contentType === 'post' ? contentDocument : undefined,
         status,
         visibility: 'public',
         category_id: categoryId || null,
@@ -233,7 +237,7 @@ export function usePostEditor(id?: string) {
 
   return {
     isEdit, saving, post, title, setTitle, userProvidedSlugOverride, setUserProvidedSlugOverride,
-    content, setContent, setContentHtml, excerpt, setExcerpt, status, setStatus,
+    content, setContent, setContentHtml, contentDocument, setContentDocument, excerpt, setExcerpt, status, setStatus,
     categoryId, setCategoryId, selectedTagIds, toggleTag, contentType, setContentType,
     pageEditMode, setPageEditMode, customHtmlFile, setCustomHtmlFile, renderModeChoice,
     draftRecovery, recoverDraft, discardDraft, isAutoSaving, lastSavedAt, categories, tags,

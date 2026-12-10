@@ -2,6 +2,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::{modules::tag::domain::Tag, shared::pagination::PaginationQuery};
 
+use super::document::ArticleDocument;
 use super::post_types::{ContentType, PostStatus, Visibility};
 
 #[derive(Debug, Deserialize, utoipa::IntoParams)]
@@ -52,6 +53,7 @@ pub struct CreatePostRequest {
     pub slug: Option<String>,
     pub excerpt: Option<String>,
     pub content_md: Option<String>,
+    pub content_document: Option<ArticleDocument>,
     pub cover_media_id: Option<String>,
     pub status: Option<PostStatus>,
     pub visibility: Option<Visibility>,
@@ -72,6 +74,7 @@ pub struct UpdatePostRequest {
     pub slug: Option<String>,
     pub excerpt: Option<String>,
     pub content_md: Option<String>,
+    pub content_document: Option<ArticleDocument>,
     pub cover_media_id: Option<String>,
     pub status: Option<PostStatus>,
     pub visibility: Option<Visibility>,
@@ -98,6 +101,8 @@ pub struct AdminPostResponse {
     #[serde(flatten)]
     pub post: super::domain::AdminPost,
     pub tags: Vec<Tag>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub content_document: Option<ArticleDocument>,
 }
 
 #[cfg(test)]

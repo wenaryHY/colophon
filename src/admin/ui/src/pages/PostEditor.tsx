@@ -39,7 +39,7 @@ function DesktopPostEditor({ id }: { id?: string }) {
   const { t, format } = useI18n();
   const {
     isEdit, saving, post, title, setTitle, userProvidedSlugOverride, setUserProvidedSlugOverride,
-    content, setContent, setContentHtml, excerpt, setExcerpt, status, setStatus,
+    content, setContent, setContentHtml, contentDocument, setContentDocument, excerpt, setExcerpt, status, setStatus,
     categoryId, setCategoryId, selectedTagIds, toggleTag, contentType, setContentType,
     pageEditMode, setPageEditMode, customHtmlFile, setCustomHtmlFile, renderModeChoice,
     draftRecovery, recoverDraft, discardDraft, isAutoSaving, lastSavedAt,
@@ -243,7 +243,9 @@ function DesktopPostEditor({ id }: { id?: string }) {
                   {t('postContentLabel')}
                 </div>
                 <div style={{ flex: 1, display: 'flex', flexDirection: 'column', minHeight: 0 }}>
-                  <MarkdownEditor value={content} onChange={setContent} onHtmlChange={setContentHtml} />
+                  <MarkdownEditor value={content} onChange={setContent} onHtmlChange={setContentHtml}
+                    document={contentType === 'post' ? contentDocument : undefined}
+                    onDocumentChange={contentType === 'post' ? setContentDocument : undefined} />
                 </div>
                 {/* 字数统计 + 阅读时间 */}
                 <div style={{

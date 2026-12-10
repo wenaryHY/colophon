@@ -1,9 +1,11 @@
 import { useEffect, useEffectEvent, useCallback, useState } from 'react';
+import type { components } from '../api/schema';
 
 export interface DraftData {
   title: string;
   content: string;
   contentHtml: string;
+  contentDocument?: components['schemas']['ArticleDocument'];
   excerpt: string;
   categoryId: string;
   tagIds: string[];
@@ -17,7 +19,7 @@ const MAX_DRAFT_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 
 export function useAutoSaveDraft(
   postId: string | undefined,
-  formData: { title: string; content: string; contentHtml: string; excerpt: string; categoryId: string; tagIds: string[] },
+  formData: Omit<DraftData, 'savedAt'>,
   enabled: boolean
 ) {
   const key = postId ? `${DRAFT_PREFIX}${postId}` : `${DRAFT_PREFIX}new`;
