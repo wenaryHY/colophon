@@ -77,6 +77,8 @@ where
     q.fetch_one(executor).await
 }
 
+// Keep the positional parameters of this public API compatible with existing callers.
+#[allow(clippy::too_many_arguments)]
 pub async fn insert_media<'e, E>(
     executor: E,
     uploader_id: &str,

@@ -141,8 +141,8 @@ pub async fn upload_media(
 fn extract_multipart_boundary(content_type: &str) -> Option<String> {
     for segment in content_type.split(';') {
         let segment = segment.trim();
-        if segment.starts_with("boundary=") {
-            return Some(segment[9..].trim_matches('"').to_string());
+        if let Some(boundary) = segment.strip_prefix("boundary=") {
+            return Some(boundary.trim_matches('"').to_string());
         }
     }
     None

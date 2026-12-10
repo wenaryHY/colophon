@@ -91,9 +91,11 @@ function AdminLayout() {
   const isEditorRoute = isPostEditorRoute(location.pathname);
 
   // 切换路由时关闭移动端侧边栏
-  useEffect(() => {
+  const [previousPath, setPreviousPath] = useState(location.pathname);
+  if (previousPath !== location.pathname) {
+    setPreviousPath(location.pathname);
     setMobileOpen(false);
-  }, [location.pathname]);
+  }
 
   return (
     <div style={{ display: 'flex', height: '100vh', overflow: 'hidden' }}>

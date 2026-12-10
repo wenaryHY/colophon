@@ -35,7 +35,8 @@ pub async fn start_backup_scheduler(state: Arc<AppState>) -> Result<(), AppError
             .await
             .unwrap_or_else(|_| "UTC".into());
     let tz: Tz = tz_str.parse().unwrap_or(chrono_tz::UTC);
-    let (utc_hour, utc_minute) = service::local_time_to_utc_for_cron(schedule_hour, schedule_minute, tz);
+    let (utc_hour, utc_minute) =
+        service::local_time_to_utc_for_cron(schedule_hour, schedule_minute, tz);
     let cron = frequency.cron_expression(utc_hour, utc_minute);
 
     let scheduler = JobScheduler::new()

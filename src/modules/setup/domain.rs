@@ -3,7 +3,9 @@ use std::str::FromStr;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "snake_case")]
+#[derive(Default)]
 pub enum SetupStage {
+    #[default]
     NotStarted,
     AdminCreated,
     Configured,
@@ -28,12 +30,6 @@ impl SetupStage {
         if setup_completed || user_count > 0 {
             return Self::Completed;
         }
-        Self::NotStarted
-    }
-}
-
-impl Default for SetupStage {
-    fn default() -> Self {
         Self::NotStarted
     }
 }

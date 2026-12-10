@@ -30,6 +30,12 @@ pub struct ActionRegistry {
     records: Arc<RwLock<HashMap<String, ActionRecord>>>,
 }
 
+impl Default for ActionRegistry {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 impl ActionRegistry {
     pub fn new() -> Self {
         Self {

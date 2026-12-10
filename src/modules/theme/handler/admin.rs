@@ -120,7 +120,7 @@ pub async fn upload_theme_archive(
             .by_name("theme.toml")
             .map_err(|_| AppError::BadRequest("theme.toml not found in archive".to_string()))?;
         std::io::Read::read_to_string(&mut theme_toml, &mut manifest_content)
-            .map_err(|e| AppError::Io(e))?;
+            .map_err(AppError::Io)?;
     }
 
     // 解析 manifest
@@ -130,9 +130,9 @@ pub async fn upload_theme_archive(
     // 提取主题到 themes 目录
     let theme_dir = state.theme_dir.join(&manifest.slug);
     if theme_dir.exists() {
-        std::fs::remove_dir_all(&theme_dir).map_err(|e| AppError::Io(e))?;
+        std::fs::remove_dir_all(&theme_dir).map_err(AppError::Io)?;
     }
-    std::fs::create_dir_all(&theme_dir).map_err(|e| AppError::Io(e))?;
+    std::fs::create_dir_all(&theme_dir).map_err(AppError::Io)?;
 
     let extract_result = (|| -> AppResult<()> {
         for i in 0..archive.len() {

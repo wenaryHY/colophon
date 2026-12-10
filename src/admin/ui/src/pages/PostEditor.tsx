@@ -3,7 +3,7 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { apiData, API, API_PREFIX, getQueryClient } from '../lib/api';
 import { esc, generateSlugPreviewFromTitle } from '../lib/utils';
-import { SlotRenderer } from '../lib/slots';
+import { SlotRenderer } from '../components/SlotRenderer';
 import type { AdminPost, Category, Tag } from '../types';
 
 import { Button } from '../components/Button';
@@ -64,19 +64,19 @@ export default function PostEditor() {
   const [revisionOpen, setRevisionOpen] = useState(false);
 
   // 预览上下文
-  const preview = usePreview();
+  const { registerScene, unregisterScene, refresh } = usePreview();
 
   // 用 ref 保持最新 content，避免频繁重新注册场景
   const contentRef = useRef(content);
-  contentRef.current = content;
+  useEffect(() => { contentRef.current = content; }, [content]);
 
   // 用 ref 保持 pageEditMode，getRequestParams 中判断是否自定义HTML模式
   const pageEditModeRef = useRef(pageEditMode);
-  pageEditModeRef.current = pageEditMode;
+  useEffect(() => { pageEditModeRef.current = pageEditMode; }, [pageEditMode]);
 
   // 注册预览场景
   useEffect(() => {
-    preview.registerScene('post-editor', {
+    registerScene('post-editor', {
       getRequestParams: () => {
         let previewContent = contentRef.current;
         // 页面自定义HTML模式：Markdown编辑器被隐藏，content为空串会导致后端校验失败
@@ -94,13 +94,13 @@ export default function PostEditor() {
         theme_slug: 'default',
       }),
     });
-    return () => preview.unregisterScene();
-  }, [contentType, preview.registerScene]);
+    return () => unregisterScene();
+  }, [contentType, registerScene, unregisterScene]);
 
   // 内容变化时触发预览刷新
   useEffect(() => {
-    preview.refresh();
-  }, [content, preview.refresh]);
+    refresh();
+  }, [content, refresh]);
 
   // 字数统计
   const wordCountInfo = countWords(content);
@@ -148,7 +148,7 @@ export default function PostEditor() {
         setDraftRecovery(draft);
       }
     }
-  }, [postData]);
+  }, [postData, restoreDraft]);
 
   // 加载分类
   const { data: categories = [] } = useQuery({

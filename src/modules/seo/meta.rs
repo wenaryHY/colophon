@@ -74,7 +74,7 @@ pub fn generate_excerpt(input: &str, max_chars: usize) -> String {
     }
 
     if cleaned.chars().count() > max_chars {
-        excerpt.push_str("…");
+        excerpt.push('…');
     }
 
     excerpt
@@ -115,6 +115,8 @@ pub fn build_home_meta(
     }
 }
 
+// Keep the positional parameters of this public API compatible with existing callers.
+#[allow(clippy::too_many_arguments)]
 pub fn build_post_meta(
     site_title: &str,
     site_url: &str,
@@ -138,6 +140,8 @@ pub fn build_post_meta(
     )
 }
 
+// Keep the positional parameters of this public API compatible with existing callers.
+#[allow(clippy::too_many_arguments)]
 pub fn build_post_meta_with_content_type(
     site_title: &str,
     site_url: &str,
@@ -204,6 +208,8 @@ pub fn build_home_json_ld(site_title: &str, site_description: &str, site_url: &s
     }
 }
 
+// Keep the positional parameters of this public API compatible with existing callers.
+#[allow(clippy::too_many_arguments)]
 pub fn build_post_json_ld(
     site_title: &str,
     site_url: &str,
@@ -227,6 +233,8 @@ pub fn build_post_json_ld(
     )
 }
 
+// Keep the positional parameters of this public API compatible with existing callers.
+#[allow(clippy::too_many_arguments)]
 pub fn build_post_json_ld_with_content_type(
     site_title: &str,
     site_url: &str,

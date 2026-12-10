@@ -142,8 +142,7 @@ mod tests {
         assert!(size > 0);
 
         // 验证备份文件存在
-        let backend =
-            crate::infra::backup::LocalBackupStorage::new(state.backup_dir.clone());
+        let backend = crate::infra::backup::LocalBackupStorage::new(state.backup_dir.clone());
         let bytes = backend
             .read(backup_id, "backup.zip")
             .await
@@ -165,8 +164,7 @@ mod tests {
         let backup_id = result["id"].as_str().expect("Missing backup id");
 
         // 读取备份内容
-        let backend =
-            crate::infra::backup::LocalBackupStorage::new(state.backup_dir.clone());
+        let backend = crate::infra::backup::LocalBackupStorage::new(state.backup_dir.clone());
         let bytes = backend.read(backup_id, "backup.zip").await.unwrap();
 
         // 验证 ZIP 包含数据库文件
@@ -256,8 +254,7 @@ mod tests {
         assert_eq!(modified, "Modified Title");
 
         // 4. 读取备份并恢复
-        let backend =
-            crate::infra::backup::LocalBackupStorage::new(state.backup_dir.clone());
+        let backend = crate::infra::backup::LocalBackupStorage::new(state.backup_dir.clone());
         let backup_bytes = backend.read(&backup_id, "backup.zip").await.unwrap();
 
         // 关闭连接池，释放数据库锁
@@ -331,8 +328,7 @@ mod tests {
         let backup_id = result["id"].as_str().unwrap().to_string();
 
         // 验证文件存在
-        let backend =
-            crate::infra::backup::LocalBackupStorage::new(state.backup_dir.clone());
+        let backend = crate::infra::backup::LocalBackupStorage::new(state.backup_dir.clone());
         assert!(backend.read(&backup_id, "backup.zip").await.is_ok());
 
         // 删除备份
@@ -360,8 +356,7 @@ mod tests {
             "../../sensitive_data.db",
         ];
 
-        let backend =
-            crate::infra::backup::LocalBackupStorage::new(state.backup_dir.clone());
+        let backend = crate::infra::backup::LocalBackupStorage::new(state.backup_dir.clone());
 
         for id in malicious_ids {
             // 尝试读取恶意路径
@@ -385,8 +380,7 @@ mod tests {
         let expected_hash = result["manifest_hash"].as_str().unwrap();
 
         // 读取备份并验证 manifest
-        let backend =
-            crate::infra::backup::LocalBackupStorage::new(state.backup_dir.clone());
+        let backend = crate::infra::backup::LocalBackupStorage::new(state.backup_dir.clone());
         let bytes = backend.read(backup_id, "backup.zip").await.unwrap();
 
         let reader = std::io::Cursor::new(&bytes);
@@ -424,8 +418,7 @@ mod tests {
         let backup_id = result["id"].as_str().unwrap();
 
         // 读取备份
-        let backend =
-            crate::infra::backup::LocalBackupStorage::new(state.backup_dir.clone());
+        let backend = crate::infra::backup::LocalBackupStorage::new(state.backup_dir.clone());
         let mut bytes = backend.read(backup_id, "backup.zip").await.unwrap();
 
         // 篡改数据（改变最后一个字节）
@@ -507,8 +500,7 @@ mod tests {
             .await
             .unwrap();
 
-        let backend =
-            crate::infra::backup::LocalBackupStorage::new(state.backup_dir.clone());
+        let backend = crate::infra::backup::LocalBackupStorage::new(state.backup_dir.clone());
         assert!(backend.read(&backup_id1, "backup.zip").await.is_err());
         assert!(backend.read(&backup_id2, "backup.zip").await.is_ok());
     }
@@ -527,8 +519,7 @@ mod tests {
             .expect("Failed to create backup");
         let backup_id = result["id"].as_str().unwrap();
 
-        let backend =
-            crate::infra::backup::LocalBackupStorage::new(state.backup_dir.clone());
+        let backend = crate::infra::backup::LocalBackupStorage::new(state.backup_dir.clone());
         let original_bytes = backend.read(backup_id, "backup.zip").await.unwrap();
 
         // 2. 提取有效条目（DB + manifest）
@@ -650,8 +641,7 @@ mod tests {
             .unwrap();
         let backup_id = result["id"].as_str().unwrap();
 
-        let backend =
-            crate::infra::backup::LocalBackupStorage::new(state.backup_dir.clone());
+        let backend = crate::infra::backup::LocalBackupStorage::new(state.backup_dir.clone());
         let original_bytes = backend.read(backup_id, "backup.zip").await.unwrap();
 
         // 提取有效条目
@@ -739,7 +729,11 @@ mod tests {
         let (utc_hour, utc_minute) = service::local_time_to_utc_for_cron(1, 30, tz);
         // 只验证返回值合理（0-23）
         assert!(utc_hour <= 23, "utc_hour should be 0-23, got {}", utc_hour);
-        assert!(utc_minute <= 59, "utc_minute should be 0-59, got {}", utc_minute);
+        assert!(
+            utc_minute <= 59,
+            "utc_minute should be 0-59, got {}",
+            utc_minute
+        );
     }
 
     #[test]
@@ -752,6 +746,10 @@ mod tests {
         let (utc_hour, utc_minute) = service::local_time_to_utc_for_cron(2, 30, tz);
         // 只验证返回值合理
         assert!(utc_hour <= 23, "utc_hour should be 0-23, got {}", utc_hour);
-        assert!(utc_minute <= 59, "utc_minute should be 0-59, got {}", utc_minute);
+        assert!(
+            utc_minute <= 59,
+            "utc_minute should be 0-59, got {}",
+            utc_minute
+        );
     }
 }

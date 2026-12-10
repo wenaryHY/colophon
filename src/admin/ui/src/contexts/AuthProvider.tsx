@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { apiData, setAccessToken, clearAccessToken, setOnAuthExpired, API_PREFIX } from '../lib/api';
 import type { CurrentUser } from '../types';
 import { useI18n } from '../i18n';
@@ -6,30 +6,13 @@ import { saveLanguage } from '../i18n/detector';
 import { useToast } from './ToastContext';
 import { clearAllDrafts } from '../hooks/useAutoSaveDraft';
 
-interface RegisterData {
-  username: string;
-  email: string;
-  password: string;
-  display_name?: string;
-  turnstile_token?: string | null;
-}
+import { AuthContext, type AuthContextValue, type RegisterData } from './AuthContext';
 
 /** 登录/注册响应中返回的用户摘要（id/username/role），完整用户信息通过 refreshUser() 获取 */
 interface LoginResponse {
   user: { id: string; username: string; role: string };
   access_token: string;
 }
-
-interface AuthContextValue {
-  user: CurrentUser | null;
-  login: (login: string, password: string, rememberMe?: boolean, turnstileToken?: string | null) => Promise<{ success: boolean; message?: string }>;
-  register: (data: RegisterData) => Promise<{ success: boolean; message?: string }>;
-  logout: () => Promise<void>;
-  refreshUser: () => Promise<void>;
-  isLoading: boolean;
-}
-
-const AuthContext = createContext<AuthContextValue | null>(null);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<CurrentUser | null>(null);
@@ -148,10 +131,3 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
-
-export function useAuth() {
-  const ctx = useContext(AuthContext);
-  if (!ctx) throw new Error('useAuth must be used within AuthProvider');
-  return ctx;
-}
-

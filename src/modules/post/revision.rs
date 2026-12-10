@@ -68,13 +68,10 @@ impl Revision {
 /// 读取配置的保留上限；`0` 表示不限制，解析失败时回退到默认值。
 pub async fn resolve_max_revisions(pool: &SqlitePool) -> i64 {
     let fallback = DEFAULT_MAX_REVISIONS.to_string();
-    let raw = crate::modules::setting::repository::get_string(
-        pool,
-        SETTING_KEY_MAX_REVISIONS,
-        &fallback,
-    )
-    .await
-    .unwrap_or(fallback);
+    let raw =
+        crate::modules::setting::repository::get_string(pool, SETTING_KEY_MAX_REVISIONS, &fallback)
+            .await
+            .unwrap_or(fallback);
     raw.trim().parse::<i64>().unwrap_or(DEFAULT_MAX_REVISIONS)
 }
 
@@ -94,10 +91,7 @@ pub async fn record_revision_if_content_changed(
 }
 
 /// 列出某文章的修订历史（按时间倒序，不含正文全文）
-pub async fn list_revisions(
-    pool: &SqlitePool,
-    post_id: &str,
-) -> AppResult<Vec<RevisionSummary>> {
+pub async fn list_revisions(pool: &SqlitePool, post_id: &str) -> AppResult<Vec<RevisionSummary>> {
     let revisions = repository::list_revisions(pool, post_id).await?;
     Ok(revisions.iter().map(Revision::to_summary).collect())
 }

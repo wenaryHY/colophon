@@ -159,9 +159,10 @@ mod tests {
 
     #[test]
     fn search_query_parses_full_query_string() {
-        let q: SearchQuery =
-            serde_urlencoded::from_str("keyword=rust&category_id=cat1&tag_id=tag1&page=1&page_size=10")
-                .unwrap();
+        let q: SearchQuery = serde_urlencoded::from_str(
+            "keyword=rust&category_id=cat1&tag_id=tag1&page=1&page_size=10",
+        )
+        .unwrap();
         assert_eq!(q.keyword, "rust");
         assert_eq!(q.category_id.as_deref(), Some("cat1"));
         assert_eq!(q.tag_id.as_deref(), Some("tag1"));
@@ -172,8 +173,7 @@ mod tests {
     #[test]
     fn search_query_requires_keyword() {
         // keyword 是必填字段，缺失应反序列化失败
-        let result: Result<SearchQuery, _> =
-            serde_urlencoded::from_str("page=1&page_size=10");
+        let result: Result<SearchQuery, _> = serde_urlencoded::from_str("page=1&page_size=10");
         assert!(result.is_err());
     }
 

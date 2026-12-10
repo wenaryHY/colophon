@@ -77,14 +77,8 @@ fn map_type(field_type: &str, required: bool) -> (&'static str, &'static str) {
             }
         }
         "timestamp" => ("String", "TEXT NOT NULL DEFAULT (datetime('now'))"),
-        "relation" => {
-            // relation 始终是 Option，即使 required = true
-            if required {
-                ("Option<String>", "TEXT")
-            } else {
-                ("Option<String>", "TEXT")
-            }
-        }
+        // Relations remain optional for required fields as well.
+        "relation" => ("Option<String>", "TEXT"),
         // 未知类型保守处理为 String
         unknown => {
             tracing::warn!(

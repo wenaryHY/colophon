@@ -38,7 +38,7 @@ pub fn parse_schema_dir(dir: &Path) -> Result<Vec<TemplateContext>> {
     let entries: Vec<_> = std::fs::read_dir(dir)
         .with_context(|| format!("无法读取目录: {}", dir.display()))?
         .filter_map(|e| e.ok())
-        .filter(|e| e.path().extension().map_or(false, |ext| ext == "toml"))
+        .filter(|e| e.path().extension().is_some_and(|ext| ext == "toml"))
         .collect();
 
     for entry in entries {

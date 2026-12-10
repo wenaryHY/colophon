@@ -97,9 +97,9 @@ export default function Dashboard() {
     return () => window.removeEventListener('colophon:ws_reconnected', handler);
   }, []);
 
-  const posts = postsPayload?.items ?? [];
+  const posts = useMemo(() => postsPayload?.items ?? [], [postsPayload]);
   const commentsTotal = commentsPayload?.pagination.total ?? 0;
-  const catList = categories ?? [];
+  const catList = useMemo(() => categories ?? [], [categories]);
 
   const publishedCount = useMemo(
     () => posts.filter((p) => p.status === 'published').length,

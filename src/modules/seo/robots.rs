@@ -6,10 +6,9 @@ use crate::{modules::setting::repository as setting_repository, state::AppState}
 
 /// Handler for GET /robots.txt
 pub async fn serve_robots(State(state): State<Arc<AppState>>) -> impl IntoResponse {
-    let site_url = match setting_repository::get_string(&state.pool, "site_url", "").await {
-        Ok(url) => url,
-        Err(_) => String::new(),
-    };
+    let site_url = setting_repository::get_string(&state.pool, "site_url", "")
+        .await
+        .unwrap_or_default();
 
     let robots_content = if site_url.is_empty() {
         String::from("User-agent: *\nDisallow: /admin\nDisallow: /api\n")

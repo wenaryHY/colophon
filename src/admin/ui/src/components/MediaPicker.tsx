@@ -89,7 +89,7 @@ export function MediaPicker({ open, onClose }: Props) {
     const markdown = isImage
       ? `\n![${item.original_name}](${originalUrl})\n`
       : `\n[${item.original_name}](${originalUrl})\n`;
-    const fn = (window as any).colophonInsertMarkdown;
+    const fn = window.colophonInsertMarkdown;
     if (fn) fn(markdown);
     else navigator.clipboard.writeText(markdown);
     onClose();

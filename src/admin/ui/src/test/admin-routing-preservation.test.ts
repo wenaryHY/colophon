@@ -114,7 +114,7 @@ describe('Preservation: Existing Admin Functionality', () => {
     requiredRoutes.forEach(route => {
       // Check that the route key exists in pageToRoute mapping
       const routeKey = route === 'media-categories' ? "'media-categories'" : route
-      const pattern = new RegExp(`${routeKey}:\\s*['"]\/`)
+      const pattern = new RegExp(`${routeKey}:\\s*['"]/`)
       expect(appContent).toMatch(pattern)
     })
   })
@@ -263,7 +263,7 @@ describe('Preservation: Existing Admin Functionality', () => {
           // Property 2: Route must be in pageToRoute mapping
           // With basename="/admin", routes are relative (e.g., '/posts' not '/admin/posts')
           const mappingKey = route === 'media-categories' ? "'media-categories'" : route
-          const mappingPattern = new RegExp(`${mappingKey}:\\s*['"]\/${route}['"]`)
+          const mappingPattern = new RegExp(`${mappingKey}:\\s*['"]/${route}['"]`)
           expect(appContent).toMatch(mappingPattern)
           
           // Property 3: Route must be handled in getActivePage function

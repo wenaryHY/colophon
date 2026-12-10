@@ -404,7 +404,7 @@ pub async fn render_custom_page(
             let env = crate::modules::theme::engine::build_template_engine(
                 &ctx,
                 &state.theme_dir,
-                &*plugin_guard,
+                &plugin_guard,
                 &state.template_env_cache,
                 &state.asset_manifest,
                 Some(&current_lang),

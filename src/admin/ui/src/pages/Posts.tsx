@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { useQuery, useMutation } from '@tanstack/react-query';
 import { apiData, API_PREFIX, paginationPages, getQueryClient } from '../lib/api';
 import { esc } from '../lib/utils';
-import { SlotRenderer } from '../lib/slots';
+import { SlotRenderer } from '../components/SlotRenderer';
 import type { AdminPost, Category, PaginatedResponse, Setting } from '../types';
 import { PageHeader } from '../components/PageHeader';
 import { Card } from '../components/Card';
@@ -150,7 +150,7 @@ export default function Posts() {
     return () => window.removeEventListener('colophon:ws_reconnected', handler);
   }, [refetchPosts, refetchMeta]);
 
-  const posts = postsPayload?.items ?? [];
+  const posts = useMemo(() => postsPayload?.items ?? [], [postsPayload]);
   const total = postsPayload?.pagination.total ?? 0;
   const pages = postsPayload ? paginationPages(postsPayload) : 1;
   const categories = metaData?.categories ?? [];

@@ -5,13 +5,13 @@
 //!   2. 通知 axum 停止接受新连接，等待 drain —— lib.rs
 //!   3. drain 超时兜底 —— lib.rs
 //!   4. 调用本模块的 run_shutdown_sequence() 执行清理 —— 以下步骤在本模块：
-//!     a. cancel 全局 token，通知所有后台任务
-//!     b. 停止备份调度器（shutdown）
-//!     c. 等待 WebP worker 排空
-//!     d. 停止垃圾清理调度器（CancelToken 优雅退出 + abort 兜底）
-//!     e. 停止文件监听器（CancelToken 优雅退出 + abort 兜底）
-//!     f. 关闭所有插件（逐个超时保护）
-//!     g. 关闭数据库连接池
+//!      - cancel 全局 token，通知所有后台任务
+//!      - 停止备份调度器（shutdown）
+//!      - 等待 WebP worker 排空
+//!      - 停止垃圾清理调度器（CancelToken 优雅退出 + abort 兜底）
+//!      - 停止文件监听器（CancelToken 优雅退出 + abort 兜底）
+//!      - 关闭所有插件（逐个超时保护）
+//!      - 关闭数据库连接池
 
 use crate::state::AppState;
 use std::sync::Arc;

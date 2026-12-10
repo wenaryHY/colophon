@@ -93,8 +93,8 @@ impl McpHandler {
 
         let result = self.registry.invoke(name, arguments, ctx).await?;
         // CallToolResult(含 content + isError)整体序列化为 McpResponse.result
-        let result_json = serde_json::to_value(&result)
-            .map_err(|_| McpProtocolError::InternalError)?;
+        let result_json =
+            serde_json::to_value(&result).map_err(|_| McpProtocolError::InternalError)?;
         Ok(result_json)
     }
 }
@@ -189,8 +189,20 @@ mod tests {
         let resp = handler.dispatch(req, &readwrite_ctx()).await;
         assert!(resp.result.is_some());
         let result = resp.result.unwrap();
-        assert_eq!(result.get("protocolVersion").unwrap().as_str().unwrap(), "2025-03-26");
-        assert_eq!(result.get("serverInfo").unwrap().get("name").unwrap().as_str().unwrap(), "colophon");
+        assert_eq!(
+            result.get("protocolVersion").unwrap().as_str().unwrap(),
+            "2025-03-26"
+        );
+        assert_eq!(
+            result
+                .get("serverInfo")
+                .unwrap()
+                .get("name")
+                .unwrap()
+                .as_str()
+                .unwrap(),
+            "colophon"
+        );
     }
 
     #[tokio::test]
@@ -260,7 +272,10 @@ mod tests {
             params: Some(serde_json::json!({"name": "get_post", "arguments": {"id": "abc"}})),
         };
         let resp = handler.dispatch(req, &readwrite_ctx()).await;
-        assert!(resp.result.is_some(), "business error should be in result, not error");
+        assert!(
+            resp.result.is_some(),
+            "business error should be in result, not error"
+        );
         let result = resp.result.unwrap();
         assert_eq!(result.get("isError").unwrap().as_bool().unwrap(), true);
     }

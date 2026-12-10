@@ -90,7 +90,11 @@ mod revision_tests {
 
         let before = snapshot("原始标题", "原始正文", "<p>原始正文</p>");
         revision::record_revision_if_content_changed(
-            &pool, &post_id, &before, "新正文", &author_id,
+            &pool,
+            &post_id,
+            &before,
+            "新正文",
+            &author_id,
         )
         .await
         .expect("record revision");
@@ -121,7 +125,11 @@ mod revision_tests {
 
         let before = snapshot("原始标题", "原始正文", "<p>原始正文</p>");
         revision::record_revision_if_content_changed(
-            &pool, &post_id, &before, "原始正文", &author_id,
+            &pool,
+            &post_id,
+            &before,
+            "原始正文",
+            &author_id,
         )
         .await
         .expect("record revision");
@@ -143,12 +151,20 @@ mod revision_tests {
         // 记录「原始正文」为修订，然后把文章改成「新正文」
         let before = snapshot("原始标题", "原始正文", "<p>原始正文</p>");
         revision::record_revision_if_content_changed(
-            &pool, &post_id, &before, "新正文", &author_id,
+            &pool,
+            &post_id,
+            &before,
+            "新正文",
+            &author_id,
         )
         .await
         .expect("record revision");
         revision::repository::update_post_content(
-            &pool, &post_id, "新标题", "新正文", "<p>新正文</p>",
+            &pool,
+            &post_id,
+            "新标题",
+            "新正文",
+            "<p>新正文</p>",
         )
         .await
         .expect("update content");
@@ -188,7 +204,11 @@ mod revision_tests {
         for i in 0..5 {
             let before = snapshot("标题", &format!("正文 {}", i), "<p>x</p>");
             revision::record_revision_if_content_changed(
-                &pool, &post_id, &before, "变化后的正文", &author_id,
+                &pool,
+                &post_id,
+                &before,
+                "变化后的正文",
+                &author_id,
             )
             .await
             .expect("record revision");
@@ -213,7 +233,11 @@ mod revision_tests {
         for i in 0..4 {
             let before = snapshot("标题", &format!("正文 {}", i), "<p>x</p>");
             revision::record_revision_if_content_changed(
-                &pool, &post_id, &before, "变化后的正文", &author_id,
+                &pool,
+                &post_id,
+                &before,
+                "变化后的正文",
+                &author_id,
             )
             .await
             .expect("record revision");

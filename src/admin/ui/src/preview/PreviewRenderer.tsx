@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useEffectEvent, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { usePreview, SESSION_STORAGE_KEY_FOR_PREVIEW_PARAMETERS_PASSED_TO_NEW_TAB } from './PreviewContext';
 import { Modal } from '../components/Modal';
@@ -61,12 +61,15 @@ function usePreviewFetch(
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const { content, content_type } = params ?? {};
+  const { theme_slug, theme_config } = themeParams ?? {};
+
   useEffect(() => {
     // 根据 mode 判断是否有有效参数
     const hasValidParams =
       mode === 'content'
-        ? !!(params && params.content)
-        : !!(themeParams && themeParams.theme_slug);
+        ? !!content
+        : !!theme_slug;
 
     if (!hasValidParams) {
       setHtml('');
@@ -86,19 +89,19 @@ function usePreviewFetch(
         const formData = new URLSearchParams();
         let endpoint: string;
 
-        if (mode === 'content' && params) {
-          formData.append('content', params.content);
-          formData.append('content_type', params.content_type);
+        if (mode === 'content' && content !== undefined && content_type !== undefined) {
+          formData.append('content', content);
+          formData.append('content_type', content_type);
           endpoint = '/api/v1/preview/content';
-        } else if (mode === 'theme' && themeParams) {
+        } else if (mode === 'theme' && theme_slug !== undefined) {
           // 始终发送 content（后端 preview_theme handler 要求 content 必填）
-          if (params) {
-            formData.append('content', params.content);
-            formData.append('content_type', params.content_type);
+          if (content !== undefined && content_type !== undefined) {
+            formData.append('content', content);
+            formData.append('content_type', content_type);
           }
-          formData.append('theme_slug', themeParams.theme_slug);
-          if (themeParams.theme_config) {
-            formData.append('theme_config', themeParams.theme_config);
+          formData.append('theme_slug', theme_slug);
+          if (theme_config) {
+            formData.append('theme_config', theme_config);
           }
           endpoint = '/api/v1/preview/theme';
         } else {
@@ -132,10 +135,10 @@ function usePreviewFetch(
     };
   }, [
     mode,
-    params?.content,
-    params?.content_type,
-    themeParams?.theme_slug,
-    themeParams?.theme_config,
+    content,
+    content_type,
+    theme_slug,
+    theme_config,
     refreshKey,
   ]);
 
@@ -199,17 +202,16 @@ export function PreviewRenderer({
 
   // ==================== new-tab 模式处理 ====================
 
-  const openInNewTabRef = useRef(openInNewTab);
-  openInNewTabRef.current = openInNewTab;
-  const onCloseRef = useRef(onClose);
-  onCloseRef.current = onClose;
+  const openPreviewTab = useEffectEvent(() => {
+    openInNewTab();
+    onClose?.();
+  });
 
   useEffect(() => {
     if (mode !== 'new-tab' || !visible) return;
     // 清理可能残留的旧预览参数，确保新标签页读取到最新数据
     sessionStorage.removeItem(SESSION_STORAGE_KEY_FOR_PREVIEW_PARAMETERS_PASSED_TO_NEW_TAB);
-    openInNewTabRef.current();
-    onCloseRef.current?.();
+    openPreviewTab();
   }, [mode, visible]);
 
   // ==================== 渲染逻辑 ====================

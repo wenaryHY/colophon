@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useAuth } from '../contexts/AuthContext';
 import { useI18n } from '../i18n';
 import { useSlots } from '../lib/slots';
-import { useTheme } from '../themes/ThemeProvider';
+import { useTheme } from '../themes/ThemeContext';
 import {
   IconFileText, IconFolderOpen, IconTag, IconMessageSquare,
   IconUpload, IconSettings, IconUser, IconLogOut, IconPalette,

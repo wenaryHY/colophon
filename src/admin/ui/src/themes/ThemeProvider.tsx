@@ -1,20 +1,9 @@
 import {
-  createContext, useContext, useState, useCallback, useMemo, useEffect,
-  type ReactNode, type CSSProperties,
+  useState, useCallback, useMemo, useEffect,
+  type ReactNode,
 } from 'react';
 
-export type ThemeMode = 'light' | 'dark';
-
-interface ThemeContextValue {
-  /** 当前实际生效的主题（已解析系统偏好） */
-  theme: ThemeMode;
-  /** 手动切换主题（持久化到 localStorage，此后不再跟随系统） */
-  toggleTheme: () => void;
-  /** 显式设置主题 */
-  setTheme: (mode: ThemeMode) => void;
-}
-
-const ThemeContext = createContext<ThemeContextValue | null>(null);
+import { ThemeContext, type ThemeMode } from './ThemeContext';
 
 const STORAGE_KEY = 'colophon-admin-theme';
 
@@ -46,14 +35,11 @@ function applyThemeClass(theme: ThemeMode) {
 }
 
 export function ThemeProvider({ children }: { children: ReactNode }) {
-  const [theme, setThemeState] = useState<ThemeMode>(() => applyAndGet());
-
-  // 自定义 Hook 内联初始化 + 副作用
-  function applyAndGet(): ThemeMode {
+  const [theme, setThemeState] = useState<ThemeMode>(() => {
     const resolved = resolveTheme(readStoredTheme());
     if (typeof document !== 'undefined') applyThemeClass(resolved);
     return resolved;
-  }
+  });
 
   const setTheme = useCallback((mode: ThemeMode) => {
     try {
@@ -100,24 +86,3 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
 
   return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;
 }
-
-export function useTheme(): ThemeContextValue {
-  const ctx = useContext(ThemeContext);
-  if (!ctx) throw new Error('useTheme must be used within ThemeProvider');
-  return ctx;
-}
-
-/** 供主题切换按钮等复用的样式工具 */
-export const themeToggleStyle = (): CSSProperties => ({
-  width: '32px',
-  height: '32px',
-  borderRadius: 'var(--radius-md)',
-  border: 'none',
-  background: 'transparent',
-  color: 'var(--md-on-surface-variant)',
-  display: 'inline-flex',
-  alignItems: 'center',
-  justifyContent: 'center',
-  cursor: 'pointer',
-  transition: 'background var(--transition-fast), color var(--transition-fast)',
-});

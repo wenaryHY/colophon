@@ -20,4 +20,10 @@ export default defineConfig([
       globals: globals.browser,
     },
   },
+  {
+    files: ['src/components/Icons.tsx'],
+    rules: {
+      'react-refresh/only-export-components': ['error', { extraHOCs: ['icon'] }],
+    },
+  },
 ])

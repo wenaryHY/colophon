@@ -71,12 +71,7 @@ pub async fn notify_pending_comment(
     send(config, to, &subject, &body).await
 }
 
-fn build_message(
-    config: &MailConfig,
-    to: &str,
-    subject: &str,
-    body: &str,
-) -> AppResult<Message> {
+fn build_message(config: &MailConfig, to: &str, subject: &str, body: &str) -> AppResult<Message> {
     let from = build_mailbox(&config.from_address, &config.from_name)?;
     let recipient = build_mailbox(to, "")?;
     Message::builder()
@@ -107,8 +102,7 @@ fn build_transport(config: &MailConfig) -> AppResult<AsyncSmtpTransport<Tokio1Ex
             .map_err(map_transport_error)?
             .port(config.port),
         // 不加密：仅限本机或内网可信 SMTP
-        "none" => AsyncSmtpTransport::<Tokio1Executor>::builder_dangerous(host)
-            .port(config.port),
+        "none" => AsyncSmtpTransport::<Tokio1Executor>::builder_dangerous(host).port(config.port),
         // 默认 STARTTLS：端口通常 587
         _ => AsyncSmtpTransport::<Tokio1Executor>::starttls_relay(host)
             .map_err(map_transport_error)?

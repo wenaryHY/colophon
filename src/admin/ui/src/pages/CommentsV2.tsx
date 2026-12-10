@@ -81,7 +81,7 @@ export default function CommentsV2() {
     },
   });
 
-  const items = payload?.items ?? [];
+  const items = useMemo(() => payload?.items ?? [], [payload]);
   const total = payload?.pagination.total ?? 0;
   const pages = payload ? paginationPages(payload) : 1;
 

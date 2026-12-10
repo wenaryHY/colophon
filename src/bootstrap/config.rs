@@ -408,7 +408,10 @@ mod tests {
         std::env::remove_var("COLOPHON__MCP__ALLOWED_ORIGINS");
         let config = AppConfig::load().expect("failed to load config");
         assert!(!config.mcp.enabled, "mcp.enabled should default to false");
-        assert!(config.mcp.allowed_origins.is_empty(), "mcp.allowed_origins should default to empty");
+        assert!(
+            config.mcp.allowed_origins.is_empty(),
+            "mcp.allowed_origins should default to empty"
+        );
     }
 
     /// MCP config 应能通过环境变量启用
@@ -417,7 +420,10 @@ mod tests {
     fn mcp_config_enabled_via_env() {
         std::env::set_var("COLOPHON__MCP__ENABLED", "true");
         let config = AppConfig::load().expect("failed to load config");
-        assert!(config.mcp.enabled, "mcp.enabled should be settable via env var");
+        assert!(
+            config.mcp.enabled,
+            "mcp.enabled should be settable via env var"
+        );
         // 清理
         std::env::remove_var("COLOPHON__MCP__ENABLED");
     }

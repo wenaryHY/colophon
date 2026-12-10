@@ -1,15 +1,7 @@
-import { createContext, useContext, useState, useCallback, type ReactNode } from 'react';
+import { useState, useCallback, type ReactNode } from 'react';
 import { IconCheckCircle, IconXCircle, IconAlertCircle } from '../components/Icons';
 
-interface Toast {
-  id: number;
-  message: string;
-  type: 'success' | 'error' | 'info';
-}
-
-const ToastContext = createContext<{
-  toast: (message: string, type?: Toast['type']) => void;
-} | null>(null);
+import { ToastContext, type Toast } from './ToastContext';
 
 let nextId = 0;
 
@@ -103,10 +95,4 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       </div>
     </ToastContext.Provider>
   );
-}
-
-export function useToast() {
-  const ctx = useContext(ToastContext);
-  if (!ctx) throw new Error('useToast must be used within ToastProvider');
-  return ctx.toast;
 }
