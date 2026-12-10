@@ -2,7 +2,7 @@ use std::sync::Arc;
 
 use crate::{
     shared::{
-        auth::{hash_password, verify_password, AuthUser},
+        auth::{AuthUser, hash_password, verify_password},
         error::{AppError, AppResult},
     },
     state::AppState,

@@ -91,7 +91,9 @@ async fn validate_sqlite_image_bytes(state: &AppState, db_bytes: &[u8]) -> AppRe
     let mut conn = state.pool.acquire().await?;
 
     let validation_result = async {
-        sqlx::query(&attach_sql).execute(&mut *conn).await?;
+        sqlx::query(sqlx::AssertSqlSafe(attach_sql.as_str()))
+            .execute(&mut *conn)
+            .await?;
         let check_result: String = sqlx::query_scalar("PRAGMA check_db.integrity_check")
             .fetch_one(&mut *conn)
             .await?;
@@ -124,7 +126,9 @@ async fn table_names(conn: &mut SqliteConnection, schema: &str) -> AppResult<Vec
          WHERE type = 'table' AND name NOT LIKE 'sqlite_%'",
         quote_sqlite_literal(schema)
     );
-    let rows = sqlx::query(&sql).fetch_all(conn).await?;
+    let rows = sqlx::query(sqlx::AssertSqlSafe(sql.as_str()))
+        .fetch_all(conn)
+        .await?;
     let mut out = Vec::with_capacity(rows.len());
     for row in rows {
         out.push(row.try_get::<String, _>("name")?);
@@ -147,7 +151,9 @@ async fn table_columns(
         schema,
         quote_sqlite_literal(table)
     );
-    let rows = sqlx::query(&sql).fetch_all(conn).await?;
+    let rows = sqlx::query(sqlx::AssertSqlSafe(sql.as_str()))
+        .fetch_all(conn)
+        .await?;
     let mut cols = Vec::with_capacity(rows.len());
     for row in rows {
         cols.push(row.try_get::<String, _>("name")?);
@@ -223,7 +229,9 @@ async fn merge_upsert_table(
         pk = pk,
         assignments = assignment_list
     );
-    sqlx::query(&sql).execute(conn).await?;
+    sqlx::query(sqlx::AssertSqlSafe(sql.as_str()))
+        .execute(conn)
+        .await?;
     Ok(())
 }
 

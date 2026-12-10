@@ -23,16 +23,18 @@ struct SessionCookie {
 /// 注意：此测试需要使用 --features test-mode 编译，以绕过 SSRF 检查
 /// 运行方式：cargo test --test webhook_integration_test --features test-mode
 async fn start_server_and_wait_ready(port: u16) -> reqwest::Client {
-    std::env::set_var("COLOPHON__DATABASE__URL", "sqlite::memory:");
-    std::env::set_var("COLOPHON__SERVER__PORT", port.to_string());
-    std::env::set_var(
-        "COLOPHON__STORAGE__UPLOAD_DIR",
-        "target_tmp_test_webhook_uploads",
-    );
-    std::env::set_var(
-        "COLOPHON__THEME__THEME_DIR",
-        "target_tmp_test_webhook_themes",
-    );
+    unsafe {
+        std::env::set_var("COLOPHON__DATABASE__URL", "sqlite::memory:");
+        std::env::set_var("COLOPHON__SERVER__PORT", port.to_string());
+        std::env::set_var(
+            "COLOPHON__STORAGE__UPLOAD_DIR",
+            "target_tmp_test_webhook_uploads",
+        );
+        std::env::set_var(
+            "COLOPHON__THEME__THEME_DIR",
+            "target_tmp_test_webhook_themes",
+        );
+    }
 
     tokio::spawn(async {
         if let Err(e) = serve().await {

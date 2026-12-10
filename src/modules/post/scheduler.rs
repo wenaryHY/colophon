@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use tokio::time::{interval, Duration};
+use tokio::time::{Duration, interval};
 use tokio_util::sync::CancellationToken;
 
 use crate::state::AppState;

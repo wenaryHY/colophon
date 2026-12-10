@@ -5,7 +5,7 @@ use std::time::Instant;
 
 use minijinja::Environment;
 use sqlx::SqlitePool;
-use tokio::sync::{broadcast, Mutex, RwLock};
+use tokio::sync::{Mutex, RwLock, broadcast};
 use tokio_util::sync::CancellationToken;
 
 use tokio_cron_scheduler::JobScheduler;

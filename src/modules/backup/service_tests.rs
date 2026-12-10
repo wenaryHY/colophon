@@ -4,7 +4,7 @@ mod tests {
     use std::io::Read;
     use std::io::Write;
     use std::sync::Arc;
-    use tokio::sync::{broadcast, RwLock};
+    use tokio::sync::{RwLock, broadcast};
 
     use tokio_util::sync::CancellationToken;
 

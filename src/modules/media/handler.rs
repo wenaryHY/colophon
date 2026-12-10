@@ -1,10 +1,10 @@
 use std::sync::Arc;
 
 use axum::{
+    Json,
     body::Body,
     extract::{Path, Query, State},
     http::header,
-    Json,
 };
 use multer::Multipart;
 
@@ -18,13 +18,13 @@ use crate::{
 };
 
 use super::{
-    category,
+    MediaCategory, category,
     domain::MediaItem,
     dto::{
         CreateMediaCategoryRequest, MediaQuery, RenameMediaRequest, UpdateCategoryRequest,
         UpdateMediaCategoryCrudRequest,
     },
-    service, MediaCategory,
+    service,
 };
 
 type UploadResponse = ApiResponse<MediaItem>;

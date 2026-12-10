@@ -1,8 +1,8 @@
 use crate::modules::category::domain::Category;
 use crate::modules::post::domain::PublicPostSummary;
 use crate::modules::tag::domain::Tag;
-use crate::modules::theme::provider::TemplateDataProvider;
 use crate::modules::theme::ThemeConfig;
+use crate::modules::theme::provider::TemplateDataProvider;
 use crate::shared::error::AppResult;
 use crate::state::AppState;
 use std::sync::Arc;

@@ -355,7 +355,7 @@ mod crud_tests {
         assert_eq!(updated.content_md, "# Updated Content");
         assert_eq!(updated.slug, "original-slug"); // slug 不变
         assert_eq!(updated.created_at, original.created_at); // created_at 不变
-                                                             // updated_at 在 SQLite 中通过 datetime('now') 自动更新，但测试速度太快可能在同一秒内
+        // updated_at 在 SQLite 中通过 datetime('now') 自动更新，但测试速度太快可能在同一秒内
     }
 
     #[tokio::test]

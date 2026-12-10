@@ -268,14 +268,13 @@ fn validate_register_request(body: &RegisterRequest) -> AppResult<()> {
     }
 
     // M-6 / N-4: 密码复杂度要求 — 复用 shared 模块的统一校验
-    crate::shared::auth::validate_password_complexity(&body.password).map_err(|e| {
+    crate::shared::auth::validate_password_complexity(&body.password).inspect_err(|_e| {
         tracing::warn!(
             module = "auth",
             event = "register_weak_password_complexity",
             username = %body.username,
             "registration rejected: password lacks required character classes"
         );
-        e
     })?;
 
     Ok(())

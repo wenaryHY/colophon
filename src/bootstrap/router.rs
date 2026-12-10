@@ -1,17 +1,17 @@
 use std::sync::Arc;
 
 use axum::{
+    Router,
     body::Body,
     extract::{Extension, Path, Request, State},
-    http::{header, request::Parts as RequestParts, HeaderMap, HeaderValue, Method, StatusCode},
+    http::{HeaderMap, HeaderValue, Method, StatusCode, header, request::Parts as RequestParts},
     middleware::{self, Next},
     response::{IntoResponse, Redirect, Response},
     routing::{delete, get, patch, post},
-    Router,
 };
 use axum_governor::GovernorConfigBuilder as AxumGovernorConfigBuilder;
 use axum_governor::GovernorLayer as AxumGovernorLayer;
-use axum_governor::{nz, Quota};
+use axum_governor::{Quota, nz};
 use tower::ServiceBuilder;
 use tower_http::{
     compression::CompressionLayer,

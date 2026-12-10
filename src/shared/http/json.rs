@@ -1,7 +1,7 @@
 use axum::{
+    Json,
     extract::rejection::JsonRejection,
     extract::{FromRequest, Request},
-    Json,
 };
 use serde::de::DeserializeOwned;
 

@@ -580,12 +580,14 @@ mod tests {
                 assert!(details.contains("Column 'old_field' was removed"));
             }
         }
-        assert!(err
-            .to_string()
-            .contains("Detected destructive schema change"));
-        assert!(err
-            .to_string()
-            .contains("SQLite ALTER TABLE does not safely support"));
+        assert!(
+            err.to_string()
+                .contains("Detected destructive schema change")
+        );
+        assert!(
+            err.to_string()
+                .contains("SQLite ALTER TABLE does not safely support")
+        );
     }
 
     #[test]
@@ -666,9 +668,10 @@ mod tests {
 
         let err = diff_collection("games", "games", &current_fields, &lock).unwrap_err();
 
-        assert!(err
-            .to_string()
-            .contains("Detected destructive schema change"));
+        assert!(
+            err.to_string()
+                .contains("Detected destructive schema change")
+        );
     }
 
     // ── 组合场景 ────────────────────────────────────────────────────────────

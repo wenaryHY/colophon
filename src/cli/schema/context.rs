@@ -19,12 +19,11 @@ use tracing;
 /// 如果输入已经是 PascalCase（如 "Category"、"BlogPost"），原样返回。
 fn to_pascal_case(s: &str) -> String {
     // 如果没有下划线且首字母已大写，视为已 PascalCase，原样返回
-    if !s.contains('_') {
-        if let Some(first) = s.chars().next() {
-            if first.is_uppercase() {
-                return s.to_string();
-            }
-        }
+    if !s.contains('_')
+        && let Some(first) = s.chars().next()
+        && first.is_uppercase()
+    {
+        return s.to_string();
     }
 
     s.split('_')

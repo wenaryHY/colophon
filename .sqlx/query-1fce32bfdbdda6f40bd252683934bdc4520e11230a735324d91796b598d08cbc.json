@@ -6,52 +6,112 @@
       {
         "name": "id!",
         "ordinal": 0,
-        "type_info": "Text"
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "backup_schedules",
+            "name": "id"
+          }
+        }
       },
       {
         "name": "enabled!: bool",
         "ordinal": 1,
-        "type_info": "Int64"
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "backup_schedules",
+            "name": "enabled"
+          }
+        }
       },
       {
         "name": "frequency!",
         "ordinal": 2,
-        "type_info": "Text"
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "backup_schedules",
+            "name": "frequency"
+          }
+        }
       },
       {
         "name": "hour!: i32",
         "ordinal": 3,
-        "type_info": "Int64"
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "backup_schedules",
+            "name": "hour"
+          }
+        }
       },
       {
         "name": "minute!: i32",
         "ordinal": 4,
-        "type_info": "Int64"
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "backup_schedules",
+            "name": "minute"
+          }
+        }
       },
       {
         "name": "provider!",
         "ordinal": 5,
-        "type_info": "Text"
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "backup_schedules",
+            "name": "provider"
+          }
+        }
       },
       {
         "name": "last_run_at",
         "ordinal": 6,
-        "type_info": "Text"
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "backup_schedules",
+            "name": "last_run_at"
+          }
+        }
       },
       {
         "name": "next_run_at",
         "ordinal": 7,
-        "type_info": "Text"
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "backup_schedules",
+            "name": "next_run_at"
+          }
+        }
       },
       {
         "name": "created_at!",
         "ordinal": 8,
-        "type_info": "Text"
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "backup_schedules",
+            "name": "created_at"
+          }
+        }
       },
       {
         "name": "updated_at!",
         "ordinal": 9,
-        "type_info": "Text"
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "backup_schedules",
+            "name": "updated_at"
+          }
+        }
       }
     ],
     "parameters": {

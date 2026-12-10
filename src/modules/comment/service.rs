@@ -13,7 +13,7 @@ use crate::{
         auth::AuthUser,
         error::{AppError, AppResult},
         http::require_non_empty,
-        response::{action_json, deleted_json, PaginatedResponse},
+        response::{PaginatedResponse, action_json, deleted_json},
     },
     state::AppState,
     ws::ServerEvent,
@@ -54,7 +54,7 @@ pub async fn create_comment(
     slug: &str,
     body: CreateCommentRequest,
 ) -> AppResult<serde_json::Value> {
-    require_non_empty(&body.content, "comment content").map_err(|e| {
+    require_non_empty(&body.content, "comment content").inspect_err(|_e| {
         tracing::warn!(
             module = "comment",
             event = "create_rejected_empty",
@@ -62,7 +62,6 @@ pub async fn create_comment(
             slug = %slug,
             "comment creation rejected"
         );
-        e
     })?;
 
     let allow_comment = setting_repository::get_bool(&state.pool, "allow_comment", true).await?;
@@ -188,20 +187,20 @@ pub async fn create_comment(
     }
 
     // 直接通过的评论也推送 WS，前台文章页实时显示
-    if status == "approved" {
-        if let Err(e) = state.event_tx.send(ServerEvent::CommentApproved {
+    if status == "approved"
+        && let Err(e) = state.event_tx.send(ServerEvent::CommentApproved {
             id: comment_id.clone(),
             post_id: post.id.clone(),
             author_name: auth.username.clone(),
             content: content.clone(),
             created_at,
-        }) {
-            tracing::warn!(
-                module = "comment",
-                error = %e,
-                "failed to broadcast CommentApproved event"
-            );
-        }
+        })
+    {
+        tracing::warn!(
+            module = "comment",
+            error = %e,
+            "failed to broadcast CommentApproved event"
+        );
     }
 
     // 待审核评论：后台异步通知管理员（不阻塞响应，失败仅记日志）

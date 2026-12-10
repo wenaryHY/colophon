@@ -2,12 +2,12 @@ use std::sync::Arc;
 
 use axum::{
     extract::{FromRef, FromRequestParts, OptionalFromRequestParts},
-    http::{request::Parts, HeaderMap},
+    http::{HeaderMap, request::Parts},
 };
 use axum_extra::{
-    extract::CookieJar,
-    headers::{authorization::Bearer, Authorization},
     TypedHeader,
+    extract::CookieJar,
+    headers::{Authorization, authorization::Bearer},
 };
 use sha2::{Digest, Sha256};
 use std::convert::Infallible;
@@ -136,10 +136,9 @@ where
             .get("X-API-Key")
             .and_then(|v| v.to_str().ok())
             .filter(|s| !s.is_empty())
+            && let Some(auth_user) = authenticate_via_api_key(api_key, &app_state).await?
         {
-            if let Some(auth_user) = authenticate_via_api_key(api_key, &app_state).await? {
-                return Ok(auth_user);
-            }
+            return Ok(auth_user);
         }
 
         // ── 2. 尝试 Bearer Token ──

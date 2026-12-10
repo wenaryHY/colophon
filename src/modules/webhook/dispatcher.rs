@@ -365,11 +365,11 @@ async fn try_send_webhook(
         .body(payload.to_string());
 
     // 如果配置了 secret，添加 HMAC 签名
-    if let Some(ref secret) = webhook.secret {
-        if !secret.is_empty() {
-            let signature = build_hmac_signature(secret, payload);
-            req = req.header("X-Webhook-Signature", signature);
-        }
+    if let Some(ref secret) = webhook.secret
+        && !secret.is_empty()
+    {
+        let signature = build_hmac_signature(secret, payload);
+        req = req.header("X-Webhook-Signature", signature);
     }
 
     let response = req.send().await.map_err(|e| e.to_string())?;

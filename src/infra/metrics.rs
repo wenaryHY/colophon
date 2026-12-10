@@ -13,14 +13,13 @@ use axum::extract::{Request, State};
 use axum::http::header;
 use axum::middleware::Next;
 use axum::response::{IntoResponse, Response};
-use once_cell::sync::Lazy;
-use std::sync::Arc;
+use std::sync::{Arc, LazyLock};
 use sysinfo::System;
 
 use crate::state::AppState;
 
 /// 进程启动时刻，用于计算进程运行时长
-static PROCESS_STARTED_AT: Lazy<Instant> = Lazy::new(Instant::now);
+static PROCESS_STARTED_AT: LazyLock<Instant> = LazyLock::new(Instant::now);
 
 static REQUESTS_TOTAL: AtomicU64 = AtomicU64::new(0);
 static RESPONSES_2XX: AtomicU64 = AtomicU64::new(0);

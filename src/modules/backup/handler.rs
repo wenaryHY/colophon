@@ -1,10 +1,10 @@
 use std::sync::Arc;
 
 use axum::{
+    Json,
     extract::{Path, State},
     http::header,
     response::IntoResponse,
-    Json,
 };
 
 use crate::{

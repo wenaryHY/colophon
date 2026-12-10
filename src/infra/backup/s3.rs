@@ -1,4 +1,4 @@
-use aws_sdk_s3::{primitives::ByteStream, Client};
+use aws_sdk_s3::{Client, primitives::ByteStream};
 
 use crate::shared::error::AppError;
 

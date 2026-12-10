@@ -272,7 +272,7 @@ fn value_to_hook_data(hook_name: &str, value: serde_json::Value) -> Result<HookD
         _ => {
             return Err(AppError::Internal(format!(
                 "unknown hook for re-wrap: {hook_name}"
-            )))
+            )));
         }
     };
     Ok(data)

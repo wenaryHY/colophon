@@ -1,7 +1,7 @@
 #[cfg(test)]
 mod delete_theme_tests {
     use axum::body::Body;
-    use axum::http::{header, Method, StatusCode};
+    use axum::http::{Method, StatusCode, header};
     use std::sync::Arc;
     use tower::ServiceExt;
 

@@ -11,7 +11,7 @@ use crate::{
         content::{markdown_to_html, sanitize_html},
         error::{AppError, AppResult},
         http::require_non_empty,
-        response::{deleted_json, PaginatedResponse},
+        response::{PaginatedResponse, deleted_json},
     },
     state::AppState,
 };

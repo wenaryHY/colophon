@@ -20,13 +20,15 @@ struct SessionCookie {
 }
 
 async fn start_server_and_wait_ready(port: u16) -> reqwest::Client {
-    std::env::set_var("COLOPHON__DATABASE__URL", "sqlite::memory:");
-    std::env::set_var("COLOPHON__SERVER__PORT", port.to_string());
-    std::env::set_var(
-        "COLOPHON__STORAGE__UPLOAD_DIR",
-        "target_tmp_test_ssrf_uploads",
-    );
-    std::env::set_var("COLOPHON__THEME__THEME_DIR", "target_tmp_test_ssrf_themes");
+    unsafe {
+        std::env::set_var("COLOPHON__DATABASE__URL", "sqlite::memory:");
+        std::env::set_var("COLOPHON__SERVER__PORT", port.to_string());
+        std::env::set_var(
+            "COLOPHON__STORAGE__UPLOAD_DIR",
+            "target_tmp_test_ssrf_uploads",
+        );
+        std::env::set_var("COLOPHON__THEME__THEME_DIR", "target_tmp_test_ssrf_themes");
+    }
 
     tokio::spawn(async {
         if let Err(e) = serve().await {

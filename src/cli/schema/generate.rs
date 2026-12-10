@@ -91,11 +91,11 @@ fn format_rust_code(code: &str) -> String {
         }
     };
 
-    if let Some(ref mut stdin) = child.stdin {
-        if let Err(e) = stdin.write_all(code.as_bytes()) {
-            tracing::warn!("写入 rustfmt stdin 失败: {}", e);
-            return code.to_string();
-        }
+    if let Some(ref mut stdin) = child.stdin
+        && let Err(e) = stdin.write_all(code.as_bytes())
+    {
+        tracing::warn!("写入 rustfmt stdin 失败: {}", e);
+        return code.to_string();
     }
     // 关闭 stdin 以通知 rustfmt 输入结束
     drop(child.stdin.take());
@@ -1045,17 +1045,23 @@ mod tests {
 
         // 设置环境变量测试绝对路径
         let custom_dir = dir.path().join("custom_templates");
-        std::env::set_var("COLOPHON_TEMPLATES_DIR", custom_dir.to_str().unwrap());
+        unsafe {
+            std::env::set_var("COLOPHON_TEMPLATES_DIR", custom_dir.to_str().unwrap());
+        }
         let custom_result = templates_dir(project_root);
         assert_eq!(custom_result, custom_dir);
 
         // 设置环境变量测试相对路径
-        std::env::set_var("COLOPHON_TEMPLATES_DIR", "my_templates");
+        unsafe {
+            std::env::set_var("COLOPHON_TEMPLATES_DIR", "my_templates");
+        }
         let relative_result = templates_dir(project_root);
         assert_eq!(relative_result, project_root.join("my_templates"));
 
         // 清理环境变量
-        std::env::remove_var("COLOPHON_TEMPLATES_DIR");
+        unsafe {
+            std::env::remove_var("COLOPHON_TEMPLATES_DIR");
+        }
 
         // 验证恢复默认
         let restored = templates_dir(project_root);

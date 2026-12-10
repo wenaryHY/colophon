@@ -1,6 +1,6 @@
 use axum::{
     extract::{Request, State},
-    http::{header, HeaderMap},
+    http::{HeaderMap, header},
     middleware::Next,
     response::Response,
 };

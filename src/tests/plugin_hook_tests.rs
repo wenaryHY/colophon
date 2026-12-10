@@ -1,9 +1,9 @@
 #[cfg(test)]
 mod tests {
     use async_trait::async_trait;
-    use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
     use std::sync::Arc;
-    use tokio::time::{sleep, Duration};
+    use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
+    use tokio::time::{Duration, sleep};
 
     use crate::modules::plugin::hook::{
         Hook, HookContext, HookData, HookHandler, PostAfterPublishData,

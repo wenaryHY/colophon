@@ -7,7 +7,7 @@ use std::{
 
 use axum::{
     extract::{ConnectInfo, Request, State},
-    http::{request::Parts, HeaderMap, HeaderValue, StatusCode},
+    http::{HeaderMap, HeaderValue, StatusCode, request::Parts},
     middleware::Next,
     response::Response,
 };
@@ -21,9 +21,7 @@ pub struct CspNonce(pub String);
 
 /// 生成 16 字节随机 nonce，base64url 编码
 pub fn generate_csp_nonce() -> String {
-    use rand::Rng;
-    let mut bytes = [0u8; 16];
-    rand::thread_rng().fill(&mut bytes);
+    let bytes: [u8; 16] = rand::random();
     base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(bytes)
 }
 
@@ -278,12 +276,10 @@ pub async fn security_headers(mut request: Request, next: Next) -> Response {
     if let Some(profile) = headers
         .remove(SECURITY_PROFILE_HEADER)
         .and_then(|value| value.to_str().ok().map(ToOwned::to_owned))
+        && let Some(csp) = csp_for_profile_with_nonce(&profile, &nonce)
+        && let Ok(val) = HeaderValue::from_str(&csp)
     {
-        if let Some(csp) = csp_for_profile_with_nonce(&profile, &nonce) {
-            if let Ok(val) = HeaderValue::from_str(&csp) {
-                headers.insert("Content-Security-Policy", val);
-            }
-        }
+        headers.insert("Content-Security-Policy", val);
     }
 
     response

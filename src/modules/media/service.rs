@@ -4,7 +4,7 @@ use crate::{
     shared::{
         auth::AuthUser,
         error::{AppError, AppResult},
-        response::{deleted_json, PaginatedResponse},
+        response::{PaginatedResponse, deleted_json},
     },
     state::AppState,
 };

@@ -7,8 +7,8 @@
 mod export_tests {
     use std::path::{Path, PathBuf};
 
-    use sqlx::sqlite::{SqliteConnectOptions, SqlitePoolOptions};
     use sqlx::SqlitePool;
+    use sqlx::sqlite::{SqliteConnectOptions, SqlitePoolOptions};
 
     use crate::cli::export;
     use crate::modules::category::repository::insert_category;
