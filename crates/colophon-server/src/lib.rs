@@ -70,15 +70,26 @@ pub async fn serve() -> anyhow::Result<()> {
         "PluginManager initialized with Wasm runtime"
     );
 
-    let state = Arc::new(AppState::new(
-        config.clone(),
-        pool,
-        event_tx,
-        setup_runtime.site_url,
-        setup_runtime.admin_url,
-        setup_runtime.stage,
-        plugin_manager.clone(),
-    )?);
+    let storage_upload_dir = AppConfig::resolve_path(&config.storage.upload_dir)?;
+    let storage = colophon_core::infra::storage::build_storage_backend(
+        &config.storage,
+        pool.clone(),
+        storage_upload_dir,
+    )
+    .await?;
+
+    let state = Arc::new(
+        AppState::new(
+            config.clone(),
+            pool,
+            event_tx,
+            setup_runtime.site_url,
+            setup_runtime.admin_url,
+            setup_runtime.stage,
+            plugin_manager.clone(),
+        )?
+        .with_storage(storage),
+    );
 
     state.plugin_manager.write().await.init_all(&state).await?;
     {
@@ -110,7 +121,7 @@ pub async fn serve() -> anyhow::Result<()> {
     if state.config.media.webp_enabled {
         let (tx, handle) = modules::media::worker::start_webp_worker(
             state.pool.clone(),
-            state.upload_dir.clone(),
+            state.storage.clone(),
             &state.config.media,
             state.shutdown_token.clone(),
         );
@@ -135,7 +146,7 @@ pub async fn serve() -> anyhow::Result<()> {
                         if let Some(ref tx) = *sender_guard {
                             let job = modules::media::worker::ConversionJob {
                                 media_id: item.id.clone(),
-                                source_path: state.upload_dir.join(&item.storage_path),
+                                storage_path: item.storage_path.clone(),
                                 mime_type: item.mime_type.clone(),
                                 file_size: item.size_bytes as u64,
                             };

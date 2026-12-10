@@ -71,9 +71,11 @@ mod delete_theme_tests {
                 refresh_token_ttl_seconds: Some(604800),
             },
             storage: StorageConfig {
+                driver: Default::default(),
                 upload_dir: "uploads".to_string(),
                 max_upload_size_mb: 10,
                 static_dir: "static".to_string(),
+                s3: Default::default(),
             },
             theme: ThemeConfig {
                 theme_dir: temp_theme_dir.to_string_lossy().to_string(),

@@ -11,9 +11,14 @@ use tokio_util::sync::CancellationToken;
 use tokio_cron_scheduler::JobScheduler;
 
 use crate::{
-    bootstrap::config::AppConfig, modules::plugin::manager::PluginManager,
-    modules::setup::domain::SetupStage, modules::theme::cache::TemplateContextCache,
-    shared::security::LoginRateLimiter, ws::ServerEvent,
+    bootstrap::config::AppConfig,
+    config::StorageDriver,
+    infra::storage::{local::LocalFsStorage, sqlite::SqliteBlobStorage, traits::StorageBackend},
+    modules::plugin::manager::PluginManager,
+    modules::setup::domain::SetupStage,
+    modules::theme::cache::TemplateContextCache,
+    shared::security::LoginRateLimiter,
+    ws::ServerEvent,
 };
 
 /// 静态资源版本控制 manifest，从构建时生成的 JSON 加载
@@ -56,6 +61,8 @@ pub struct AppState {
     pub static_dir: PathBuf,
     pub theme_dir: PathBuf,
     pub admin_dist_dir: PathBuf,
+    /// 媒体文件可插拔存储后端（默认 SqliteBlobStorage）
+    pub storage: Arc<dyn StorageBackend>,
     /// Path to the SQLite database file, for backup/restore
     pub db_path: PathBuf,
     /// Backup directory path (default: "backups", override in tests)
@@ -115,11 +122,22 @@ impl AppState {
         plugin_manager: Arc<tokio::sync::RwLock<PluginManager>>,
     ) -> anyhow::Result<Self> {
         let db_path = parse_sqlite_url(&config.database.url)?;
+        let upload_dir = AppConfig::resolve_path(&config.storage.upload_dir)?;
+        let storage: Arc<dyn StorageBackend> = match config.storage.driver {
+            StorageDriver::Local => Arc::new(LocalFsStorage::new(
+                upload_dir.clone(),
+                "/uploads".to_string(),
+            )),
+            StorageDriver::Sqlite | StorageDriver::S3 => {
+                Arc::new(SqliteBlobStorage::new(pool.clone(), "/uploads".to_string()))
+            }
+        };
         Ok(Self {
-            upload_dir: AppConfig::resolve_path(&config.storage.upload_dir)?,
+            upload_dir,
             static_dir: AppConfig::resolve_path(&config.storage.static_dir)?,
             theme_dir: AppConfig::resolve_path(&config.theme.theme_dir)?,
             admin_dist_dir: AppConfig::resolve_path(&config.paths.admin_dist_dir)?,
+            storage,
             db_path,
             backup_dir: AppConfig::resolve_path("backups")?,
             pool,
@@ -141,6 +159,12 @@ impl AppState {
             converter_send: Arc::new(tokio::sync::Mutex::new(None)),
             webp_worker_handle: Arc::new(tokio::sync::Mutex::new(None)),
         })
+    }
+
+    /// 替换媒体存储后端（例如启用 S3 时在异步上下文构建后注入）
+    pub fn with_storage(mut self, storage: Arc<dyn StorageBackend>) -> Self {
+        self.storage = storage;
+        self
     }
 
     /// 统一失效所有模板相关缓存（切换主题或修改设置时调用）

@@ -12,7 +12,6 @@
 //!
 //! 关闭时：CancellationToken 触发 → 排空队列中已投递的任务 → 退出
 
-use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -24,12 +23,13 @@ use tracing;
 use super::converter;
 use super::repository;
 use crate::bootstrap::config::MediaConfig;
+use crate::infra::storage::traits::StorageBackend;
 
 /// 转换任务
 #[derive(Debug, Clone)]
 pub struct ConversionJob {
     pub media_id: String,
-    pub source_path: PathBuf,
+    pub storage_path: String,
     pub mime_type: String,
     pub file_size: u64,
 }
@@ -40,7 +40,7 @@ pub struct ConversionJob {
 /// handle 用于关闭时等待排空。
 pub fn start_webp_worker(
     pool: SqlitePool,
-    upload_dir: PathBuf,
+    storage: Arc<dyn StorageBackend>,
     config: &MediaConfig,
     shutdown_token: CancellationToken,
 ) -> (mpsc::Sender<ConversionJob>, tokio::task::JoinHandle<()>) {
@@ -55,7 +55,7 @@ pub fn start_webp_worker(
         rx,
         semaphore,
         pool,
-        upload_dir,
+        storage,
         max_edge,
         quality,
         shutdown_token,
@@ -68,7 +68,7 @@ async fn run_conversion_loop(
     mut rx: mpsc::Receiver<ConversionJob>,
     semaphore: Arc<Semaphore>,
     pool: SqlitePool,
-    upload_dir: PathBuf,
+    storage: Arc<dyn StorageBackend>,
     max_edge: u32,
     quality: f32,
     shutdown_token: CancellationToken,
@@ -83,7 +83,7 @@ async fn run_conversion_loop(
                 // 排空队列中已投递的任务
                 while let Ok(job) = rx.try_recv() {
                     process_one_job(
-                        &semaphore, &pool, &upload_dir, job, max_edge, quality
+                        &semaphore, &pool, &storage, job, max_edge, quality
                     ).await;
                 }
                 tracing::info!(module = "webp_worker", "shutdown complete");
@@ -92,7 +92,7 @@ async fn run_conversion_loop(
             job = rx.recv() => {
                 let Some(job) = job else { break; }; // channel closed
                 process_one_job(
-                    &semaphore, &pool, &upload_dir, job, max_edge, quality
+                    &semaphore, &pool, &storage, job, max_edge, quality
                 ).await;
             }
             _ = tokio::time::sleep(Duration::from_secs(300)) => {
@@ -101,11 +101,11 @@ async fn run_conversion_loop(
                     for item in pending {
                         let job = ConversionJob {
                             media_id: item.id,
-                            source_path: upload_dir.join(&item.storage_path),
+                            storage_path: item.storage_path,
                             mime_type: item.mime_type.clone(),
                             file_size: item.size_bytes as u64,
                         };
-                        process_one_job(&semaphore, &pool, &upload_dir, job, max_edge, quality).await;
+                        process_one_job(&semaphore, &pool, &storage, job, max_edge, quality).await;
                     }
                 }
             }
@@ -116,7 +116,7 @@ async fn run_conversion_loop(
 async fn process_one_job(
     semaphore: &Semaphore,
     pool: &SqlitePool,
-    upload_dir: &Path,
+    storage: &Arc<dyn StorageBackend>,
     job: ConversionJob,
     max_edge: u32,
     quality: f32,
@@ -139,25 +139,39 @@ async fn process_one_job(
         return;
     }
 
-    let media_dir = upload_dir.join("media");
-
-    // Step 1: CPU 密集工作放在 spawn_blocking 中
-    //   - 读原图文件
-    //   - 解码 JPEG/PNG → 缩放 → 编码 WebP
-    //   - 返回 WebP 字节数据
-    let cpu_result = {
-        let source_path = job.source_path.clone();
-        tokio::task::spawn_blocking(move || -> Result<Vec<u8>, anyhow::Error> {
-            let input =
-                std::fs::read(&source_path).map_err(|e| anyhow::anyhow!("读取原图失败: {}", e))?;
-
-            let webp_data = converter::convert_to_webp(&input, max_edge, quality)
-                .map_err(|e| anyhow::anyhow!("{}", e))?;
-
-            Ok(webp_data)
-        })
-        .await
+    // Step 1: 从存储后端读取原始字节，并在 spawn_blocking 执行 CPU 密集编码
+    let input = match storage.read(&job.storage_path).await {
+        Ok(Some(bytes)) => bytes,
+        Ok(None) => {
+            let _ = sqlx::query(
+                "UPDATE media SET conversion_status = 'failed', conversion_retries = conversion_retries + 1, \
+                 conversion_error = ?, updated_at = datetime('now') WHERE id = ?",
+            )
+            .bind("source media object not found")
+            .bind(&job.media_id)
+            .execute(pool)
+            .await;
+            tracing::warn!(module = "webp_worker", media_id = %job.media_id, path = %job.storage_path, "source media object missing");
+            return;
+        }
+        Err(e) => {
+            let _ = sqlx::query(
+                "UPDATE media SET conversion_status = 'failed', conversion_retries = conversion_retries + 1, \
+                 conversion_error = ?, updated_at = datetime('now') WHERE id = ?",
+            )
+            .bind(format!("读取原图失败: {e}"))
+            .bind(&job.media_id)
+            .execute(pool)
+            .await;
+            tracing::warn!(module = "webp_worker", media_id = %job.media_id, error = %e, "failed to read source media");
+            return;
+        }
     };
+
+    let cpu_result = tokio::task::spawn_blocking(move || -> Result<Vec<u8>, anyhow::Error> {
+        converter::convert_to_webp(&input, max_edge, quality).map_err(|e| anyhow::anyhow!("{}", e))
+    })
+    .await;
 
     let webp_data = match cpu_result {
         Ok(Ok(data)) => data,
@@ -192,18 +206,10 @@ async fn process_one_job(
 
     let webp_len = webp_data.len();
 
-    // Step 2: 异步原子写入 — WebP 独立存储，保留原文件
-    let original_name = job
-        .source_path
-        .file_name()
-        .and_then(|n| n.to_str())
-        .unwrap_or("unknown");
-    let webp_name = format!("{}.webp", original_name);
-    let temp_path = media_dir.join(format!("{}.webp.tmp", original_name));
-    let final_path = media_dir.join(&webp_name);
-
-    match converter::atomic_write_webp(&temp_path, &final_path, &webp_data).await {
-        Ok(()) => {
+    // Step 2: 保存 WebP 衍生版本到同一存储后端（原文件保持 untouched）
+    let webp_storage_path = format!("{}.webp", job.storage_path);
+    match storage.save(&webp_data, &webp_storage_path).await {
+        Ok(_) => {
             // WebP 文件已独立保存，原文件 untouched
         }
         Err(e) => {
@@ -211,7 +217,7 @@ async fn process_one_job(
                 module = "webp_worker",
                 media_id = %job.media_id,
                 error = %e,
-                "atomic write failed"
+                "failed to save converted webp"
             );
             let _ = sqlx::query(
                 "UPDATE media SET conversion_status = 'failed', conversion_retries = conversion_retries + 1, \

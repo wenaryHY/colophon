@@ -112,14 +112,62 @@ mod upload_tests {
         assert_eq!(media.original_name, "test_image.jpg");
         assert!(media.size_bytes > 0);
 
-        // 验证文件实际写入
-        let file_path = state.upload_dir.join(&media.storage_path);
+        // 验证文件已写入默认存储后端（SqliteBlobStorage）
         assert!(
-            tokio::fs::metadata(&file_path).await.is_ok(),
-            "Uploaded file should exist on disk"
+            state.storage.exists(&media.storage_path).await.unwrap(),
+            "Uploaded file should exist in active storage backend"
+        );
+        assert_eq!(
+            state.storage.read(&media.storage_path).await.unwrap(),
+            Some(vec![0xFF, 0xD8, 0xFF, 0xE0, 0x00, 0x10, 0x4A, 0x46])
         );
 
         cleanup_test_files(&upload_dir);
+    }
+
+    #[tokio::test]
+    async fn test_upload_local_fs_driver_persists_to_disk() {
+        let pool = SqlitePool::connect("sqlite::memory:").await.unwrap();
+        crate::db::run_migrations(&pool).await.unwrap();
+
+        let dir = tempfile::tempdir().unwrap();
+        let mut config = AppConfig::load().unwrap();
+        config.storage.driver = crate::config::StorageDriver::Local;
+        config.storage.upload_dir = dir.path().to_string_lossy().into_owned();
+        config.storage.max_upload_size_mb = 10;
+
+        let (event_tx, _) = broadcast::channel(16);
+        let state = Arc::new(
+            AppState::new(
+                config,
+                pool,
+                event_tx,
+                "http://test.local".into(),
+                "http://test.local/admin".into(),
+                crate::modules::setup::domain::SetupStage::Completed,
+                Arc::new(tokio::sync::RwLock::new(
+                    crate::modules::plugin::manager::PluginManager::load().await,
+                )),
+            )
+            .unwrap(),
+        );
+        assert_eq!(state.storage.driver_name(), "local");
+
+        let auth = create_test_auth_user(&state.pool).await;
+        let payload = vec![0xFF, 0xD8, 0xFF, 0xE0, 0x11, 0x22];
+        let media = service::upload_media_raw(
+            state.clone(),
+            &auth,
+            "local.jpg".into(),
+            Some("image/jpeg".into()),
+            payload.clone(),
+            None,
+        )
+        .await
+        .unwrap();
+
+        let disk_path = state.upload_dir.join(&media.storage_path);
+        assert_eq!(tokio::fs::read(&disk_path).await.unwrap(), payload);
     }
 
     #[tokio::test]
@@ -377,7 +425,7 @@ mod upload_tests {
         .await
         .expect("Upload should succeed");
 
-        let file_path = state.upload_dir.join(&media.storage_path);
+        let storage_path = media.storage_path.clone();
 
         // 删除媒体
         let delete_result = service::delete_media(state.clone(), &media.id).await;
@@ -395,10 +443,10 @@ mod upload_tests {
             "Soft-deleted media should not be returned"
         );
 
-        // 文件应被物理删除（当前实现是物理删除）
+        // 文件应从存储后端被物理删除
         assert!(
-            tokio::fs::metadata(&file_path).await.is_err(),
-            "File should be removed from disk"
+            !state.storage.exists(&storage_path).await.unwrap(),
+            "File should be removed from storage backend"
         );
 
         cleanup_test_files(&upload_dir);
@@ -740,24 +788,16 @@ mod upload_tests {
                 continue; // ✅ 正确拒绝
             }
 
-            // 如果侥幸通过，验证最终路径没有逃出上传目录
+            // 如果允许该扩展名上传，验证存储 key 已被规范化在 media/ 下且无路径逃逸
             let media = result.unwrap();
-            let final_path = state.upload_dir.join(&media.storage_path);
-
-            // 规范化路径（解析所有 .. 和符号链接）
-            let canonical =
-                std::fs::canonicalize(&final_path).unwrap_or_else(|_| final_path.clone());
-            let upload_canonical = std::fs::canonicalize(&state.upload_dir).unwrap();
-
             assert!(
-                canonical.starts_with(&upload_canonical),
-                "❌ SECURITY VIOLATION: File path escaped upload directory!\n  \
+                crate::infra::storage::traits::validate_storage_key(&media.storage_path).is_ok()
+                    && media.storage_path.starts_with("media/"),
+                "❌ SECURITY VIOLATION: Storage path escaped media/!\n  \
                  Malicious filename: {}\n  \
-                 Final path: {:?}\n  \
-                 Upload dir: {:?}",
+                 Storage path: {}",
                 filename,
-                canonical,
-                upload_canonical
+                media.storage_path
             );
         }
 
