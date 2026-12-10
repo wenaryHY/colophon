@@ -18,7 +18,8 @@ function buildEnv() {
       env.CARGO_HOME = scoopCargo;
     }
     if (env.CARGO_HOME) {
-      env.PATH = `${path.join(env.CARGO_HOME, 'bin')};${env.PATH || ''}`;
+      const pathKey = Object.keys(env).find(key => key.toUpperCase() === 'PATH') ?? 'PATH';
+      env[pathKey] = [path.join(env.CARGO_HOME, 'bin'), env[pathKey]].filter(Boolean).join(path.delimiter);
     }
   }
   env.SQLX_OFFLINE = 'true';

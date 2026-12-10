@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useImperativeHandle, useRef, useState, type Ref } from 'react';
 import type { EditorView } from '@codemirror/view';
 import { CodeMirrorPanel } from './CodeMirrorPanel';
 import { TiptapPanel } from './TiptapPanel';
@@ -21,7 +21,12 @@ function guessMarker(template: string): { start: string; end: string } | null {
 
 export type EditorMode = 'source' | 'wysiwyg';
 
+export interface MarkdownEditorHandle {
+  insertMarkdown: (text: string) => void;
+}
+
 interface Props {
+  ref?: Ref<MarkdownEditorHandle>;
   value: string;
   onChange: (value: string) => void;
   onHtmlChange?: (html: string) => void;
@@ -33,10 +38,11 @@ interface Props {
   forcedMode?: EditorMode;
 }
 
-export function MarkdownEditor({ value, onChange, onHtmlChange, onModeChange, showTabBar = true, forcedMode }: Props) {
+export function MarkdownEditor({ ref, value, onChange, onHtmlChange, onModeChange, showTabBar = true, forcedMode }: Props) {
   const { t } = useI18n();
   const [mode, setMode] = useState<EditorMode>(forcedMode || 'source');
   const [mediaOpen, setMediaOpen] = useState(false);
+  const visualRef = useRef<MarkdownEditorHandle>(null);
   const cmViewRef = useRef<EditorView | null>(null);
 
   // 当外部 forcedMode 变化时，跟进切换
@@ -55,46 +61,59 @@ export function MarkdownEditor({ value, onChange, onHtmlChange, onModeChange, sh
     onChange(newValue);
   }, [onChange]);
 
-  // Register CodeMirror instance for external content injection
-  const handleEditorReady = useCallback((view: EditorView) => {
-    if (view && 'state' in view) {
-      cmViewRef.current = view;
-      window.colophonInsertMarkdown = (text: string) => {
-        if (!cmViewRef.current) return;
-        const v = cmViewRef.current;
-        const selection = v.state.selection.main;
-        const hasSelection = selection.from !== selection.to;
-
-        if (hasSelection) {
-          const selectedText = v.state.sliceDoc(selection.from, selection.to);
-          const marker = guessMarker(text);
-          if (marker) {
-            // 对称标记（如 **粗体文本**）→ 包裹选中内容
-            const wrapped = marker.start + selectedText + marker.end;
-            v.dispatch({
-              changes: { from: selection.from, to: selection.to, insert: wrapped },
-              selection: { anchor: selection.from + wrapped.length },
-            });
-          } else {
-            // 非对称格式（如 > 引用、# 标题）→ 在选中行前插入
-            const line = v.state.doc.lineAt(selection.from);
-            v.dispatch({
-              changes: { from: line.from, insert: text },
-              selection: { anchor: line.from + text.length },
-            });
-          }
-        } else {
-          // 无选中 → 插入模板文本（保持现有行为）
-          const pos = selection.head;
-          v.dispatch({
-            changes: { from: pos, insert: text },
-            selection: { anchor: pos + text.length },
-          });
-        }
-        v.focus();
-      };
-    }
+  const handleEditorReady = useCallback((view: EditorView | null) => {
+    cmViewRef.current = view;
   }, []);
+
+  const insertMarkdown = useCallback((text: string) => {
+    if (mode === 'wysiwyg') {
+      visualRef.current?.insertMarkdown(text);
+      return;
+    }
+    const v = cmViewRef.current;
+    if (!v) return;
+    const selection = v.state.selection.main;
+    const hasSelection = selection.from !== selection.to;
+
+    if (hasSelection) {
+      const selectedText = v.state.sliceDoc(selection.from, selection.to);
+      const marker = guessMarker(text);
+      if (marker) {
+        // 对称标记（如 **粗体文本**）→ 包裹选中内容
+        const wrapped = marker.start + selectedText + marker.end;
+        v.dispatch({
+          changes: { from: selection.from, to: selection.to, insert: wrapped },
+          selection: { anchor: selection.from + wrapped.length },
+        });
+      } else {
+        // 非对称格式（如 > 引用、# 标题）→ 在选中行前插入
+        const line = v.state.doc.lineAt(selection.from);
+        v.dispatch({
+          changes: { from: line.from, insert: text },
+          selection: { anchor: line.from + text.length },
+        });
+      }
+    } else {
+      // 无选中 → 插入模板文本（保持现有行为）
+      const pos = selection.head;
+      v.dispatch({
+        changes: { from: pos, insert: text },
+        selection: { anchor: pos + text.length },
+      });
+    }
+    v.focus();
+  }, [mode]);
+
+  useImperativeHandle(ref, () => ({ insertMarkdown }), [insertMarkdown]);
+  useEffect(() => {
+    // The standalone upload screen can also target a mounted editor.
+    window.colophonInsertMarkdown = insertMarkdown;
+    return () => {
+      if (window.colophonInsertMarkdown === insertMarkdown) {
+        delete window.colophonInsertMarkdown;
+      }
+    };
+  }, [insertMarkdown]);
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', height: '100%', gap: '0' }}>
@@ -163,11 +182,11 @@ export function MarkdownEditor({ value, onChange, onHtmlChange, onModeChange, sh
         {mode === 'source' ? (
           <CodeMirrorPanel value={value} onChange={handleChange} onEditorReady={handleEditorReady} />
         ) : (
-          <TiptapPanel value={value} onChange={handleChange} onHtmlChange={onHtmlChange} />
+          <TiptapPanel ref={visualRef} value={value} onChange={handleChange} onHtmlChange={onHtmlChange} />
         )}
       </div>
 
-      <MediaPicker open={mediaOpen} onClose={() => setMediaOpen(false)} />
+      <MediaPicker onInsert={insertMarkdown} open={mediaOpen} onClose={() => setMediaOpen(false)} />
     </div>
   );
 }

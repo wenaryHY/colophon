@@ -1,6 +1,5 @@
 /**
  * MediaPicker - 从媒体库选择文件并插入编辑器的弹窗组件
- * 通过 window.colophonInsertMarkdown(text) 插入到当前编辑器
  *
  * 支持两个 tab：媒体库（浏览已有文件） / 上传（直接上传新文件）
  */
@@ -23,9 +22,10 @@ const HIGHLIGHT_DURATION_MS = 3000;
 interface Props {
   open: boolean;
   onClose: () => void;
+  onInsert: (markdown: string) => void;
 }
 
-export function MediaPicker({ open, onClose }: Props) {
+export function MediaPicker({ open, onClose, onInsert }: Props) {
   const { t } = useI18n();
   const toast = useToast();
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -89,9 +89,7 @@ export function MediaPicker({ open, onClose }: Props) {
     const markdown = isImage
       ? `\n![${item.original_name}](${originalUrl})\n`
       : `\n[${item.original_name}](${originalUrl})\n`;
-    const fn = window.colophonInsertMarkdown;
-    if (fn) fn(markdown);
-    else navigator.clipboard.writeText(markdown);
+    onInsert(markdown);
     onClose();
   }
 

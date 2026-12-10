@@ -20,7 +20,8 @@ function resolveRustEnv(baseEnv) {
     }
     if (env.CARGO_HOME) {
       const cargoBin = path.join(env.CARGO_HOME, 'bin');
-      env.PATH = `${cargoBin};${env.PATH || ''}`;
+      const pathKey = Object.keys(env).find(key => key.toUpperCase() === 'PATH') ?? 'PATH';
+      env[pathKey] = [cargoBin, env[pathKey]].filter(Boolean).join(path.delimiter);
     }
   }
   env.SQLX_OFFLINE = env.SQLX_OFFLINE || 'true';
