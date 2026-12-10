@@ -1,31 +1,23 @@
 [workspace]
-members = [".", "src-tauri"]
+members = [
+    "crates/colophon-core",
+    "crates/colophon-server",
+    "crates/colophon-schema-cli",
+    "src-tauri",
+]
 resolver = "2"
 
-[package]
-name = "colophon"
+[workspace.package]
 version = "1.0.0"
-license = "AGPL-3.0"
 edition = "2024"
 rust-version = "1.94"
+license = "AGPL-3.0"
 
-[package.metadata.sqlx]
-offline = true
+[workspace.dependencies]
+colophon-core = { path = "crates/colophon-core" }
+colophon-server = { path = "crates/colophon-server" }
 
-[[bin]]
-name = "colophon"
-path = "src/main.rs"
-
-[build-dependencies]
-sha2 = "0.10"
-serde_json = "1"
-walkdir = "2.5.0"
-
-[dependencies]
-# Web 框架
 axum = { version = "0.8.9", features = ["multipart", "macros", "ws"] }
-
-# OpenAPI 文档（utoipa 5.5 + swagger-ui 9.0 已支持 axum 0.8）
 utoipa = { version = "5.5.0", features = ["axum_extras", "chrono", "uuid"] }
 utoipa-swagger-ui = { version = "9.0.2", features = ["axum"] }
 multer = "3"
@@ -35,28 +27,23 @@ tokio = { version = "1.51.0", features = ["full"] }
 tokio-util = { version = "0.7", features = ["rt"] }
 zenwebp = "0.4"
 image = { version = "0.25.6", default-features = false, features = ["jpeg", "png", "webp"] }
-tower = { version = "0.5.2" }
+tower = "0.5.2"
 tower-http = { version = "0.6.8", features = ["cors", "fs", "trace", "set-header", "compression-gzip"] }
 
-# 数据库
 sqlx = { version = "0.9", features = ["runtime-tokio", "tls-rustls", "sqlite", "chrono", "uuid", "migrate"] }
 
-# 序列化
 serde = { version = "1.0.228", features = ["derive"] }
 serde_json = "1.0.149"
 toml = "0.8.2"
 
-# 模板引擎
 minijinja = { version = "2.19.0", features = ["loader", "fuel"] }
 
-# 认证
 governor = "0.10.4"
 axum-governor = "2.0.2"
 jsonwebtoken = "9.3.1"
 argon2 = "0.5.3"
 rand = "0.9"
 
-# 工具
 uuid = { version = "1.23.0", features = ["v4", "serde"] }
 chrono = { version = "0.4.44", features = ["serde"] }
 chrono-tz = "0.10"
@@ -86,12 +73,12 @@ extism = "1.30"
 
 tokio-cron-scheduler = "0.15"
 cron = "0.17"
-aws-config = { version = "1.8.15", optional = true }
-aws-sdk-s3 = { version = "1.119.0", optional = true }
+aws-config = "1.8.15"
+aws-sdk-s3 = "1.119.0"
 notify = "6"
 sysinfo = { version = "0.33", default-features = false, features = ["system"] }
+walkdir = "2.5.0"
 
-# 邮件通知（SMTP，可选启用）
 lettre = { version = "0.11", default-features = false, features = [
     "smtp-transport",
     "builder",
@@ -99,33 +86,30 @@ lettre = { version = "0.11", default-features = false, features = [
     "tokio1-rustls-tls",
 ] }
 
-# 内置 ACME 自动 HTTPS（可选启用）
 axum-server = { version = "0.7", features = ["tls-rustls"] }
 rustls-acme = { version = "0.12", features = ["axum"] }
 
-# MCP server
 rmcp = { version = "0.16.0", features = ["server"] }
 schemars = "0.8.21"
 
-[features]
-default = []
-test-mode = []
-s3 = ["aws-config", "aws-sdk-s3"]
-
-
-
+serial_test = "3.4.0"
+criterion = { version = "0.5", features = ["html_reports", "async_tokio"] }
+tempfile = "3"
+axum-test = "17"
+wiremock = "0.6"
+serde_urlencoded = "0.7"
 
 # ===== 日常开发 =====
 [profile.dev]
-debug = 1                # 行号表，panic 堆栈够用
-strip = "none"           # panic 能溯源
+debug = 1
+strip = "none"
 lto = false
-codegen-units = 256      # 显式声明，防未来默认值变化
+codegen-units = 256
 
 [profile.dev.build-override]
 opt-level = 3
 debug = 0
-strip = true             # build 依赖完全不用调试
+strip = true
 
 # ===== 排查崩溃 ===== cargo build --profile dev-debug
 [profile.dev-debug]
@@ -142,23 +126,10 @@ strip = "symbols"
 
 # ===== 最终部署 ===== cargo build --release
 [profile.release]
-opt-level = "s"          # 二进制最小（保留当前值）
-lto = true               # fat LTO（保留当前值）
-codegen-units = 1        # 极致优化（保留当前值）
+opt-level = "s"
+lto = true
+codegen-units = 1
 strip = "symbols"
 
 [profile.bench]
 debug = true
-
-[dev-dependencies]
-serial_test = "3.4.0"
-criterion = { version = "0.5", features = ["html_reports", "async_tokio"] }
-tempfile = "3"
-axum-test = "17"
-wiremock = "0.6"
-serde_urlencoded = "0.7"
-
-[[bench]]
-name = "api_benchmarks"
-harness = false
-
