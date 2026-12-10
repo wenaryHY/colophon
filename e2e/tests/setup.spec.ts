@@ -208,4 +208,32 @@ test.describe.serial('Colophon Full Acceptance Flow', () => {
     const docsRes = await page.request.get('/api/docs/');
     expect(docsRes.status()).toBe(200);
   });
+
+  test('7. Preview and publish an ordered homepage section layout', async () => {
+    await page.goto('/admin/themes');
+    await page.getByRole('button', { name: '首页区块' }).click();
+    await page.getByLabel('启用首页区块布局').check();
+    await page.getByLabel('添加区块').selectOption('hero');
+    await page.getByRole('group', { name: 'Hero' }).getByLabel('Heading').fill('Section welcome');
+    await page.getByLabel('添加区块').selectOption('cta');
+    const cta = page.getByRole('group', { name: 'Call to action' });
+    await cta.getByLabel('Heading').fill('Section action');
+    await cta.getByLabel('Link label').fill('Read more');
+    await cta.getByLabel('Link URL').fill('/posts');
+    await cta.getByRole('button', { name: '上移' }).click();
+
+    const preview = page.frameLocator('iframe[title="首页区块实时预览"]');
+    await expect(preview.getByRole('heading')).toHaveText(['Section action', 'Section welcome']);
+    const saved = page.waitForResponse(res =>
+      res.url().endsWith('/api/v1/admin/layouts/home') && res.request().method() === 'PUT'
+    );
+    await page.getByRole('button', { name: '保存', exact: true }).click();
+    expect((await saved).ok()).toBe(true);
+
+    await page.goto('/');
+    await expect(page.locator('main.home-sections').getByRole('heading')).toHaveText([
+      'Section action', 'Section welcome',
+    ]);
+    await expect(page.getByRole('link', { name: 'Read more' })).toHaveAttribute('href', '/posts');
+  });
 });

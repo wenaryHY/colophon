@@ -584,6 +584,99 @@
         ]
       }
     },
+    "/api/v1/admin/layouts/home": {
+      "get": {
+        "tags": [
+          "admin.themes"
+        ],
+        "operationId": "get_home_layout",
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_LayoutEditorData"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "jwt": []
+          }
+        ]
+      },
+      "put": {
+        "tags": [
+          "admin.themes"
+        ],
+        "operationId": "put_home_layout",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SectionLayout"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_SectionLayout"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "jwt": []
+          }
+        ]
+      }
+    },
+    "/api/v1/admin/layouts/preview": {
+      "post": {
+        "tags": [
+          "admin.themes"
+        ],
+        "operationId": "preview_layout",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SectionLayout"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_SectionPreview"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "jwt": []
+          }
+        ]
+      }
+    },
     "/api/v1/admin/media": {
       "get": {
         "tags": [
@@ -811,7 +904,7 @@
         "tags": [
           "admin.media"
         ],
-        "summary": "GET /api/v1/admin/media/{id} — 获取单个媒体项详情（含 conversion_status）",
+        "summary": "GET /api/v1/admin/media/{id} — 获取单个媒体项详情（含 `conversion_status`）",
         "operationId": "get_media",
         "parameters": [
           {
@@ -1267,7 +1360,7 @@
         "tags": [
           "admin.posts"
         ],
-        "summary": "GET /api/v1/admin/posts/{id}/revisions/{rev_id} — 获取单个修订详情",
+        "summary": "GET /`api/v1/admin/posts/{id}/revisions/{rev_id`} — 获取单个修订详情",
         "operationId": "get_revision",
         "parameters": [
           {
@@ -1313,7 +1406,7 @@
         "tags": [
           "admin.posts"
         ],
-        "summary": "POST /api/v1/admin/posts/{id}/revisions/{rev_id}/restore — 回滚到指定修订",
+        "summary": "POST /`api/v1/admin/posts/{id}/revisions/{rev_id}/restore` — 回滚到指定修订",
         "operationId": "restore_revision",
         "parameters": [
           {
@@ -2157,8 +2250,6 @@
         "tags": [
           "system"
         ],
-        "summary": "GET /api/v1/health — 健康检查端点",
-        "description": "用于监控系统检查服务存活状态。无需认证。\n始终返回 200，DB 故障通过 body 表达，避免触发 5xx 告警。\n\n# Response\n```json\n{\n  \"status\": \"ok\",      // \"ok\" | \"degraded\"\n  \"db\": \"ok\"           // \"ok\" | \"error\"\n}\n```\n\n# Example\n```bash\ncurl http://localhost:2000/api/v1/health\n```",
         "operationId": "health_check",
         "responses": {
           "200": {
@@ -2843,6 +2934,42 @@
           }
         }
       },
+      "ApiResponse_LayoutEditorData": {
+        "type": "object",
+        "description": "通用 API 响应包装。\n\nutoipa 5 移除了 `#[aliases]` 支持，泛型 `ApiResponse<T>` 通过 `schemas()` 直接注册\n具体实例（如 `ApiResponse<LoginResponseData>`）来生成具名 schema。",
+        "required": [
+          "code",
+          "message",
+          "request_id"
+        ],
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "data": {
+            "type": "object",
+            "required": [
+              "layout",
+              "schema"
+            ],
+            "properties": {
+              "layout": {
+                "$ref": "#/components/schemas/SectionLayout"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/BTreeMap"
+              }
+            }
+          },
+          "message": {
+            "type": "string"
+          },
+          "request_id": {
+            "type": "string"
+          }
+        }
+      },
       "ApiResponse_LoginResponseData": {
         "type": "object",
         "description": "通用 API 响应包装。\n\nutoipa 5 移除了 `#[aliases]` 支持，泛型 `ApiResponse<T>` 通过 `schemas()` 直接注册\n具体实例（如 `ApiResponse<LoginResponseData>`）来生成具名 schema。",
@@ -2858,7 +2985,7 @@
           },
           "data": {
             "type": "object",
-            "description": "登录/注册响应体：用户信息 + access_token",
+            "description": "登录/注册响应体：用户信息 + `access_token`",
             "required": [
               "user",
               "access_token"
@@ -3438,6 +3565,77 @@
                 "format": "int64"
               },
               "title": {
+                "type": "string"
+              }
+            }
+          },
+          "message": {
+            "type": "string"
+          },
+          "request_id": {
+            "type": "string"
+          }
+        }
+      },
+      "ApiResponse_SectionLayout": {
+        "type": "object",
+        "description": "通用 API 响应包装。\n\nutoipa 5 移除了 `#[aliases]` 支持，泛型 `ApiResponse<T>` 通过 `schemas()` 直接注册\n具体实例（如 `ApiResponse<LoginResponseData>`）来生成具名 schema。",
+        "required": [
+          "code",
+          "message",
+          "request_id"
+        ],
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "data": {
+            "type": "object",
+            "required": [
+              "enabled",
+              "blocks"
+            ],
+            "properties": {
+              "blocks": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/SectionBlock"
+                }
+              },
+              "enabled": {
+                "type": "boolean"
+              }
+            }
+          },
+          "message": {
+            "type": "string"
+          },
+          "request_id": {
+            "type": "string"
+          }
+        }
+      },
+      "ApiResponse_SectionPreview": {
+        "type": "object",
+        "description": "通用 API 响应包装。\n\nutoipa 5 移除了 `#[aliases]` 支持，泛型 `ApiResponse<T>` 通过 `schemas()` 直接注册\n具体实例（如 `ApiResponse<LoginResponseData>`）来生成具名 schema。",
+        "required": [
+          "code",
+          "message",
+          "request_id"
+        ],
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "data": {
+            "type": "object",
+            "required": [
+              "html"
+            ],
+            "properties": {
+              "html": {
                 "type": "string"
               }
             }
@@ -4037,7 +4235,7 @@
                 },
                 "item_type": {
                   "type": "string",
-                  "description": "条目类型：post / category / tag / media / media_category"
+                  "description": "条目类型：post / category / tag / media / `media_category`"
                 },
                 "name": {
                   "type": "string",
@@ -4254,6 +4452,33 @@
           "username": {
             "type": "string"
           }
+        }
+      },
+      "BTreeMap": {
+        "type": "object",
+        "additionalProperties": {
+          "type": "object",
+          "required": [
+            "label",
+            "fields"
+          ],
+          "properties": {
+            "fields": {
+              "type": "object",
+              "additionalProperties": {
+                "$ref": "#/components/schemas/SectionField"
+              },
+              "propertyNames": {
+                "type": "string"
+              }
+            },
+            "label": {
+              "type": "string"
+            }
+          }
+        },
+        "propertyNames": {
+          "type": "string"
         }
       },
       "BackupListResponse": {
@@ -5029,6 +5254,21 @@
           }
         }
       },
+      "LayoutEditorData": {
+        "type": "object",
+        "required": [
+          "layout",
+          "schema"
+        ],
+        "properties": {
+          "layout": {
+            "$ref": "#/components/schemas/SectionLayout"
+          },
+          "schema": {
+            "$ref": "#/components/schemas/BTreeMap"
+          }
+        }
+      },
       "LoginRequest": {
         "type": "object",
         "required": [
@@ -5059,7 +5299,7 @@
       },
       "LoginResponseData": {
         "type": "object",
-        "description": "登录/注册响应体：用户信息 + access_token",
+        "description": "登录/注册响应体：用户信息 + `access_token`",
         "required": [
           "user",
           "access_token"
@@ -5823,6 +6063,80 @@
           }
         }
       },
+      "SectionBlock": {
+        "type": "object",
+        "required": [
+          "type"
+        ],
+        "properties": {
+          "props": {
+            "type": "object",
+            "additionalProperties": {},
+            "propertyNames": {
+              "type": "string"
+            }
+          },
+          "type": {
+            "type": "string"
+          }
+        }
+      },
+      "SectionField": {
+        "type": "object",
+        "required": [
+          "label",
+          "type"
+        ],
+        "properties": {
+          "label": {
+            "type": "string"
+          },
+          "required": {
+            "type": "boolean"
+          },
+          "type": {
+            "$ref": "#/components/schemas/SectionFieldKind"
+          }
+        }
+      },
+      "SectionFieldKind": {
+        "type": "string",
+        "enum": [
+          "text",
+          "url",
+          "post_limit",
+          "text_list"
+        ]
+      },
+      "SectionLayout": {
+        "type": "object",
+        "required": [
+          "enabled",
+          "blocks"
+        ],
+        "properties": {
+          "blocks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SectionBlock"
+            }
+          },
+          "enabled": {
+            "type": "boolean"
+          }
+        }
+      },
+      "SectionPreview": {
+        "type": "object",
+        "required": [
+          "html"
+        ],
+        "properties": {
+          "html": {
+            "type": "string"
+          }
+        }
+      },
       "SelectOption": {
         "type": "object",
         "required": [
@@ -6254,7 +6568,7 @@
           },
           "item_type": {
             "type": "string",
-            "description": "条目类型：post / category / tag / media / media_category"
+            "description": "条目类型：post / category / tag / media / `media_category`"
           },
           "name": {
             "type": "string",

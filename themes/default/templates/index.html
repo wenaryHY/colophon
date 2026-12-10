@@ -175,6 +175,9 @@ mark {
   <div id="searchInfo" style="display:none;margin-bottom:24px;font-size:14px;color:var(--muted)"></div>
 
   <!-- Posts（服务端渲染，SEO 友好） -->
+  {% if sections_html is defined and sections_html is not none %}
+  <main class="home-sections" id="postsGrid">{{ sections_html | safe }}</main>
+  {% else %}
   <main class="posts-grid" id="postsGrid">
     {% if posts | length > 0 %}
       {% for post in posts %}
@@ -210,6 +213,7 @@ mark {
       </div>
     {% endif %}
   </main>
+  {% endif %}
 
   {% include "_footer.html" %}
 </div>

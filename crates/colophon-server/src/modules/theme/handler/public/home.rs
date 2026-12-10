@@ -3,6 +3,10 @@ use std::sync::Arc;
 use axum::{Extension, extract::State, http::HeaderMap, response::Response};
 
 use super::{build_request_template_env, render_template_html, resolve_effective_site_url};
+use crate::modules::theme::{
+    handler::sections::render_layout,
+    sections::{layout::load_home_layout, load_section_schema},
+};
 use crate::{modules::theme::context::TemplateContext, shared::error::AppResult, state::AppState};
 
 pub async fn render_home(
@@ -44,6 +48,13 @@ pub async fn render_home(
     );
 
     let env = build_request_template_env(&state, &ctx, &headers, &csp_nonce.0).await?;
+    let layout = load_home_layout(&state.pool).await?;
+    let sections_html = if layout.enabled {
+        let schema = load_section_schema(&state.theme_dir, &ctx.active_theme).await?;
+        Some(render_layout(env.clone(), layout, schema).await?)
+    } else {
+        None
+    };
     render_template_html(
         &env,
         "index.html",
@@ -51,7 +62,8 @@ pub async fn render_home(
             seo_meta => seo_meta,
             json_ld => json_ld,
             current_user => auth,
-            posts => recent_posts
+            posts => recent_posts,
+            sections_html => sections_html
         ),
     )
 }

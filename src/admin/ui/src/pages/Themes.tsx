@@ -122,6 +122,9 @@ export default function Themes() {
         subtitle={t('themesSubtitle')}
         actions={
           <>
+            <Button variant="ghost" onClick={() => navigate('/themes/home-layout')}>
+              {t('homeLayout', 'Homepage sections')}
+            </Button>
             <Button onClick={handleUploadClick} loading={isUploading}>
               {isUploading ? t('uploading') : t('uploadThemeButton')}
             </Button>

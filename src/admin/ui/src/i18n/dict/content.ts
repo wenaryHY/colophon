@@ -86,6 +86,7 @@ export const contentDict = {
     deleteCommentsConfirm: '删除 {count} 条',
 
     themesTitle: '主题管理',
+    homeLayout: '首页区块',
     themesSubtitle: '查看已安装主题，切换当前站点所使用的主题。支持上传 .zip 格式的主题包。',
     refreshThemes: '刷新主题',
     uploadThemeButton: '上传主题',
@@ -443,6 +444,7 @@ export const contentDict = {
     deleteCommentsConfirm: 'Delete {count}',
 
     themesTitle: 'Themes',
+    homeLayout: 'Homepage sections',
     themesSubtitle: 'View installed themes and switch the current site theme. Supports uploading .zip theme packages.',
     refreshThemes: 'Refresh Themes',
     uploadThemeButton: 'Upload Theme',

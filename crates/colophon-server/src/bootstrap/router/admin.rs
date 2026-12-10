@@ -178,6 +178,15 @@ fn admin_media_routes() -> Router<Arc<AppState>> {
 fn admin_theme_routes() -> Router<Arc<AppState>> {
     Router::new()
         .route(
+            "/api/v1/admin/layouts/home",
+            get(modules::theme::handler::sections::get_home_layout)
+                .put(modules::theme::handler::sections::put_home_layout),
+        )
+        .route(
+            "/api/v1/admin/layouts/preview",
+            post(modules::theme::handler::sections::preview_layout),
+        )
+        .route(
             "/api/v1/admin/themes",
             get(modules::theme::handler::list_themes),
         )
