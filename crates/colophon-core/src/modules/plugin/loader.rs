@@ -1,5 +1,4 @@
 use semver::VersionReq;
-use std::collections::HashSet;
 use std::path::PathBuf;
 
 use crate::shared::error::{AppError, AppResult};
@@ -111,9 +110,6 @@ impl PluginLoader {
         for<'e> E: sqlx::Executor<'e, Database = sqlx::Sqlite> + Copy,
     {
         let manifests = self.scan_manifests().await?;
-        let enabled_ids = status::get_enabled_ids(executor).await?;
-        let enabled_set: HashSet<String> = enabled_ids.into_iter().collect();
-
         let mut discovered = Vec::new();
 
         for manifest in manifests {
@@ -137,15 +133,6 @@ impl PluginLoader {
                     continue;
                 }
                 Ok(true) => {}
-            }
-
-            if !enabled_set.is_empty() && !enabled_set.contains(&manifest.plugin.id) {
-                tracing::info!(
-                    module = "plugin",
-                    id = %manifest.plugin.id,
-                    "plugin not enabled, skipping"
-                );
-                continue;
             }
 
             status::ensure_installed(

@@ -36,10 +36,15 @@ pub async fn set_enabled<'e, E>(executor: E, id: &str, enabled: bool) -> AppResu
 where
     E: sqlx::Executor<'e, Database = sqlx::Sqlite>,
 {
-    sqlx::query("UPDATE plugins SET enabled = ? WHERE id = ?")
+    let result = sqlx::query("UPDATE plugins SET enabled = ? WHERE id = ?")
         .bind(i32::from(enabled))
         .bind(id)
         .execute(executor)
         .await?;
+    if result.rows_affected() == 0 {
+        return Err(crate::shared::error::AppError::NotFound(format!(
+            "Unknown plugin: {id}"
+        )));
+    }
     Ok(())
 }

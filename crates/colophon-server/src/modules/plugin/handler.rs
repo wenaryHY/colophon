@@ -166,32 +166,12 @@ pub async fn toggle_plugin(
     Path(plugin_name): Path<String>,
     _admin: AdminUser,
 ) -> AppResult<Json<ApiResponse<serde_json::Value>>> {
-    let enabled_ids = status::get_enabled_ids(&state.pool).await?;
-    let currently_enabled = enabled_ids.contains(&plugin_name);
-    let new_enabled = !currently_enabled;
-
-    status::set_enabled(&state.pool, &plugin_name, new_enabled).await?;
-
-    if new_enabled {
-        // 启用时：重新初始化该插件的 hook（调用 init_all）
-        if let Err(e) = state.plugin_manager.write().await.init_all(&state).await {
-            tracing::error!(
-                module = "plugin",
-                plugin = %plugin_name,
-                error = %e,
-                "failed to re-init plugin hooks after enabling"
-            );
-        }
-    } else {
-        // 禁用时：移除该插件注册的所有 hook
-        let hook_registry = state.plugin_manager.read().await.hook_registry().clone();
-        hook_registry.unregister_all(&plugin_name).await;
-        tracing::info!(
-            module = "plugin",
-            plugin = %plugin_name,
-            "plugin disabled, hooks unregistered"
-        );
-    }
+    let new_enabled = state
+        .plugin_manager
+        .read()
+        .await
+        .toggle(&state.pool, &plugin_name)
+        .await?;
 
     tracing::info!(
         module = "plugin",
