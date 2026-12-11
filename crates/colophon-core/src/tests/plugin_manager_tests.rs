@@ -179,6 +179,36 @@ mod plugin_manager_tests {
     }
 
     #[tokio::test]
+    async fn compiled_hooks_pin_bytes_until_disabled_and_revalidate_on_enable() {
+        let state = build_test_state().await;
+        let id = "hello-world-a3f9b2c1";
+        let root = fixture(&[id]).await;
+        let manager = discover(&state, &root).await;
+        manager.init_all(&state).await.unwrap();
+        let path = root.path().join(id).join("plugin.wasm");
+        tokio::fs::write(&path, b"broken module").await.unwrap();
+        let (first, second) = tokio::join!(filtered_title(&manager), filtered_title(&manager));
+        assert_eq!(first, "Hello [Wasm Validated]");
+        assert_eq!(second, first);
+        assert!(!manager.toggle(&state.pool, id).await.unwrap());
+        assert_eq!(filtered_title(&manager).await, "Hello");
+        assert!(manager.toggle(&state.pool, id).await.is_err());
+        assert!(
+            status::get_enabled_ids(&state.pool)
+                .await
+                .unwrap()
+                .is_empty()
+        );
+        tokio::fs::write(&path, b"\0asm\x01\0\0\0").await.unwrap();
+        assert!(manager.toggle(&state.pool, id).await.is_err());
+        tokio::fs::copy(hello_world_plugin_dir().join("plugin.wasm"), &path)
+            .await
+            .unwrap();
+        assert!(manager.toggle(&state.pool, id).await.unwrap());
+        assert_eq!(filtered_title(&manager).await, "Hello [Wasm Validated]");
+    }
+
+    #[tokio::test]
     async fn manager_loads_discovered_wasm_plugins() {
         let empty = PluginManager::load();
         assert!(empty.is_empty());

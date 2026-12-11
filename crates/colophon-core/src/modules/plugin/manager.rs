@@ -5,7 +5,6 @@ use std::sync::Arc;
 #[cfg(feature = "axum")]
 use axum::Router;
 use minijinja::Environment;
-use tokio::sync::RwLock;
 
 use super::status;
 use crate::shared::error::{AppError, AppResult};
@@ -17,12 +16,11 @@ use super::hook::Hook;
 use super::hook_registry::HookRegistry;
 use super::loader::DiscoveredPlugin;
 use super::manifest::PluginManifest;
-use super::sandbox::{WasmHookHandler, WasmRuntime};
+use super::sandbox::WasmHookHandler;
 
 /// `PluginManager` — 基于 Extism Wasm 运行时的插件管理器。
 ///
-/// Manifest 在 `init_all` 时编译并常驻缓存，每次 Hook 触发时创建短生命周期的
-/// `extism::Plugin` 实例，调用完毕立即丢弃（RAII）。
+/// Each active plugin owns one compiled module shared by its registered hooks.
 pub struct PluginManager {
     hook_registry: Arc<HookRegistry>,
     manifests: Vec<PluginManifest>,
@@ -71,19 +69,7 @@ impl PluginManager {
             return Ok(Vec::new());
         }
         let path = self.plugin_dirs[id].join("plugin.wasm");
-        if !tokio::fs::try_exists(&path).await? {
-            return Err(AppError::BadRequest(format!(
-                "Missing plugin.wasm for {id}"
-            )));
-        }
-        let mut runtime = WasmRuntime::new();
-        runtime
-            .load_module(id, &path)
-            .map_err(|e| AppError::Internal(e.to_string()))?;
-        let handler = Arc::new(WasmHookHandler {
-            plugin_id: id.clone(),
-            wasm_runtime: Arc::new(RwLock::new(runtime)),
-        });
+        let handler = Arc::new(WasmHookHandler::compile(id, &path).await?);
         let mut hooks = Vec::new();
         for def in definitions {
             hooks.push(match def.hook_type.as_str() {

@@ -1,10 +1,10 @@
-use extism::{Manifest, Plugin, Wasm};
+use extism::{CompiledPlugin, Manifest, Plugin, PluginBuilder, Wasm};
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::path::Path;
 use std::sync::Arc;
 use std::time::Duration;
-use tokio::sync::RwLock;
+
 use tokio::time::timeout;
 
 use super::hook::{HookContext, HookData, HookHandler};
@@ -42,7 +42,7 @@ struct HookResponse {
     error: Option<String>,
 }
 
-/// 管理所有已编译的 Wasm Manifest（线程安全，可跨 tokio 任务共享）
+/// File-backed manifest descriptors for standalone sandbox probes.
 pub struct WasmRuntime {
     pub manifests: HashMap<String, Manifest>,
 }
@@ -61,17 +61,11 @@ impl WasmRuntime {
         }
     }
 
-    /// 从 .wasm 文件编译 Manifest 并缓存
+    /// Prepare a file-backed manifest without compiling it.
     pub fn load_module(&mut self, plugin_id: &str, wasm_path: &Path) -> Result<(), PluginError> {
         // Wasm::file 是 infallible 的（仅构造描述符，编译在 Plugin 创建时发生）
         let wasm = Wasm::file(wasm_path);
-        let manifest = Manifest::new([wasm])
-            .with_allowed_hosts(std::iter::empty()) // 禁止网络
-            .with_allowed_paths(std::iter::empty()) // 禁止文件系统
-            .with_timeout(Duration::from_secs(5)) // Wasm 引擎内掐断死循环 (Fuel/epoch)
-            // with_memory_max 参数为 Wasm 页数，每页 64KB
-            // 160 页 = 10MB，限制 Wasm 线性内存防止恶意内存分配
-            .with_memory_max(160);
+        let manifest = sandbox_manifest(wasm);
         self.manifests.insert(plugin_id.to_string(), manifest);
         Ok(())
     }
@@ -86,7 +80,46 @@ impl WasmRuntime {
 /// Wasm 插件 Hook 处理器 — 实现 `HookHandler` trait，桥接 Wasm 调用
 pub struct WasmHookHandler {
     pub plugin_id: String,
-    pub wasm_runtime: Arc<RwLock<WasmRuntime>>,
+    compiled: Arc<CompiledPlugin>,
+}
+
+fn sandbox_manifest(wasm: Wasm) -> Manifest {
+    Manifest::new([wasm])
+        .with_allowed_hosts(std::iter::empty())
+        .with_allowed_paths(std::iter::empty())
+        .with_timeout(Duration::from_secs(WASM_HOOK_TIMEOUT_SECS))
+        .with_memory_max(160) // 160 × 64 KiB = 10 MiB
+}
+
+impl WasmHookHandler {
+    /// Snapshot the module at activation. In-flight hooks keep the old generation alive.
+    pub async fn compile(id: &str, path: &Path) -> AppResult<Self> {
+        let bytes = tokio::fs::read(path).await?;
+        let compiled = tokio::task::spawn_blocking(move || {
+            let module = PluginBuilder::new(sandbox_manifest(Wasm::data(bytes)))
+                .with_wasi(true)
+                .compile()
+                .map_err(|e| PluginError::WasmCompileError(e.to_string()))?;
+            let probe = Plugin::new_from_compiled(&module)
+                .map_err(|e| PluginError::RuntimeError(e.to_string()))?;
+            if !probe.function_exists("handle_hook") {
+                return Err(PluginError::WasmCompileError(
+                    "missing handle_hook export".into(),
+                ));
+            }
+            Ok(module)
+        })
+        .await
+        .map_err(|e| AppError::Internal(format!("Wasm compilation task failed: {e}")))?
+        .map_err(|e| {
+            tracing::error!(plugin = id, error = %e, "Wasm activation failed");
+            AppError::BadRequest(format!("Invalid Wasm plugin: {id}"))
+        })?;
+        Ok(Self {
+            plugin_id: id.to_owned(),
+            compiled: Arc::new(compiled),
+        })
+    }
 }
 
 /// Wasm hook 调用的最大允许执行时间。
@@ -100,29 +133,18 @@ const WASM_HOOK_TIMEOUT_SECS: u64 = 5;
 const MAX_WASM_OUTPUT_BYTES: usize = 1024 * 1024;
 
 async fn invoke_wasm_blocking(
-    runtime: Arc<RwLock<WasmRuntime>>,
+    compiled: Arc<CompiledPlugin>,
     plugin_id: &str,
     hook_name: &str,
     json_input: String,
 ) -> AppResult<(String, u128)> {
-    let plugin_id_owned = plugin_id.to_string();
     let blocking_task = tokio::task::spawn_blocking(move || {
-        // 读取锁获取 Manifest 引用后立即克隆，释放锁
-        let manifest = {
-            let guard = runtime.blocking_read();
-            guard
-                .manifests
-                .get(&plugin_id_owned)
-                .cloned()
-                .ok_or_else(|| PluginError::RuntimeError("plugin manifest not found".into()))?
-        };
-
-        let mut plugin = Plugin::new(&manifest, [], true)
+        let mut plugin = Plugin::new_from_compiled(&compiled)
             .map_err(|e| PluginError::RuntimeError(e.to_string()))?;
 
         let start = std::time::Instant::now();
         let result: Result<String, extism::Error> = plugin.call("handle_hook", &json_input);
-        let took_ms = start.elapsed().as_millis();
+        let guest_us = start.elapsed().as_micros();
 
         // RAII: 显式释放 Plugin，确保 Wasm 线性内存正确回收
         drop(plugin);
@@ -136,7 +158,7 @@ async fn invoke_wasm_blocking(
             )));
         }
 
-        Ok((output, took_ms))
+        Ok((output, guest_us))
     });
 
     match timeout(Duration::from_secs(WASM_HOOK_TIMEOUT_SECS), blocking_task).await {
@@ -179,6 +201,7 @@ async fn invoke_wasm_blocking(
 #[async_trait::async_trait]
 impl HookHandler for WasmHookHandler {
     async fn run(&self, ctx: &mut HookContext) -> AppResult<()> {
+        let started = std::time::Instant::now();
         // 1. 序列化 HookContext 为 JSON（扁平化去掉 Rust enum 包装）
         let inner_data = hook_data_to_value(&ctx.data)?;
         let request = HookRequest {
@@ -189,21 +212,13 @@ impl HookHandler for WasmHookHandler {
             .map_err(|e| AppError::Internal(format!("Wasm 请求序列化失败: {e}")))?;
 
         // 2. 通过 spawn_blocking + timeout 调用 Wasm
-        let (json_output, took_ms) = invoke_wasm_blocking(
-            self.wasm_runtime.clone(),
+        let (json_output, guest_us) = invoke_wasm_blocking(
+            self.compiled.clone(),
             &self.plugin_id,
             &ctx.hook_name,
             json_input,
         )
         .await?;
-
-        tracing::debug!(
-            module = "wasm",
-            plugin = %self.plugin_id,
-            hook = %ctx.hook_name,
-            took_ms = took_ms,
-            "wasm hook executed"
-        );
 
         // 4. 反序列化响应
         let response: HookResponse = serde_json::from_str(&json_output).map_err(|e| {
@@ -235,6 +250,8 @@ impl HookHandler for WasmHookHandler {
                 .map_err(|e| AppError::Internal(format!("修改后的数据反序列化失败: {e}")))?;
         }
 
+        tracing::debug!(plugin = %self.plugin_id, hook = %ctx.hook_name,
+            guest_us, total_us = started.elapsed().as_micros(), "wasm hook executed");
         Ok(())
     }
 }
