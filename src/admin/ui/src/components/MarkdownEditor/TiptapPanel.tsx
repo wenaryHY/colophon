@@ -1,3 +1,4 @@
+import { createPortal } from 'react-dom';
 import { useEffect, useImperativeHandle, useRef, useState, type Ref } from 'react';
 import { useEditor, EditorContent, type JSONContent } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
@@ -20,6 +21,7 @@ type ArticleDocument = components['schemas']['ArticleDocument'];
 
 interface Props {
   ref?: Ref<MarkdownEditorHandle>;
+  toolbarTarget?: HTMLElement | null;
   value: string;
   onChange: (value: string) => void;
   onHtmlChange?: (html: string) => void;
@@ -33,7 +35,7 @@ const PRESET_COLORS = [
   '#4a86e8', '#0000ff', '#9900ff', '#ff00ff',
 ];
 
-export function TiptapPanel({ ref, value, onChange, onHtmlChange, document: articleDocument, onDocumentChange }: Props) {
+export function TiptapPanel({ toolbarTarget, ref, value, onChange, onHtmlChange, document: articleDocument, onDocumentChange }: Props) {
   const { t, lang } = useI18n();
   const supportsCards = !!onDocumentChange;
   const isExternalUpdateRef = useRef(false);
@@ -155,12 +157,9 @@ export function TiptapPanel({ ref, value, onChange, onHtmlChange, document: arti
 
   if (!editor) return null;
 
-  return (
-    <div style={{ height: '100%', display: 'flex', flexDirection: 'column' }}>
-      {supportsCards && (
+  const cardControl = supportsCards && (
         <label className="document-card-control">
-          {t('insertArticleCard')}
-          <select value="" onChange={event => {
+          <select aria-label={t('insertArticleCard')} value="" onChange={event => {
             const kind = event.target.value;
             if (isArticleCard(kind)) editor.chain().focus().insertContent({ type: kind }).run();
           }}>
@@ -170,8 +169,8 @@ export function TiptapPanel({ ref, value, onChange, onHtmlChange, document: arti
             )}
           </select>
         </label>
-      )}
-      {/* 格式化工具栏 */}
+  );
+  const toolbar = (
       <div
         role="toolbar"
         aria-label={t('editorToolbar')}
@@ -461,7 +460,12 @@ export function TiptapPanel({ ref, value, onChange, onHtmlChange, document: arti
           </Modal>
         </span>
       </div>
+  );
+  const tools = <>{toolbar}{cardControl}</>;
 
+  return (
+    <div className="document-visual-editor">
+      {toolbarTarget ? createPortal(tools, toolbarTarget) : tools}
       {/* 编辑器内容区 */}
       <div
         id="tiptap-content-area"

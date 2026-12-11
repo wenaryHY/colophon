@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useImperativeHandle, useRef, useState, type Ref } from 'react';
+import { createPortal } from 'react-dom';
+import { Undo2, Redo2, ImagePlus } from 'lucide-react';
 import { undo, redo } from '@codemirror/commands';
 import type { EditorView } from '@codemirror/view';
 import { CodeMirrorPanel } from './CodeMirrorPanel';
@@ -41,11 +43,13 @@ interface Props {
   onModeChange?: (mode: EditorMode) => void;
   /** 是否显示顶部源码/可视化 Tab 栏，默认 true */
   showTabBar?: boolean;
+  modeTarget?: HTMLElement | null;
+  toolbarTarget?: HTMLElement | null;
   /** 从外部控制的模式。设置此 prop 时，切换按钮仍然可用，但初始值由 prop 决定。变化时 MarkdownEditor 会跟随切换。 */
   forcedMode?: EditorMode;
 }
 
-export function MarkdownEditor({ ref, value, onChange, onHtmlChange, document, onDocumentChange, onModeChange, showTabBar = true, forcedMode }: Props) {
+export function MarkdownEditor({ ref, value, onChange, onHtmlChange, document, onDocumentChange, onModeChange, showTabBar = true, forcedMode, modeTarget, toolbarTarget }: Props) {
   const { t } = useI18n();
   const [requestedMode, setMode] = useState<EditorMode>(forcedMode || (document ? 'wysiwyg' : 'source'));
   const mode = document ? 'wysiwyg' : requestedMode;
@@ -138,13 +142,8 @@ export function MarkdownEditor({ ref, value, onChange, onHtmlChange, document, o
     }
   }
 
-  return (
-    <div className="studio-markdown" style={{ display: 'flex', flexDirection: 'column', gap: '0' }}>
-      {/* Tab Bar — 仅在 showTabBar 时渲染 */}
-      {showTabBar && (
-      <div className="document-mode-bar">
-        <button className="document-history-button" type="button" onClick={() => changeHistory('undo')} title={t('editorUndo')} aria-label={t('editorUndo')}>↶</button>
-        <button className="document-history-button" type="button" onClick={() => changeHistory('redo')} title={t('editorRedo')} aria-label={t('editorRedo')}>↷</button>
+  const modes = (
+    <div className="document-mode-bar">
         <TabButton active={mode === 'source'} disabled={!!document} onClick={() => handleModeChange('source')}>
           <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
             <polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/>
@@ -158,50 +157,29 @@ export function MarkdownEditor({ ref, value, onChange, onHtmlChange, document, o
           {t('visual')}
         </TabButton>
 
-        {/* Media library button */}
-        <button
-          type="button"
-          onClick={() => setMediaOpen(true)}
-          title={t('insertMedia')}
-          style={{
-            display: 'inline-flex', alignItems: 'center', gap: '5px',
-            padding: '7px 12px', borderRadius: '8px',
-            border: '1px solid var(--border-default)',
-            background: 'var(--bg-subtle)',
-            color: 'var(--text-secondary)',
-            fontSize: '12.5px', fontWeight: 500, cursor: 'pointer',
-            transition: 'all 0.15s ease',
-            marginLeft: '6px',
-          }}
-          onMouseEnter={e => {
-            (e.currentTarget as HTMLButtonElement).style.borderColor = 'var(--primary-500)';
-            (e.currentTarget as HTMLButtonElement).style.color = 'var(--primary-500)';
-          }}
-          onMouseLeave={e => {
-            (e.currentTarget as HTMLButtonElement).style.borderColor = 'var(--border-default)';
-            (e.currentTarget as HTMLButtonElement).style.color = 'var(--text-secondary)';
-          }}
-        >
-          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-            <rect x="3" y="3" width="18" height="18" rx="2" ry="2"/>
-            <circle cx="8.5" cy="8.5" r="1.5"/>
-            <polyline points="21 15 16 10 5 21"/>
-          </svg>
-          {t('mediaLibrary')}
-        </button>
+    </div>
+  );
+  const actions = (
+    <div className="document-ribbon-actions">
+      <button type="button" className="document-history-button" onClick={() => changeHistory('undo')}
+        title={t('editorUndo')} aria-label={t('editorUndo')}><Undo2 size={16} /></button>
+      <button type="button" className="document-history-button" onClick={() => changeHistory('redo')}
+        title={t('editorRedo')} aria-label={t('editorRedo')}><Redo2 size={16} /></button>
+      <button type="button" className="document-history-button" onClick={() => setMediaOpen(true)}
+        title={t('mediaLibrary')} aria-label={t('mediaLibrary')}><ImagePlus size={16} /></button>
+    </div>
+  );
 
-        <span className="document-mode-hint">
-          {document ? t('cardsUseVisual') : mode === 'source' ? t('markdownSource') : t('wysiwyg')}
-        </span>
-      </div>
-      )}
-
+  return (
+    <div className="studio-markdown">
+      {showTabBar && (modeTarget ? createPortal(modes, modeTarget) : modes)}
+      {showTabBar && (toolbarTarget ? createPortal(actions, toolbarTarget) : actions)}
       {/* Editor Panels */}
       <div style={{ flex: 1, overflow: 'hidden', minHeight: '320px' }}>
         {mode === 'source' ? (
           <CodeMirrorPanel value={value} onChange={handleChange} onEditorReady={handleEditorReady} />
         ) : (
-          <TiptapPanel ref={visualRef} value={value} onChange={handleChange} onHtmlChange={onHtmlChange}
+          <TiptapPanel toolbarTarget={toolbarTarget} ref={visualRef} value={value} onChange={handleChange} onHtmlChange={onHtmlChange}
             document={document} onDocumentChange={onDocumentChange} />
         )}
       </div>
@@ -220,22 +198,6 @@ function TabButton({ active, disabled, onClick, children }: { active: boolean; d
       aria-pressed={active}
       disabled={disabled}
       onClick={onClick}
-      style={{
-        display: 'inline-flex',
-        alignItems: 'center',
-        gap: '5px',
-        padding: '7px 14px',
-        borderRadius: '8px 8px 0 0',
-        border: 'none',
-        borderBottom: active ? '2px solid var(--primary-500)' : '2px solid transparent',
-        background: active ? 'var(--bg-card)' : 'transparent',
-        color: active ? 'var(--primary-500)' : 'var(--text-muted)',
-        fontSize: '13px',
-        fontWeight: active ? 600 : 500,
-        cursor: 'pointer',
-        transition: 'all 0.15s ease',
-        marginBottom: '-1px',
-      }}
     >
       {children}
     </button>
