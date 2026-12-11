@@ -1,0 +1,17 @@
+export const adminNavigation = [
+  { label: 'dashboard', path: '/dashboard' },
+  { label: 'posts', path: '/posts' },
+  { label: 'categories', path: '/categories' },
+  { label: 'tags', path: '/tags' },
+  { label: 'comments', path: '/comments' },
+  { label: 'upload', path: '/upload' },
+  { label: 'mediaCategories', path: '/media-categories' },
+  { label: 'themes', path: '/themes' },
+  { label: 'plugins', path: '/plugins' },
+  { label: 'webhooks', path: '/webhooks' },
+  { label: 'apiKeys', path: '/api-keys' },
+  { label: 'trash', path: '/trash' },
+  { label: 'backups', path: '/backups' },
+  { label: 'settings', path: '/settings' },
+  { label: 'fabSettings', path: '/fab-settings' },
+];

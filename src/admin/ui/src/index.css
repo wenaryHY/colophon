@@ -1,10 +1,7 @@
 @import "tailwindcss";
+@import "./studio.css";
 
-/* ═══════════════════════════════════════════════════════════════
-   Colophon 管理后台 — 设计令牌体系 v3
-   基于 Material Design 3 (MD3) Tonal Layering
-   保留品牌色 Orange (#f97316)，其余完全遵循 MD3 色彩体系
-   ═══════════════════════════════════════════════════════════════ */
+/* Colophon admin palette and semantic aliases. */
 
 /* ── 本地字体 ── */
 @font-face {
@@ -135,15 +132,15 @@
   --popover-foreground:#0e1115;
 
   /* ── 语义动作色 ── */
-  --primary:            #f97316;
+  --primary:            #1967d2;
   --primary-foreground: #ffffff;
-  --primary-dim:        #ea580c;
-  --secondary:          #fff7ed;
-  --secondary-foreground:#7c2d12;
+  --primary-dim:        #1558b0;
+  --secondary:          #dbe8fd;
+  --secondary-foreground:#143769;
   --muted:              #f6f7f9;
-  --muted-foreground:   #7f8d9f;
-  --accent:             #fff7ed;
-  --accent-foreground:  #9a3412;
+  --muted-foreground:   #61666f;
+  --accent:             #dbe8fd;
+  --accent-foreground:  #143769;
   --destructive:        #ef4444;
   --destructive-foreground:#ffffff;
 
@@ -158,25 +155,25 @@
   /* ── 边框 / 输入 / 焦点 ── */
   --border: #ebebeb;
   --input:  #e2e3e4;
-  --ring:   #f97316;
+  --ring:   #1967d2;
 
   /* ── 数据可视化 (Google 4 色 + 橙) ── */
-  --chart-1: #f97316;
+  --chart-1: #1967d2;
   --chart-2: #ea4335;
   --chart-3: #fbbc05;
   --chart-4: #4285f4;
   --chart-5: #34a853;
 
   /* ── 侧边栏 ── */
-  --sidebar:                    #fffbf7;
+  --sidebar:                    #fafafb;
   --sidebar-foreground:         #333942;
-  --sidebar-primary:            #f97316;
+  --sidebar-primary:            #1967d2;
   --sidebar-primary-foreground: #ffffff;
-  --sidebar-accent:             #fff7ed;
-  --sidebar-accent-foreground:  #9a3412;
-  --sidebar-border:             #f0e8e0;
-  --sidebar-ring:               #f97316;
-  --sidebar-muted:              #7f8d9f;
+  --sidebar-accent:             #dbe8fd;
+  --sidebar-accent-foreground:  #143769;
+  --sidebar-border:             #e5e7ec;
+  --sidebar-ring:               #1967d2;
+  --sidebar-muted:              #61666f;
 
   /* ── 字体 ── */
   --font-sans: 'Inter', 'DM Sans', ui-sans-serif, sans-serif, system-ui;
@@ -233,7 +230,7 @@
      (既有组件引用 --md-*，统一映射到新视觉)
      ══════════════════════════════════════════ */
   --md-primary:              var(--primary);
-  --md-primary-dim:          #c2410c;
+  --md-primary-dim:          #1558b0;
   --md-on-primary:           var(--primary-foreground);
   --md-primary-container:    var(--accent);
   --md-on-primary-container: var(--accent-foreground);
@@ -344,15 +341,15 @@
   --popover:           #2e2e2e;
   --popover-foreground:#e5e5e5;
 
-  --primary:            #fb923c;
+  --primary:            #a8c7fa;
   --primary-foreground: #1c1917;
-  --primary-dim:        #c2410c;
-  --secondary:          #3d2c1e;
-  --secondary-foreground:#fed7aa;
+  --primary-dim:        #c6dbff;
+  --secondary:          #273c5c;
+  --secondary-foreground:#d7e5ff;
   --muted:              #2a2a2a;
   --muted-foreground:   #949494;
-  --accent:             #3d2c1e;
-  --accent-foreground:  #fdba74;
+  --accent:             #273c5c;
+  --accent-foreground:  #d7e5ff;
   --destructive:        #f87171;
   --destructive-foreground:#1c1917;
 
@@ -365,9 +362,9 @@
 
   --border: #2a2a2a;
   --input:  #363636;
-  --ring:   #fb923c;
+  --ring:   #a8c7fa;
 
-  --chart-1: #fb923c;
+  --chart-1: #a8c7fa;
   --chart-2: #f1204a;
   --chart-3: #fbeb35;
   --chart-4: #60a5fa;
@@ -375,12 +372,12 @@
 
   --sidebar:                    #171717;
   --sidebar-foreground:         #e5e5e5;
-  --sidebar-primary:            #fb923c;
+  --sidebar-primary:            #a8c7fa;
   --sidebar-primary-foreground: #1c1917;
-  --sidebar-accent:             #3d2c1e;
-  --sidebar-accent-foreground:  #fdba74;
+  --sidebar-accent:             #273c5c;
+  --sidebar-accent-foreground:  #d7e5ff;
   --sidebar-border:             #2a2a2a;
-  --sidebar-ring:               #fb923c;
+  --sidebar-ring:               #a8c7fa;
   --sidebar-muted:              #949494;
 
   --font-sans: 'Inter', 'DM Sans', ui-sans-serif, sans-serif, system-ui;
@@ -395,7 +392,7 @@
   --shadow-xl:  0 3px 0px 0px rgba(0, 0, 0, 0), 0 8px 10px -1px rgba(0, 0, 0, 0);
 
   /* ── 暗色下需要覆盖的 MD3 别名 ── */
-  --md-primary-dim:          #fdba74;
+  --md-primary-dim:          #d7e5ff;
   --md-tertiary-container:    #1e3a5f;
   --md-on-tertiary-container: #bfdbfe;
   --md-error-dim:            #f87171;
@@ -636,18 +633,18 @@ a:hover {
 .stats-grid {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
-  gap: 16px; margin-bottom: 20px;
+  gap: 1px; margin-bottom: 24px;
+  border-block: 1px solid var(--border); background: var(--border);
 }
 .stat-card {
-  background: var(--card); border: 1px solid var(--border);
-  border-radius: var(--radius-lg); padding: 16px;
+  background: var(--background); padding: 18px;
 }
 .stat-label {
   font-size: var(--text-xs); color: var(--muted-foreground);
   text-transform: uppercase; letter-spacing: 0.04em; font-weight: 500;
 }
 .stat-number {
-  font-size: 24px; font-weight: 700; color: var(--foreground);
+  font-size: 30px; font-weight: 800; color: var(--foreground);
   margin: 4px 0; line-height: 1.2;
 }
 .stat-meta { display: flex; align-items: center; gap: 4px; font-size: var(--text-xs); }
@@ -660,8 +657,8 @@ a:hover {
   display: grid; grid-template-columns: 2fr 1fr; gap: 16px; margin-bottom: 20px;
 }
 .chart-card {
-  background: var(--card); border: 1px solid var(--border);
-  border-radius: var(--radius-lg); padding: 16px;
+  background: var(--muted);
+  border-radius: 24px; padding: 20px;
 }
 .card-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; }
 .card-header h4 { font-size: var(--text-base); font-weight: 600; color: var(--foreground); }

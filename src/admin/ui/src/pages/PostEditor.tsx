@@ -116,7 +116,7 @@ function DesktopPostEditor({ id }: { id?: string }) {
   }
 
   return (
-    <div style={{ height: '100%', display: 'flex', flexDirection: 'column' }}>
+    <div className="studio-editor" style={{ height: '100%', display: 'flex', flexDirection: 'column' }}>
       {/* 草稿恢复提示 */}
       {draftRecovery && (
         <div style={{
@@ -135,11 +135,13 @@ function DesktopPostEditor({ id }: { id?: string }) {
       {/* ── 顶部栏 ── */}
       <div style={{
         display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-        padding: '12px 0', marginBottom: '16px', flexShrink: 0,
+        padding: '8px 0 14px', marginBottom: '16px', flexShrink: 0, flexWrap: 'wrap', gap: 12,
+        borderBottom: '1px solid var(--border)',
       }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
           <button
             onClick={() => navigate('/posts')}
+            aria-label={t('backToList')}
             style={{
               display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
               width: '40px', height: '40px', borderRadius: 'var(--radius-full)',
@@ -226,9 +228,9 @@ function DesktopPostEditor({ id }: { id?: string }) {
       </div>
 
       {/* ── 编辑器主体 ── */}
-      <div style={{ flex: 1, display: 'grid', gridTemplateColumns: '1fr 260px', gap: '20px', minHeight: 0 }}>
+      <div style={{ flex: 1, display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(220px, 260px)', gap: '20px', minHeight: 0 }}>
         {/* 左侧：标题 + 编辑器 */}
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '16px', minHeight: 0 }}>
+        <div className="studio-editor-paper">
           <Input
             label={t('titleLabel')}
             placeholder={t('titlePlaceholder')}
@@ -238,11 +240,11 @@ function DesktopPostEditor({ id }: { id?: string }) {
 
           {pageEditMode === 'editor' ? (
             <>
-              <div style={{ flex: 1, display: 'flex', flexDirection: 'column', minHeight: 0 }}>
+              <div className="studio-editor-body">
                 <div style={{ fontSize: '13px', fontWeight: 600, color: 'var(--md-on-surface-variant)', marginBottom: '6px' }}>
                   {t('postContentLabel')}
                 </div>
-                <div style={{ flex: 1, display: 'flex', flexDirection: 'column', minHeight: 0 }}>
+                <div className="studio-editor-content">
                   <MarkdownEditor value={content} onChange={setContent} onHtmlChange={setContentHtml}
                     document={contentType === 'post' ? contentDocument : undefined}
                     onDocumentChange={contentType === 'post' ? setContentDocument : undefined} />

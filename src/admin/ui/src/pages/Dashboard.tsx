@@ -4,7 +4,6 @@ import { useQuery } from '@tanstack/react-query';
 import { apiData, API_PREFIX, getQueryClient } from '../lib/api';
 import { esc } from '../lib/utils';
 import type { AdminPost, Category, Comment, PaginatedResponse } from '../types';
-import { PageHeader } from '../components/PageHeader';
 import { Button } from '../components/Button';
 import { StatusBadge } from '../components/StatusBadge';
 import { PostsSkeleton } from '../components/Skeleton';
@@ -12,7 +11,7 @@ import { useI18n } from '../i18n';
 import { useResponsive } from '../hooks/useResponsive';
 import {
   IconFileText, IconCheckCircle, IconEdit, IconMessageSquare,
-  IconTrendingUp, IconPlus, IconEye,
+  IconPlus, IconEye,
 } from '../components/Icons';
 
 /* ═════════════ 工具函数 ═════════════ */
@@ -59,7 +58,7 @@ function buildCategoryDistribution(posts: AdminPost[], categories: Category[]) {
 
 /* ═════════════ 主组件 ═════════════ */
 export default function Dashboard() {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   const navigate = useNavigate();
   const { isMobile } = useResponsive();
 
@@ -129,21 +128,35 @@ export default function Dashboard() {
     [posts]
   );
 
+  const latestDraft = posts.find(post => post.status === 'draft');
   const recentComments = commentsPayload?.items ?? [];
 
   if (isLoading && posts.length === 0) return <PostsSkeleton />;
 
   return (
     <>
-      <PageHeader
-        title={t('dashboard')}
-        subtitle={t('subtitle')}
-        actions={
-          <Button onClick={() => navigate('/posts/new')}>
-            <IconPlus /> {t('newPost')}
-          </Button>
-        }
-      />
+      <section className="studio-dashboard-intro" aria-labelledby="studio-dashboard-title">
+        <div>
+          <p className="studio-dashboard-kicker">Colophon Studio</p>
+          <h1 id="studio-dashboard-title">{t('dashboard')}</h1>
+          <p>{t('subtitle')}</p>
+          <div className="studio-page-actions">
+            <Button onClick={() => navigate('/posts/new')}><IconPlus /> {t('newPost')}</Button>
+            <Button variant="ghost" onClick={() => navigate('/themes/home-layout')}>
+              {lang === 'zh' ? '编排首页' : 'Arrange homepage'}
+            </Button>
+          </div>
+        </div>
+        <div className="studio-dashboard-draft">
+          <IconEdit size={22} />
+          <div>
+            <p>{lang === 'zh' ? '接着写' : 'Continue writing'}</p>
+            {latestDraft ? (
+              <button type="button" onClick={() => navigate(`/posts/${latestDraft.id}/edit`)}>{latestDraft.title}</button>
+            ) : <span>{lang === 'zh' ? '暂无草稿' : 'No drafts yet'}</span>}
+          </div>
+        </div>
+      </section>
 
       {/* 统计卡片 */}
       <div className="stats-grid">
@@ -160,7 +173,7 @@ export default function Dashboard() {
           <div className="stat-number">{publishedCount}</div>
           <div className="stat-meta">
             <IconCheckCircle size={14} style={{ color: 'var(--success)' }} />
-            <span className="trend-up"><IconTrendingUp size={12} />{t('trendUp')}</span>
+            <span className="trend-label">{t('trendLabel')}</span>
           </div>
         </div>
         <div className="stat-card">
@@ -186,14 +199,14 @@ export default function Dashboard() {
         <div className="chart-card">
           <div className="card-header">
             <h4>{t('postingTrend')}</h4>
-            <span className="text-muted text-xs">{t('views')}</span>
+            <span className="text-muted text-xs">{lang === 'zh' ? '近 7 天 · 篇' : 'Last 7 days · posts'}</span>
           </div>
           <div className="bar-chart">
             {trend.map((b) => (
               <div key={b.label} className="bar-col">
                 <div
                   className="bar"
-                  style={{ height: `${Math.max(6, (b.count / maxTrend) * 100)}%`, minHeight: '4px' }}
+                  style={{ height: `${(b.count / maxTrend) * 100}%` }}
                   title={`${b.label}: ${b.count}`}
                 />
                 <div className="bar-label">{b.label.slice(5)}</div>

@@ -8,7 +8,7 @@ interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   loading?: boolean;
 }
 
-/* ── 语义色 + 克制圆角（新设计：扁平、4/6px 圆角，非 pill） ── */
+
 const VARIANTS = {
   primary: {
     bg:       'var(--primary)',
@@ -38,18 +38,17 @@ const VARIANTS = {
   },
 };
 
-/* ── 新设计：克制圆角（sm 4px，md/lg 6px） ── */
+
 const SIZES = {
-  sm: { height: '30px', padding: '0 12px', fontSize: '12px', radius: 'var(--radius-sm)' },
-  md: { height: '36px', padding: '0 16px', fontSize: '13px', radius: 'var(--radius-md)' },
-  lg: { height: '42px', padding: '0 20px', fontSize: '14px', radius: 'var(--radius-md)' },
+  sm: { height: '30px', padding: '0 12px', fontSize: '12px', radius: 'var(--radius-full)' },
+  md: { height: '40px', padding: '0 16px', fontSize: '13px', radius: 'var(--radius-full)' },
+  lg: { height: '44px', padding: '0 20px', fontSize: '14px', radius: 'var(--radius-full)' },
 };
 
 export function Button({
   variant = 'primary', size = 'md', loading = false,
   children, disabled, style,
   className,
-  onMouseEnter, onMouseLeave,
   ...props
 }: ButtonProps) {
   const v = VARIANTS[variant];
@@ -72,7 +71,7 @@ export function Button({
     boxShadow: 'none',
     cursor: isDisabled ? 'not-allowed' : 'pointer',
     opacity: isDisabled ? 0.45 : 1,
-    transition: 'all 0.2s cubic-bezier(0.4, 0, 0.2, 1)',
+    transition: 'background var(--transition-fast)',
     whiteSpace: 'nowrap' as const,
     fontFamily: 'inherit',
     letterSpacing: '0.01em',
@@ -81,34 +80,11 @@ export function Button({
 
   return (
     <button
-      className={className}
+      className={['studio-button', className].filter(Boolean).join(' ')}
+      aria-busy={loading || undefined}
       disabled={isDisabled}
-      style={baseStyle}
-      onMouseEnter={(e) => {
-        if (!isDisabled) {
-          e.currentTarget.style.background = v.hoverBg;
-          e.currentTarget.style.transform = 'scale(0.97)';
-        }
-        onMouseEnter?.(e);
-      }}
-      onMouseLeave={(e) => {
-        if (!isDisabled) {
-          e.currentTarget.style.background = v.bg;
-          e.currentTarget.style.transform = 'scale(1)';
-        }
-        onMouseLeave?.(e);
-      }}
-      onMouseDown={(e) => {
-        if (!isDisabled) {
-          e.currentTarget.style.transform = 'scale(0.95)';
-        }
-      }}
-      onMouseUp={(e) => {
-        if (!isDisabled) {
-          e.currentTarget.style.transform = 'scale(0.97)';
-        }
-      }}
       {...props}
+      style={{ ...baseStyle, '--button-hover': v.hoverBg } as React.CSSProperties}
     >
       {loading && <Spinner size={size === 'sm' ? 14 : 16} />}
       {children}

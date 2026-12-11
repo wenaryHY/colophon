@@ -7,7 +7,9 @@ import { PostsSkeleton } from './components/Skeleton';
 import { SlotsContext, type SlotInfo } from './lib/slots';
 import { PreviewProvider } from './preview';
 import { FabContainer } from './fab';
-import { IconMenu } from './components/Icons';
+import { AdminHeader } from './components/AdminHeader';
+import { DialogSurface } from './components/DialogSurface';
+import { useI18n } from './i18n';
 
 // 关键首屏页面保持 eager，Login 是非登录态的首屏、Setup 是首次安装
 import Login from './pages/Login';
@@ -86,6 +88,7 @@ function isPostEditorRoute(pathname: string): boolean {
 function AdminLayout() {
   const location = useLocation();
   const navigate = useNavigate();
+  const { lang } = useI18n();
   const activePage = getActivePage(location.pathname);
   const { isMobile, isTablet, isDesktop } = useResponsive();
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -98,73 +101,36 @@ function AdminLayout() {
     setMobileOpen(false);
   }
 
+  const sidebar = (
+    <Sidebar
+      activePage={activePage}
+      onNavigate={(page) => navigate(pageToRoute[page] || '/posts')}
+      mobileOpen={mobileOpen}
+      setMobileOpen={setMobileOpen}
+      isMobile={isMobile}
+      isTablet={isTablet}
+      isDesktop={isDesktop}
+    />
+  );
   return (
-    <div style={{ display: 'flex', height: '100vh', overflow: 'hidden' }}>
-      <Sidebar
-        activePage={activePage}
-        onNavigate={(page) => navigate(pageToRoute[page] || '/posts')}
-        mobileOpen={mobileOpen}
-        setMobileOpen={setMobileOpen}
-        isMobile={isMobile}
-        isTablet={isTablet}
-        isDesktop={isDesktop}
-      />
-
-      {/* 移动端 hamburger 按钮 — 编辑器页面自身有 AppBar，为避免重叠此处隐藏 */}
-      {isMobile && !isEditorRoute && (
-        <button
-          onClick={() => setMobileOpen(true)}
-          style={{
-            position: 'fixed',
-            top: '12px',
-            left: '12px',
-            zIndex: 999,
-            width: '40px',
-            height: '40px',
-            borderRadius: '50%',
-            background: 'var(--md-surface-container)',
-            border: 'none',
-            cursor: 'pointer',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            color: 'var(--md-on-surface)',
-            boxShadow: '0 1px 4px rgba(0,0,0,0.12)',
-          }}
-        >
-          <IconMenu size={20} />
-        </button>
-      )}
-
-      {/* 移动端 overlay 蒙层 */}
+    <div className="studio-shell">
+      {!isMobile && sidebar}
       {isMobile && mobileOpen && (
-        <div
-          onClick={() => setMobileOpen(false)}
-          style={{
-            position: 'fixed',
-            inset: 0,
-            zIndex: 999,
-            background: 'rgba(0,0,0,0.5)',
-          }}
-        />
+        <DialogSurface className="studio-drawer" labelledBy="studio-drawer-title"
+          onClose={() => setMobileOpen(false)}>
+          <span id="studio-drawer-title" className="sr-only">{lang === 'zh' ? '后台导航' : 'Admin navigation'}</span>
+          {sidebar}
+        </DialogSurface>
       )}
-
-      {/* 主内容区 */}
-      <main style={{
-        flex: 1,
-        padding: isMobile ? '16px' : '32px',
-        background: 'var(--bg-base)',
-        overflow: 'auto',
-        minHeight: 0,
-        marginLeft: isMobile ? 0 : undefined,
-      }}>
-        <Suspense fallback={<PostsSkeleton />}>
-          <Outlet />
-        </Suspense>
-      </main>
-
-      {/* FAB 仅在桌面/平板端显示，移动端工具栏由各页面自行提供 */}
-      {!isMobile && <FabContainer />}
+      <div className="studio-workspace">
+        {!isEditorRoute && <AdminHeader mobile={isMobile} drawerOpen={mobileOpen} openDrawer={() => setMobileOpen(true)} />}
+        <main className={`studio-main${isEditorRoute ? ' studio-main-editor' : ''}`}>
+          <Suspense fallback={<PostsSkeleton />}>
+            <Outlet />
+          </Suspense>
+        </main>
+      </div>
+      {!isMobile && !isEditorRoute && <FabContainer />}
     </div>
   );
 }
