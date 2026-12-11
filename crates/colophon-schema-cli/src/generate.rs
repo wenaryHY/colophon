@@ -155,15 +155,13 @@ fn migration_already_exists(project_root: &Path, table_name: &str) -> bool {
     }
 
     let suffix = format!("_create_{table_name}.sql");
-    std::fs::read_dir(&migrations_dir)
-        .ok()
-        .is_some_and(|entries| {
-            entries.filter_map(std::result::Result::ok).any(|e| {
-                let name = e.file_name();
-                let name_str = name.to_string_lossy();
-                name_str.ends_with(&suffix)
-            })
+    std::fs::read_dir(&migrations_dir).is_ok_and(|entries| {
+        entries.filter_map(std::result::Result::ok).any(|e| {
+            let name = e.file_name();
+            let name_str = name.to_string_lossy();
+            name_str.ends_with(&suffix)
         })
+    })
 }
 
 /// 写入 migration SQL 文件。
@@ -360,7 +358,7 @@ fn module_already_exists(project_root: &Path, module_name: &str) -> bool {
         return false;
     }
     // 检查目录中是否有 .rs 文件
-    std::fs::read_dir(&module_dir).ok().is_some_and(|entries| {
+    std::fs::read_dir(&module_dir).is_ok_and(|entries| {
         entries
             .filter_map(std::result::Result::ok)
             .any(|e| e.path().extension().is_some_and(|ext| ext == "rs"))
