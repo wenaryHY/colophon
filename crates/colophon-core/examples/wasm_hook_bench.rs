@@ -7,10 +7,8 @@ use extism::{Plugin, PluginBuilder};
 use serde_json::json;
 use std::{
     path::Path,
-    sync::Arc,
     time::{Duration, Instant},
 };
-use tokio::sync::RwLock;
 
 const ID: &str = "hello-world-a3f9b2c1";
 const HOOK: &str = "post.before_save";
@@ -52,10 +50,6 @@ fn main() {
     let mut runtime = WasmRuntime::new();
     runtime.load_module(ID, &path).expect("load fixture");
     let manifest = runtime.manifests[ID].clone();
-    let handler = WasmHookHandler {
-        plugin_id: ID.into(),
-        wasm_runtime: Arc::new(RwLock::new(runtime)),
-    };
     let data = PostBeforeSaveData {
         title: "Benchmark".into(),
         content_html: "x".repeat(4096),
@@ -69,6 +63,11 @@ fn main() {
     };
     let input = json!({"hook_name": HOOK, "data": data}).to_string();
     let rt = tokio::runtime::Runtime::new().unwrap();
+    let start = Instant::now();
+    let handler = rt
+        .block_on(WasmHookHandler::compile(ID, &path))
+        .expect("compile fixture");
+    println!("activation: {:?}", start.elapsed());
     rt.block_on(async {
         let mut samples = Vec::new();
         for i in 0..105 {
