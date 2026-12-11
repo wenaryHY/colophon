@@ -114,7 +114,7 @@ function AdminLayout() {
   );
   return (
     <div className="studio-shell">
-      {!isMobile && sidebar}
+      {!isMobile && <div id="admin-desktop-navigation">{sidebar}</div>}
       {isMobile && mobileOpen && (
         <DialogSurface className="studio-drawer" labelledBy="studio-drawer-title"
           onClose={() => setMobileOpen(false)}>
@@ -123,7 +123,7 @@ function AdminLayout() {
         </DialogSurface>
       )}
       <div className="studio-workspace">
-        {!isEditorRoute && <AdminHeader mobile={isMobile} drawerOpen={mobileOpen} openDrawer={() => setMobileOpen(true)} />}
+        {(!isEditorRoute || !isMobile) && <AdminHeader mobile={isMobile} drawerOpen={mobileOpen} openDrawer={() => setMobileOpen(true)} />}
         <main className={`studio-main${isEditorRoute ? ' studio-main-editor' : ''}`}>
           <Suspense fallback={<PostsSkeleton />}>
             <Outlet />

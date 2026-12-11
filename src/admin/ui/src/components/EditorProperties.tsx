@@ -1,7 +1,4 @@
 import { useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
-import { apiData, API_PREFIX } from '../lib/api';
-import type { MediaItem } from '../types';
 import { MediaPicker } from './MediaPicker';
 import { Link } from 'react-router-dom';
 import { useI18n } from '../i18n';
@@ -29,11 +26,6 @@ export function EditorProperties({ editor, id, openRevisions }: {
   const [coverOpen, setCoverOpen] = useState(false);
   const zh = lang === 'zh';
   const { coverMediaId, setCoverMediaId } = editor;
-  const { data: cover } = useQuery({
-    queryKey: ['editor-cover', coverMediaId],
-    queryFn: () => apiData<MediaItem>(`${API_PREFIX}/admin/media/${coverMediaId}`),
-    enabled: Boolean(coverMediaId),
-  });
   const coverLabel = zh ? '文章封面' : 'Article cover';
   return (
     <div className="document-properties-fields">
@@ -71,10 +63,7 @@ export function EditorProperties({ editor, id, openRevisions }: {
       {contentType === 'post' && (
         <section className="document-property-group">
           <h3>{coverLabel}</h3>
-          {cover && <img className="document-cover-preview" src={cover.public_url} alt="" />}
-          <Button variant="ghost" onClick={() => setCoverOpen(true)}>
-            {coverMediaId ? (zh ? '更换封面' : 'Change cover') : (zh ? '选择封面' : 'Choose cover')}
-          </Button>
+          {!coverMediaId && <Button variant="ghost" onClick={() => setCoverOpen(true)}>{zh ? '选择封面' : 'Choose cover'}</Button>}
           {coverMediaId && <Button variant="ghost" onClick={() => setCoverMediaId('')}>{t('remove')}</Button>}
           {coverOpen && <MediaPicker open onClose={() => setCoverOpen(false)} onSelectImage={image => setCoverMediaId(image.id)} />}
         </section>

@@ -3,6 +3,7 @@ import { usePostEditor } from '../hooks/usePostEditor';
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { EditorProperties } from '../components/EditorProperties';
+import { DocumentCover } from '../components/DocumentCover';
 import { HtmlSourceField } from '../components/HtmlSourceField';
 import { EditorSaveButton } from '../components/EditorSaveButton';
 import { DialogSurface } from '../components/DialogSurface';
@@ -359,6 +360,8 @@ function MobilePostEditor({ id }: { id?: string }) {
   const [editorMode, setEditorMode] = useState<EditorMode>('wysiwyg');
   const [propertiesOpen, setPropertiesOpen] = useState(false);
   const [focusMode, setFocusMode] = useState(false);
+  const [modeTarget, setModeTarget] = useState<HTMLDivElement | null>(null);
+  const [toolbarTarget, setToolbarTarget] = useState<HTMLDivElement | null>(null);
   useEffect(() => {
     if (!focusMode) return;
     const exitFocus = (event: KeyboardEvent) => {
@@ -461,7 +464,7 @@ function MobilePostEditor({ id }: { id?: string }) {
 
   return (
     <div className="document-editor document-editor-mobile" data-focus={focusMode}>
-      <header className="document-toolbar">
+      <header className="document-top"><div className="document-toolbar">
         <div className="document-toolbar-start">
           <button type="button" className="studio-icon" aria-label={t('backToList')} onClick={() => navigate('/posts')}><IconArrowLeft /></button>
           <div className="document-identity">
@@ -474,6 +477,7 @@ function MobilePostEditor({ id }: { id?: string }) {
           </div>
         </div>
         <div className="document-toolbar-actions">
+          <div className="document-mode-target" ref={setModeTarget} />
           <button type="button" className="studio-icon document-secondary-control" aria-label={t('previewLabel')} onClick={() => setShowPreviewSheet(true)}><IconEye /></button>
           <button type="button" className="studio-icon" aria-label={lang === 'zh' ? '专注' : 'Focus'}
             aria-pressed={focusMode} onClick={() => setFocusMode(value => !value)}>
@@ -483,6 +487,8 @@ function MobilePostEditor({ id }: { id?: string }) {
             aria-expanded={propertiesOpen} onClick={() => setPropertiesOpen(true)}><IconSettings /></button>
           <EditorSaveButton editor={editor} />
         </div>
+      </div>
+        <div className="document-ribbon" ref={setToolbarTarget} />
       </header>
       {draftRecovery && (
         <div className="document-draft-notice" role="status">
@@ -532,6 +538,7 @@ function MobilePostEditor({ id }: { id?: string }) {
           </div>
         )}
 
+        {contentType === 'post' && !focusMode && <DocumentCover mediaId={editor.coverMediaId} onChange={editor.setCoverMediaId} />}
         <Input className="document-title-field" id="document-title"
             label={t('titleLabel')} placeholder={t('titlePlaceholder')}
           value={title} onChange={event => setTitle(event.target.value)} />
@@ -588,7 +595,7 @@ function MobilePostEditor({ id }: { id?: string }) {
         )}
 
         {(contentType !== 'page' || pageEditMode === 'editor') && (
-          <MarkdownEditor ref={editorRef} value={content} onChange={setContent} onHtmlChange={setContentHtml}
+          <MarkdownEditor modeTarget={modeTarget} toolbarTarget={toolbarTarget} ref={editorRef} value={content} onChange={setContent} onHtmlChange={setContentHtml}
             document={contentType === 'post' ? contentDocument : undefined}
             onDocumentChange={contentType === 'post' ? setContentDocument : undefined} onModeChange={setEditorMode} />
         )}

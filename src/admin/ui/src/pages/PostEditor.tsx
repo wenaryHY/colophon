@@ -1,7 +1,9 @@
+import { Maximize2, Minimize2, PanelLeftClose, PanelLeftOpen, PanelRightClose, PanelRightOpen } from 'lucide-react';
 import { usePostEditor } from '../hooks/usePostEditor';
 import { useState, useEffect, useRef } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { EditorProperties } from '../components/EditorProperties';
+import { DocumentCover } from '../components/DocumentCover';
 import { HtmlSourceField } from '../components/HtmlSourceField';
 import { EditorSaveButton } from '../components/EditorSaveButton';
 import { Button } from '../components/Button';
@@ -10,7 +12,7 @@ import { Modal } from '../components/Modal';
 import { MarkdownEditor } from '../components/MarkdownEditor';
 import { RevisionPanel } from '../components/RevisionPanel';
 import {
-  IconFileText, IconPlus, IconPencil, IconArrowLeft, IconSettings, IconEye
+  IconFileText, IconPlus, IconPencil, IconArrowLeft, IconEye, IconX
 } from '../components/Icons';
 import { useI18n } from '../i18n';
 import { usePreview } from '../preview';
@@ -44,7 +46,12 @@ function DesktopPostEditor({ id }: { id?: string }) {
     reloadRevision, postLoading, postError } = editor;
   const propertiesLabel = lang === 'zh' ? '文档属性' : 'Document properties';
   const [propertiesOpen, setPropertiesOpen] = useState(true);
+  const [navigationOpen, setNavigationOpen] = useState(true);
+  const propertiesToggle = useRef<HTMLButtonElement>(null);
+  const navigationLabel = lang === 'zh' ? '后台导航' : 'Admin navigation';
   const [focusMode, setFocusMode] = useState(false);
+  const [modeTarget, setModeTarget] = useState<HTMLDivElement | null>(null);
+  const [toolbarTarget, setToolbarTarget] = useState<HTMLDivElement | null>(null);
   const [widePaper, setWidePaper] = useState(false);
 
   useEffect(() => {
@@ -122,11 +129,16 @@ function DesktopPostEditor({ id }: { id?: string }) {
   }
 
   return (
-    <div className="document-editor document-editor-desktop" data-focus={focusMode} data-wide={widePaper}>
-      <header className="document-toolbar">
+    <div className="document-editor document-editor-desktop" data-focus={focusMode} data-navigation={navigationOpen} data-wide={widePaper}>
+      <header className="document-top"><div className="document-toolbar">
         <div className="document-toolbar-start">
           <button type="button" className="studio-icon" aria-label={t('backToList')} onClick={() => navigate('/posts')}>
             <IconArrowLeft />
+          </button>
+          <button type="button" className="studio-icon" aria-label={navigationLabel} title={navigationLabel}
+            aria-expanded={navigationOpen && !focusMode} aria-controls="admin-desktop-navigation" disabled={focusMode}
+            onClick={() => setNavigationOpen(value => !value)}>
+            {navigationOpen ? <PanelLeftClose size={18} /> : <PanelLeftOpen size={18} />}
           </button>
           <div className="document-identity">
             <span className="document-toolbar-title">{title.trim() || (isEdit ? t('editPostTitle') : t('createPostTitle'))}</span>
@@ -138,16 +150,22 @@ function DesktopPostEditor({ id }: { id?: string }) {
           </div>
         </div>
         <div className="document-toolbar-actions">
+          <div className="document-mode-target" ref={setModeTarget} />
           <button type="button" className="document-view-button" aria-pressed={widePaper}
             onClick={() => setWidePaper(value => !value)}>{lang === 'zh' ? '宽幅纸张' : 'Wide paper'}</button>
-          <button type="button" className="document-view-button" aria-pressed={focusMode}
-            onClick={() => setFocusMode(value => !value)}>{lang === 'zh' ? '专注' : 'Focus'}</button>
+          <button type="button" className="studio-icon" aria-pressed={focusMode}
+            aria-label={lang === 'zh' ? '专注' : 'Focus'} title={lang === 'zh' ? '专注' : 'Focus'}
+            onClick={() => setFocusMode(value => !value)}>{focusMode ? <Minimize2 size={18} /> : <Maximize2 size={18} />}</button>
           <Button variant="ghost" onClick={() => openInNewTab()}><IconEye /> {t('previewLabel')}</Button>
-          <button type="button" className="studio-icon" aria-label={propertiesLabel} title={propertiesLabel}
+          <button type="button" ref={propertiesToggle} className="studio-icon" aria-label={propertiesLabel} title={propertiesLabel}
             disabled={focusMode} aria-expanded={propertiesOpen && !focusMode} aria-controls="desktop-document-properties"
-            onClick={() => setPropertiesOpen(value => !value)}><IconSettings /></button>
+            onClick={() => setPropertiesOpen(value => !value)}>
+            {propertiesOpen ? <PanelRightClose size={18} /> : <PanelRightOpen size={18} />}
+          </button>
           <EditorSaveButton editor={editor} />
         </div>
+      </div>
+        <div className="document-ribbon" ref={setToolbarTarget} />
       </header>
       {draftRecovery && (
         <div className="document-draft-notice" role="status">
@@ -167,6 +185,7 @@ function DesktopPostEditor({ id }: { id?: string }) {
               <button type="button" aria-pressed={contentType === 'page'} onClick={() => setContentType('page')}>{t('pageTab')}</button>
             </div>
           )}
+          {contentType === 'post' && !focusMode && <DocumentCover mediaId={editor.coverMediaId} onChange={editor.setCoverMediaId} />}
           <Input
             className="document-title-field"
             id="document-title"
@@ -180,7 +199,7 @@ function DesktopPostEditor({ id }: { id?: string }) {
             <>
               <div className="studio-editor-body">
                 <div className="studio-editor-content">
-                  <MarkdownEditor value={content} onChange={setContent} onHtmlChange={setContentHtml}
+                  <MarkdownEditor modeTarget={modeTarget} toolbarTarget={toolbarTarget} value={content} onChange={setContent} onHtmlChange={setContentHtml}
                     document={contentType === 'post' ? contentDocument : undefined}
                     onDocumentChange={contentType === 'post' ? setContentDocument : undefined} />
                 </div>
@@ -264,7 +283,13 @@ function DesktopPostEditor({ id }: { id?: string }) {
         </div>
 
         <aside id="desktop-document-properties" className="document-properties" hidden={!propertiesOpen || focusMode} aria-label={propertiesLabel}>
-          <h2>{propertiesLabel}</h2>
+          <div className="document-properties-header">
+            <h2>{propertiesLabel}</h2>
+            <button type="button" className="studio-icon" aria-label={t('close')} onClick={() => {
+              setPropertiesOpen(false);
+              propertiesToggle.current?.focus({ preventScroll: true });
+            }}><IconX size={16} /></button>
+          </div>
           <EditorProperties editor={editor} id={id} openRevisions={() => setRevisionOpen(true)} />
         </aside>
       </div>
