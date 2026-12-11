@@ -164,6 +164,7 @@ async fn attach_admin_post(state: &AppState, post: AdminPost) -> AppResult<Admin
         .transpose()
         .map_err(|error| AppError::Anyhow(error.into()))?;
     Ok(AdminPostResponse {
+        custom_html_source: None,
         post,
         tags,
         content_document,
@@ -245,6 +246,7 @@ pub async fn list_admin_posts(
     for post in posts {
         let tags = tags_map.get(&post.id).cloned().unwrap_or_default();
         items.push(AdminPostResponse {
+            custom_html_source: None,
             post,
             tags,
             content_document: None,
@@ -500,6 +502,14 @@ async fn snapshot_before_update(
     .await
 }
 
+fn updated_cover(current: &AdminPost, requested: Option<String>) -> Option<String> {
+    match requested {
+        Some(id) if id.is_empty() => None,
+        Some(id) => Some(id),
+        None => current.cover_media_id.clone(),
+    }
+}
+
 pub async fn update_post(
     state: Arc<AppState>,
     auth: &AuthUser,
@@ -540,9 +550,7 @@ pub async fn update_post(
         .unwrap_or_else(|| current.slug.clone());
     let slug = resolve_unique_post_slug(&state.pool, &desired_slug, Some(id)).await?;
     let excerpt = body.excerpt.or_else(|| current.excerpt.clone());
-    let cover_media_id = body
-        .cover_media_id
-        .or_else(|| current.cover_media_id.clone());
+    let cover_media_id = updated_cover(&current, body.cover_media_id);
 
     let site_timezone = load_site_timezone(&state.pool).await;
 

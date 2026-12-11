@@ -22,10 +22,11 @@ const HIGHLIGHT_DURATION_MS = 3000;
 interface Props {
   open: boolean;
   onClose: () => void;
-  onInsert: (markdown: string) => void;
+  onInsert?: (markdown: string) => void;
+  onSelectImage?: (item: MediaItem) => void;
 }
 
-export function MediaPicker({ open, onClose, onInsert }: Props) {
+export function MediaPicker({ open, onClose, onInsert, onSelectImage }: Props) {
   const { t } = useI18n();
   const toast = useToast();
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -37,7 +38,7 @@ export function MediaPicker({ open, onClose, onInsert }: Props) {
   const [items, setItems] = useState<MediaItem[]>([]);
   const [loading, setLoading] = useState(false);
   const [keyword, setKeyword] = useState('');
-  const [kind, setKind] = useState('');
+  const [kind, setKind] = useState(onSelectImage ? 'image' : '');
   const [category, setCategory] = useState('');
   const [page, setPage] = useState(1);
   const [pages, setPages] = useState(1);
@@ -89,7 +90,12 @@ export function MediaPicker({ open, onClose, onInsert }: Props) {
     const markdown = isImage
       ? `\n![${item.original_name}](${originalUrl})\n`
       : `\n[${item.original_name}](${originalUrl})\n`;
-    onInsert(markdown);
+    if (onSelectImage) {
+      if (item.kind !== 'image') return;
+      onSelectImage(item);
+    } else {
+      onInsert?.(markdown);
+    }
     onClose();
   }
 
@@ -188,7 +194,7 @@ export function MediaPicker({ open, onClose, onInsert }: Props) {
                 onBlur={e => { e.currentTarget.style.outline = 'none'; }}
               />
             </div>
-            <select value={kind} onChange={e => { setKind(e.target.value); setPage(1); }}
+            <select disabled={!!onSelectImage} value={kind} onChange={e => { setKind(e.target.value); setPage(1); }}
               style={{ height: '36px', borderRadius: 'var(--radius-md)', border: 'none', padding: '0 8px', fontSize: '13px', background: 'var(--md-surface-container-low)', color: 'var(--md-on-surface)', cursor: 'pointer', outline: 'none' }}>
               <option value="">{t('allTypes')}</option>
               <option value="image">{t('imageType')}</option>

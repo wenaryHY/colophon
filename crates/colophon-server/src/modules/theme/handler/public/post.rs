@@ -93,10 +93,17 @@ pub async fn render_post(
     let effective_site_url = resolve_effective_site_url(&ctx, &headers, &mut fallback);
     let plugin_extra = collect_post_before_render_extra(&state, &p).await;
 
-    let og_image = p
-        .cover_media_id
+    let cover_url = if let Some(id) = &p.cover_media_id {
+        crate::modules::media::repository::get_media(&state.pool, id)
+            .await?
+            .filter(|item| item.kind == "image")
+            .map(|item| item.public_url)
+    } else {
+        None
+    };
+    let og_image = cover_url
         .as_ref()
-        .map(|id| format!("{effective_site_url}/uploads/{id}"))
+        .map(|url| format!("{effective_site_url}{url}"))
         .unwrap_or_default();
 
     let seo_meta = crate::modules::seo::meta::build_post_meta_with_content_type(
@@ -136,6 +143,7 @@ pub async fn render_post(
             seo_meta => seo_meta,
             json_ld => json_ld,
             image => og_image,
+            cover_url => cover_url,
             comments => comments,
             current_user => auth,
             plugins => plugin_extra,

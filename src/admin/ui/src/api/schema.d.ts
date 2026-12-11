@@ -925,6 +925,7 @@ export interface components {
             visibility: components["schemas"]["Visibility"];
         };
         AdminPostResponse: components["schemas"]["AdminPost"] & {
+            custom_html_source?: string | null;
             content_document?: null | components["schemas"]["ArticleDocument"];
             tags: components["schemas"]["Tag"][];
         };

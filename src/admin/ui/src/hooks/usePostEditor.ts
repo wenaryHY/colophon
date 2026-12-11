@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState, useRef } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { apiData, API, API_PREFIX } from '../lib/api';
+import { apiData, API_PREFIX } from '../lib/api';
 import { useToast } from '../contexts/ToastContext';
 import { useI18n } from '../i18n';
 import { useAutoSaveDraft, type DraftData } from './useAutoSaveDraft';
@@ -10,13 +10,17 @@ import type { AdminPost, Category, Tag } from '../types';
 type PageEditMode = 'editor' | 'custom_html';
 type DraftFields = Omit<DraftData, 'savedAt'>;
 
-function postDraftFields(post?: AdminPost): DraftFields {
+function postDraftFields(post?: AdminPost, initialType: 'post' | 'page' = 'post'): DraftFields {
   return {
     title: post?.title ?? '',
     content: post?.content_md ?? '',
     contentHtml: post?.content_html ?? '',
     contentDocument: post?.content_document ?? undefined,
     excerpt: post?.excerpt ?? '',
+    coverMediaId: post?.cover_media_id ?? '',
+    customHtmlSource: post?.custom_html_source ?? undefined,
+    contentType: post?.content_type ?? initialType,
+    pageEditMode: post?.page_render_mode === 'custom_html' ? 'custom_html' : 'editor',
     categoryId: post?.category_id ?? '',
     tagIds: post?.tags?.map(tag => tag.id) ?? [],
   };
@@ -24,6 +28,8 @@ function postDraftFields(post?: AdminPost): DraftFields {
 
 export function usePostEditor(id?: string) {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const requestedType = searchParams.get('type') === 'page' ? 'page' : 'post';
   const { t } = useI18n();
   const toast = useToast();
   const queryClient = useQueryClient();
@@ -37,6 +43,8 @@ export function usePostEditor(id?: string) {
   const [content, setContent] = useState('');
   const [contentHtml, setContentHtml] = useState('');
   const [contentDocument, setContentDocument] = useState<DraftFields['contentDocument']>();
+  const [coverMediaId, setCoverMediaId] = useState('');
+  const [customHtmlSource, setCustomHtmlSource] = useState<string>();
   const [excerpt, setExcerpt] = useState('');
   const [status, setStatus] = useState<'published' | 'draft'>('draft');
   const [categoryId, setCategoryId] = useState('');
@@ -49,7 +57,7 @@ export function usePostEditor(id?: string) {
   const [renderModeChoice, setRenderModeChoice] = useState<{ resolve: (mode: PageEditMode | null) => void } | null>(null);
   const [initialDraft, setInitialDraft] = useState<string | null>(null);
   const initialized = useRef(false);
-  const form = { title, content, contentHtml, contentDocument, excerpt, categoryId, tagIds: selectedTagIds };
+  const form = { title, content, contentHtml, contentDocument, excerpt, coverMediaId, customHtmlSource, contentType, pageEditMode, categoryId, tagIds: selectedTagIds };
   const { restore, clear, isSaving: isAutoSaving, lastSavedAt } = useAutoSaveDraft(
     id,
     form,
@@ -68,21 +76,23 @@ export function usePostEditor(id?: string) {
     setContentHtml(fields.contentHtml);
     setContentDocument(fields.contentDocument);
     setExcerpt(fields.excerpt);
+    setCoverMediaId(fields.coverMediaId ?? '');
+    setCustomHtmlSource(fields.customHtmlSource);
+    if (fields.contentType) setContentType(fields.contentType);
+    if (fields.pageEditMode) setPageEditMode(fields.pageEditMode);
     setCategoryId(fields.categoryId);
     setSelectedTagIds(fields.tagIds);
   }
 
   const loadPost = useCallback((serverPost?: AdminPost) => {
-    const fields = postDraftFields(serverPost);
+    const fields = postDraftFields(serverPost, requestedType);
     applyDraft(fields);
     setPost(serverPost ?? null);
     setInitialDraft(JSON.stringify(fields));
     setStatus(serverPost?.status === 'published' ? 'published' : 'draft');
-    setContentType(serverPost?.content_type ?? 'post');
-    setPageEditMode(serverPost?.page_render_mode === 'custom_html' ? 'custom_html' : 'editor');
     setUserProvidedSlugOverride(serverPost?.slug ?? '');
     setCustomHtmlFile(null);
-  }, []);
+  }, [requestedType]);
 
   useEffect(() => {
     if (initialized.current || (isEdit && !postData)) return;
@@ -93,7 +103,8 @@ export function usePostEditor(id?: string) {
 
   function recoverDraft() {
     if (!draftRecovery) return;
-    applyDraft(draftRecovery);
+    applyDraft({ ...draftRecovery, coverMediaId: draftRecovery.coverMediaId ?? post?.cover_media_id ?? '',
+      customHtmlSource: draftRecovery.customHtmlSource ?? post?.custom_html_source ?? undefined });
     setDraftRecovery(null);
   }
 
@@ -135,13 +146,20 @@ export function usePostEditor(id?: string) {
     setSaving(true);
     try {
       const isPage = contentType === 'page';
-      const hasCustomHtml = !!(post?.custom_html_path || customHtmlFile);
+      const inlineChanged = customHtmlSource !== undefined && customHtmlSource !== (post?.custom_html_source ?? undefined);
+      const hasCustomHtml = !!(post?.custom_html_path || customHtmlFile || customHtmlSource?.trim());
+      if (isPage && pageEditMode === 'custom_html' && (!hasCustomHtml || (inlineChanged && !customHtmlSource?.trim() && !customHtmlFile))) {
+        toast(t('htmlSourceRequired'), 'error');
+        return;
+      }
       const hasMdContent = !!content.trim();
 
       // 确定渲染模式
       let renderMode: 'editor' | 'custom_html' = 'editor';
       if (isPage) {
-        if (hasCustomHtml && hasMdContent) {
+        if (pageEditMode === 'custom_html' && hasCustomHtml) {
+          renderMode = 'custom_html';
+        } else if (hasCustomHtml && hasMdContent) {
           if (chosenRenderMode) {
             renderMode = chosenRenderMode;
           } else {
@@ -163,6 +181,7 @@ export function usePostEditor(id?: string) {
 
       const body: Record<string, unknown> = {
         title: title.trim(),
+        cover_media_id: coverMediaId || (post?.cover_media_id ? '' : undefined),
         excerpt: excerpt.trim() || null,
         content_md: content,
         content_html: contentHtml || undefined,
@@ -173,7 +192,7 @@ export function usePostEditor(id?: string) {
         content_type: contentType,
         allow_comment: contentType === 'post',
         pinned: false,
-        page_render_mode: isPage && postData?.page_render_mode === 'sections' && !customHtmlFile
+        page_render_mode: isPage && postData?.page_render_mode === 'sections' && !customHtmlFile && !inlineChanged && pageEditMode !== 'custom_html'
           ? 'sections'
           : renderMode,
       };
@@ -191,36 +210,22 @@ export function usePostEditor(id?: string) {
         body.custom_html_path = post.custom_html_path;
       }
 
+      const htmlFile = customHtmlFile ?? (inlineChanged && customHtmlSource?.trim()
+        ? new File([customHtmlSource], 'index.html', { type: 'text/html' }) : null);
+      if (isPage && htmlFile && renderMode === 'custom_html') {
+        const upload = new FormData();
+        upload.append('file', htmlFile);
+        // Stage a new version so a failed post update leaves the old page intact.
+        upload.append('slug', Array.from(crypto.getRandomValues(new Uint8Array(16)), byte => byte.toString(16).padStart(2, '0')).join(''));
+        const result = await apiData<{ custom_html_path: string }>(`${API_PREFIX}/admin/pages/upload`, {
+          method: 'POST', body: upload,
+        });
+        body.custom_html_path = result.custom_html_path;
+      }
       if (isEdit && post?.id) {
         await apiData(`${API_PREFIX}/admin/posts/${post.id}`, { method: 'PATCH', body: JSON.stringify(body) });
       } else {
         await apiData(`${API_PREFIX}/admin/posts`, { method: 'POST', body: JSON.stringify(body) });
-      }
-
-      // 上传自定义HTML
-      if (isPage && customHtmlFile) {
-        const slug = post?.slug || title.trim().toLowerCase().replace(/[^a-z0-9\u4e00-\u9fff]+/g, '-').replace(/^-|-$/g, '');
-        const fd = new FormData();
-        fd.append('file', customHtmlFile);
-        fd.append('slug', slug);
-        const uploadRes = await fetch(`${API}${API_PREFIX}/admin/pages/upload`, {
-          method: 'POST',
-          body: fd,
-          credentials: 'include',
-        }).then(r => r.json());
-
-        if (uploadRes.code !== 0) throw new Error(uploadRes.message || '上传失败');
-
-        const postId = post?.id;
-        if (postId) {
-          await apiData(`${API_PREFIX}/admin/posts/${postId}`, {
-            method: 'PATCH',
-            body: JSON.stringify({
-              custom_html_path: uploadRes.data.custom_html_path,
-              page_render_mode: renderMode,
-            }),
-          });
-        }
       }
 
       toast(t('saveSuccess'), 'success');
@@ -242,6 +247,7 @@ export function usePostEditor(id?: string) {
     categoryId, setCategoryId, selectedTagIds, toggleTag, contentType, setContentType,
     pageEditMode, setPageEditMode, customHtmlFile, setCustomHtmlFile, renderModeChoice,
     draftRecovery, recoverDraft, discardDraft, isAutoSaving, lastSavedAt, categories, tags,
+    coverMediaId, setCoverMediaId, customHtmlSource, setCustomHtmlSource,
     handleSave, reloadRevision, postError: postError && !post,
     postLoading: isEdit && !postError && initialDraft === null,
   };

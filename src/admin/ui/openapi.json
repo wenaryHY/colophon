@@ -2636,6 +2636,9 @@
               "tags"
             ],
             "properties": {
+              "custom_html_source": {
+                "type": ["string", "null"]
+              },
               "content_document": {
                 "oneOf": [
                   {

@@ -230,9 +230,30 @@ pub async fn get_admin_post(
     _admin: AdminUser,
     Path(id): Path<String>,
 ) -> AppResult<Json<ApiResponse<AdminPostResponse>>> {
-    Ok(Json(ApiResponse::success(
-        service::get_admin_post(state, &id).await?,
-    )))
+    let mut detail = service::get_admin_post(state.clone(), &id).await?;
+    if let Some(folder) = detail
+        .post
+        .custom_html_path
+        .as_deref()
+        .and_then(|path| path.strip_prefix("pages/"))
+        && !folder.is_empty()
+        && folder
+            .chars()
+            .all(|ch| ch.is_alphanumeric() || ch == '-' || ch == '_')
+    {
+        let path = state
+            .upload_dir
+            .join("pages")
+            .join(folder)
+            .join("index.html");
+        if tokio::fs::metadata(&path)
+            .await
+            .is_ok_and(|meta| meta.is_file() && meta.len() <= 2_000_000)
+        {
+            detail.custom_html_source = tokio::fs::read_to_string(path).await.ok();
+        }
+    }
+    Ok(Json(ApiResponse::success(detail)))
 }
 
 /// POST /api/v1/admin/posts — 创建新文章（管理员）

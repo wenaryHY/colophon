@@ -34,6 +34,7 @@ export const postsDict = {
 
     // 保存状态
     saved: '已保存',
+    htmlSourceRequired: '请输入 HTML 源码或选择文件',
 
     // 实时预览
     realtimePreview: '实时预览',
@@ -72,6 +73,7 @@ export const postsDict = {
 
     // Save status
     saved: 'Saved',
+    htmlSourceRequired: 'Enter HTML source or choose a file',
 
     // Realtime preview
     realtimePreview: 'Realtime Preview',

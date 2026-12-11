@@ -2,6 +2,7 @@ import { usePostEditor } from '../hooks/usePostEditor';
 import { useState, useEffect, useRef } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { EditorProperties } from '../components/EditorProperties';
+import { HtmlSourceField } from '../components/HtmlSourceField';
 import { EditorSaveButton } from '../components/EditorSaveButton';
 import { Button } from '../components/Button';
 import { Input } from '../components/Input';
@@ -43,6 +44,19 @@ function DesktopPostEditor({ id }: { id?: string }) {
     reloadRevision, postLoading, postError } = editor;
   const propertiesLabel = lang === 'zh' ? '文档属性' : 'Document properties';
   const [propertiesOpen, setPropertiesOpen] = useState(true);
+  const [focusMode, setFocusMode] = useState(false);
+  const [widePaper, setWidePaper] = useState(false);
+
+  useEffect(() => {
+    if (!focusMode) return;
+    const exitFocus = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && !event.defaultPrevented && !document.querySelector('dialog[open]')) {
+        setFocusMode(false);
+      }
+    };
+    window.addEventListener('keydown', exitFocus);
+    return () => window.removeEventListener('keydown', exitFocus);
+  }, [focusMode]);
 
   const [revisionOpen, setRevisionOpen] = useState(false);
 
@@ -108,7 +122,7 @@ function DesktopPostEditor({ id }: { id?: string }) {
   }
 
   return (
-    <div className="document-editor document-editor-desktop">
+    <div className="document-editor document-editor-desktop" data-focus={focusMode} data-wide={widePaper}>
       <header className="document-toolbar">
         <div className="document-toolbar-start">
           <button type="button" className="studio-icon" aria-label={t('backToList')} onClick={() => navigate('/posts')}>
@@ -124,9 +138,13 @@ function DesktopPostEditor({ id }: { id?: string }) {
           </div>
         </div>
         <div className="document-toolbar-actions">
+          <button type="button" className="document-view-button" aria-pressed={widePaper}
+            onClick={() => setWidePaper(value => !value)}>{lang === 'zh' ? '宽幅纸张' : 'Wide paper'}</button>
+          <button type="button" className="document-view-button" aria-pressed={focusMode}
+            onClick={() => setFocusMode(value => !value)}>{lang === 'zh' ? '专注' : 'Focus'}</button>
           <Button variant="ghost" onClick={() => openInNewTab()}><IconEye /> {t('previewLabel')}</Button>
           <button type="button" className="studio-icon" aria-label={propertiesLabel} title={propertiesLabel}
-            aria-expanded={propertiesOpen} aria-controls="desktop-document-properties"
+            disabled={focusMode} aria-expanded={propertiesOpen && !focusMode} aria-controls="desktop-document-properties"
             onClick={() => setPropertiesOpen(value => !value)}><IconSettings /></button>
           <EditorSaveButton editor={editor} />
         </div>
@@ -140,7 +158,7 @@ function DesktopPostEditor({ id }: { id?: string }) {
           </div>
         </div>
       )}
-      <div className="document-workspace" data-properties={propertiesOpen}>
+      <div className="document-workspace" data-properties={propertiesOpen && !focusMode}>
         {/* 左侧：标题 + 编辑器 */}
         <div className="document-paper">
           {!isEdit && (
@@ -158,7 +176,7 @@ function DesktopPostEditor({ id }: { id?: string }) {
             onChange={(e) => setTitle(e.target.value)}
           />
 
-          {pageEditMode === 'editor' ? (
+          {contentType !== 'page' || pageEditMode === 'editor' ? (
             <>
               <div className="studio-editor-body">
                 <div className="studio-editor-content">
@@ -174,11 +192,13 @@ function DesktopPostEditor({ id }: { id?: string }) {
                 }}>
                   <span>{format('wordCount', { count: wordCountInfo.chars.toString() })}</span>
                   <span>{format('readTime', { minutes: wordCountInfo.readMinutes.toString() })}</span>
+                  <span>{content.trim().split(/\n\s*\n/).filter(Boolean).length} {lang === 'zh' ? '段' : 'paragraphs'}</span>
                 </div>
               </div>
             </>
           ) : (
-            /* MD3 Drop zone */
+            <>
+            <HtmlSourceField editor={editor} />
             <div style={{
               border: '2px dashed var(--md-outline-variant)', borderRadius: 'var(--radius-lg)',
               padding: '40px 24px', textAlign: 'center',
@@ -239,10 +259,11 @@ function DesktopPostEditor({ id }: { id?: string }) {
                 </div>
               )}
             </div>
+            </>
           )}
         </div>
 
-        <aside id="desktop-document-properties" className="document-properties" hidden={!propertiesOpen} aria-label={propertiesLabel}>
+        <aside id="desktop-document-properties" className="document-properties" hidden={!propertiesOpen || focusMode} aria-label={propertiesLabel}>
           <h2>{propertiesLabel}</h2>
           <EditorProperties editor={editor} id={id} openRevisions={() => setRevisionOpen(true)} />
         </aside>

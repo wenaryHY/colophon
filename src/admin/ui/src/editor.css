@@ -124,3 +124,18 @@
   .document-mobile-writing .ProseMirror { padding: 14px 4px; min-height: 280px; }
   .document-mobile-writing .ProseMirror > :first-child { margin-top: 0; }
 }
+
+.document-view-button, .document-history-button {
+  padding: 0 10px; min-height: 40px; border-radius: 999px; color: var(--foreground);
+  font-weight: 700; cursor: pointer;
+}
+.document-view-button[aria-pressed=true], .document-history-button:hover { background: var(--accent); color: var(--accent-foreground); }
+.document-history-button { min-width: 36px; font-size: 20px; }
+.studio-shell:has(.document-editor[data-focus=true]) > aside { display: none !important; }
+.document-editor[data-wide=true] .document-workspace { max-width: 1540px; }
+.document-editor[data-wide=true] .document-paper { max-width: 1080px; }
+.document-cover-preview { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 12px; }
+.document-html-source { display: grid; gap: 10px; margin: 18px 0; }
+.document-html-source textarea { font-family: var(--font-mono); tab-size: 2; }
+.document-editor-mobile[data-focus=true] .document-mobile-status,
+.document-editor-mobile[data-focus=true] .document-secondary-control { display: none; }

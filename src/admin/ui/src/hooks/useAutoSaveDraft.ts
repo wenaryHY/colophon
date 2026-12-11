@@ -7,6 +7,10 @@ export interface DraftData {
   contentHtml: string;
   contentDocument?: components['schemas']['ArticleDocument'];
   excerpt: string;
+  coverMediaId?: string;
+  customHtmlSource?: string;
+  contentType?: 'post' | 'page';
+  pageEditMode?: 'editor' | 'custom_html';
   categoryId: string;
   tagIds: string[];
   savedAt: number;

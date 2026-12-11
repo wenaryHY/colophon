@@ -100,6 +100,8 @@ pub struct PublicPostResponse {
 pub struct AdminPostResponse {
     #[serde(flatten)]
     pub post: super::domain::AdminPost,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub custom_html_source: Option<String>,
     pub tags: Vec<Tag>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub content_document: Option<ArticleDocument>,

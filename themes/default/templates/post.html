@@ -74,6 +74,7 @@ a{color:var(--accent);text-decoration:none}
 }
 
 /* Content */
+.article-cover{display:block;width:100%;max-height:440px;object-fit:cover;border-radius:16px;margin-bottom:28px}
 .article-content{font-size:16px;line-height:1.85;color:var(--text)}
 .article-content h1,.article-content h2,.article-content h3,.article-content h4{
   font-family:'Noto Sans SC',serif;font-weight:700;margin:1.5em 0 0.75em;line-height:1.3;color:var(--text)
@@ -205,6 +206,9 @@ a{color:var(--accent);text-decoration:none}
       <div class="article-excerpt">{{ post_excerpt }}</div>
       {% endif %}
     </header>
+    {% if cover_url %}
+    <img class="article-cover" src="{{ cover_url }}" alt="">
+    {% endif %}
     <div class="article-content">
       {{ post.content_html | safe }}
     </div>
