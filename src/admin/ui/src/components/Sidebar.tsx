@@ -125,9 +125,9 @@ export function Sidebar({
     alignItems: 'center',
     gap: showText ? '10px' : '0',
     justifyContent: showText ? 'flex-start' : 'center',
-    height: '36px',
+    height: isMobile ? '44px' : '38px',
     padding: showText ? '0 12px' : '0',
-    borderRadius: 'var(--radius-md)',
+    borderRadius: 'var(--radius-full)',
     border: 'none',
     background: 'transparent',
     color: 'var(--sidebar-foreground)',
@@ -150,23 +150,11 @@ export function Sidebar({
         display: 'flex',
         flexDirection: 'column',
         flexShrink: 0,
-        height: '100vh',
-        overflowY: isMobile || isTablet || isExpanded ? 'auto' : 'hidden',
-        overflowX: 'hidden',
+        height: '100%',
+        overflow: 'hidden',
         position: 'relative',
         zIndex: 10,
-        transition: 'width 0.2s ease',
-        ...(isMobile && mobileOpen
-          ? {
-              position: 'fixed',
-              zIndex: 1000,
-              left: 0,
-              top: 0,
-              bottom: 0,
-              width: '280px',
-              boxShadow: '4px 0 24px rgba(0,0,0,0.25)',
-            }
-          : {}),
+        transition: 'width var(--transition-fast)',
       }}
       onMouseEnter={() => {
         if (isTablet) setIsExpanded(true);
@@ -176,36 +164,10 @@ export function Sidebar({
       }}
     >
       {/* ── 顶部品牌区 —— 设计稿 "C" logo + Colophon ── */}
-      <div
-        onClick={() => { onNavigate('dashboard'); if (isMobile) setMobileOpen(false); }}
-        style={{
-          height: '56px',
-          display: 'flex',
-          alignItems: 'center',
-          gap: showText ? '10px' : '0',
-          justifyContent: showText ? 'flex-start' : 'center',
-          padding: showText ? '0 20px' : '0',
-          borderBottom: '1px solid var(--sidebar-border)',
-          flexShrink: 0,
-          cursor: 'pointer',
-        }}
-      >
-        <div style={{
-          width: '28px',
-          height: '28px',
-          background: 'var(--sidebar-primary)',
-          color: 'var(--sidebar-primary-foreground)',
-          borderRadius: 'var(--radius-md)',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          fontWeight: 700,
-          fontSize: '14px',
-          flexShrink: 0,
-          fontFamily: 'var(--font-sans)',
-        }}>
-          C
-        </div>
+      <div className="studio-brand-row">
+        <button type="button" className="studio-brand" aria-label="Colophon"
+          onClick={() => { onNavigate('dashboard'); if (isMobile) setMobileOpen(false); }}>
+          <span className="studio-monogram" aria-hidden="true">C</span>
         {showText && (
           <span style={{
             fontSize: '15px',
@@ -217,14 +179,18 @@ export function Sidebar({
             Colophon
           </span>
         )}
+        </button>
         {/* 移动端关闭按钮 */}
         {isMobile && mobileOpen && (
           <button
-            onClick={(e) => { e.stopPropagation(); setMobileOpen(false); }}
+            type="button"
+            data-initial-focus
+            aria-label={t('close')}
+            onClick={() => setMobileOpen(false)}
             style={{
               marginLeft: 'auto',
-              width: '32px',
-              height: '32px',
+              width: '44px',
+              height: '44px',
               borderRadius: 'var(--radius-md)',
               border: 'none',
               background: 'transparent',
@@ -241,7 +207,7 @@ export function Sidebar({
       </div>
 
       {/* ── 导航 —— 分组标签 + 图标文字，active 高亮 ── */}
-      <nav style={{ flex: 1, padding: showText ? '12px 8px' : '12px 6px', overflowY: 'auto' }}>
+      <nav className="studio-nav">
         {navConfig.map(group => (
           <div key={group.sectionKey}>
             {/* 分组标题 */}
@@ -264,6 +230,9 @@ export function Sidebar({
               return (
                 <button
                   key={item.key}
+                  type="button"
+                  aria-label={t(item.labelKey)}
+                  aria-current={isActive ? 'page' : undefined}
                   onClick={() => { onNavigate(item.key); if (isMobile) setMobileOpen(false); }}
                   style={{
                     ...navItemBase,
@@ -302,6 +271,7 @@ export function Sidebar({
       {/* ── 底部：分隔线 + 用户区 ── */}
       <div style={{
         borderTop: '1px solid var(--sidebar-border)',
+        maxHeight: '45%', overflow: 'auto',
         padding: showText ? '12px 8px' : '8px 6px',
       }}>
         {/* 主题切换 + 语言切换 */}
@@ -340,6 +310,7 @@ export function Sidebar({
               {(['zh', 'en'] as const).map((l) => (
                 <button
                   key={l}
+                  aria-pressed={lang === l}
                   onClick={() => setLang(l)}
                   style={{
                     height: '28px',
@@ -401,6 +372,7 @@ export function Sidebar({
 
         {/* 访问前台 */}
         <a
+          aria-label={t('visitSite')}
           href={window.location.origin + '/'}
           target="_blank"
           rel="noopener noreferrer"
@@ -474,6 +446,7 @@ export function Sidebar({
 
         {/* 退出 */}
         <button
+          aria-label={t('logout')}
           onClick={() => void logout()}
           style={{
             width: '100%',

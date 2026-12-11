@@ -69,6 +69,49 @@ test.describe.serial('Colophon Full Acceptance Flow', () => {
     await expect(page.locator('nav').getByRole('button', { name: '文章', exact: true })).toBeVisible({ timeout: 15_000 });
   });
 
+  test('Studio navigation works by keyboard and on a narrow screen', async () => {
+    const quick = page.getByRole('button', { name: '快速跳转', exact: true });
+    await quick.focus();
+    await page.keyboard.press('Control+k');
+    const dialog = page.getByRole('dialog', { name: '快速跳转' });
+    const input = dialog.getByRole('textbox');
+    await expect(input).toBeFocused();
+    await input.pressSequentially('不存在');
+    await expect(dialog.getByRole('status')).toHaveText('没有匹配的页面');
+    await page.keyboard.press('Escape');
+    await expect(dialog).toBeHidden();
+    await expect(quick).toBeFocused();
+
+    await quick.click();
+    await input.fill('文章');
+    await input.press('Enter');
+    await expect(page).toHaveURL(/\/admin\/posts$/);
+    const search = page.getByRole('searchbox', { name: '搜索内容' });
+    await search.pressSequentially('search-test');
+    await expect(page.getByText('没有匹配的内容')).toBeVisible();
+    await expect(search).toBeFocused();
+    await expect(search).toHaveValue('search-test');
+
+    const original = page.viewportSize();
+    await page.setViewportSize({ width: 390, height: 844 });
+    try {
+      const open = page.getByRole('button', { name: '打开导航' });
+      await open.click();
+      const drawer = page.getByRole('dialog', { name: '后台导航' });
+      await expect(drawer.getByRole('button', { name: '关闭', exact: true })).toBeFocused();
+      await page.keyboard.press('Escape');
+      await expect(drawer).toBeHidden();
+      await expect(open).toBeFocused();
+      await open.click();
+      await drawer.getByRole('button', { name: '仪表盘', exact: true }).click();
+      await expect(page).toHaveURL(/\/admin\/dashboard$/);
+      await expect(drawer).toBeHidden();
+      await expect(page.getByRole('link', { name: '新建文章' })).toBeVisible();
+    } finally {
+      if (original) await page.setViewportSize(original);
+    }
+  });
+
   test('3. Create post, test CodeMirror <-> Tiptap Markdown round-trip, publish and record revisions', async () => {
     await page.locator('nav').getByRole('button', { name: '文章', exact: true }).click();
     await page.getByRole('button', { name: '新建文章' }).click();

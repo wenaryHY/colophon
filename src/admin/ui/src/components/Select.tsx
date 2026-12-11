@@ -1,5 +1,6 @@
-import { type ReactNode, type CSSProperties, useId } from 'react';
+import { type ReactNode, type CSSProperties, useContext, useId } from 'react';
 import * as RadixSelect from '@radix-ui/react-select';
+import { DialogContainer } from './dialogContext';
 
 // ── 类型定义 ──
 
@@ -122,7 +123,7 @@ function ensureSelectStylesInjected() {
     }
     .SelectTrigger[data-focus-visible] {
       border-color: var(--md-primary);
-      box-shadow: 0 0 0 2px rgba(249, 115, 22, 0.18);
+      box-shadow: 0 0 0 2px color-mix(in srgb, var(--primary) 18%, transparent);
     }
   `;
   document.head.appendChild(style);
@@ -141,6 +142,7 @@ export function Select({
   style,
   id: externalId,
 }: SelectProps) {
+  const container = useContext(DialogContainer);
   const generatedId = useId();
   const id = externalId ?? generatedId;
   const stringValue = value != null ? String(value) : undefined;
@@ -184,7 +186,7 @@ export function Select({
           </RadixSelect.Icon>
         </RadixSelect.Trigger>
 
-        <RadixSelect.Portal>
+        <RadixSelect.Portal container={container}>
           <RadixSelect.Content
             position="popper"
             sideOffset={4}

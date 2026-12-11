@@ -49,7 +49,7 @@ const SUBMENU_ITEM_STYLE: React.CSSProperties = {
 
 const BUTTON_RESET: React.CSSProperties = {
   display: 'flex', alignItems: 'center', justifyContent: 'center',
-  width: 40, height: 40, border: 'none', background: 'transparent',
+  width: 44, height: 44, border: 'none', background: 'transparent',
   color: 'var(--md-on-surface)', cursor: 'pointer',
   borderRadius: 'var(--radius-sm)',
 };
@@ -118,8 +118,9 @@ function AppbarMenu({
       <div onClick={() => setAppbarMenuOpen(false)} style={{ position: 'fixed', inset: 0, zIndex: 199 }} />
       <div style={{
         position: 'absolute', top: 48, right: 0,
-        background: 'var(--md-surface)', borderRadius: 'var(--radius-md)',
-        boxShadow: 'var(--md-elevation-3)', padding: 8, minWidth: 200, zIndex: 200,
+        background: 'var(--card)', borderRadius: '20px', border: '1px solid var(--border)',
+        boxShadow: '0 16px 42px rgb(0 0 0 / 20%)', padding: 8, width: 'min(280px, calc(100vw - 32px))',
+        maxHeight: 'calc(100dvh - 88px)', overflow: 'auto', zIndex: 200,
       }}>
         {/* —— 发布状态（滑动子菜单） —— */}
         <button
@@ -740,7 +741,7 @@ function MobilePostEditor({ id }: { id?: string }) {
   }
 
   return (
-    <div style={{ height: '100%', display: 'flex', flexDirection: 'column', background: 'var(--md-surface)' }}>
+    <div className="studio-mobile-editor" style={{ height: '100%', display: 'flex', flexDirection: 'column', background: 'var(--md-surface)' }}>
 
       {/* ==================== 草稿恢复提示 ==================== */}
       {draftRecovery && (
@@ -761,14 +762,14 @@ function MobilePostEditor({ id }: { id?: string }) {
       {/* ==================== AppBar (44px, glassmorphism) ==================== */}
       <header style={{
         display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-        height: 44, minHeight: 44, padding: '0 12px',
+        height: 56, minHeight: 56, padding: '0 12px',
         background: 'color-mix(in srgb, var(--card) 85%, transparent)',
         backdropFilter: 'blur(16px)', WebkitBackdropFilter: 'blur(16px)',
         borderBottom: '1px solid var(--md-outline-variant)',
         position: 'sticky', top: 0, zIndex: 30, userSelect: 'none',
       }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-          <button onClick={() => navigate('/posts')} style={BUTTON_RESET}>
+          <button onClick={() => navigate('/posts')} style={BUTTON_RESET} aria-label={t('backToList')}>
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
           </button>
           <span style={{ fontFamily: "'Manrope', sans-serif", fontSize: 16, fontWeight: 600, color: 'var(--md-on-surface)' }}>
@@ -776,7 +777,8 @@ function MobilePostEditor({ id }: { id?: string }) {
           </span>
         </div>
         <div style={{ position: 'relative' }}>
-          <button onClick={() => setAppbarMenuOpen(!appbarMenuOpen)} style={BUTTON_RESET}>
+          <button onClick={() => setAppbarMenuOpen(!appbarMenuOpen)} style={BUTTON_RESET}
+            aria-label={t('publishSettings')} aria-expanded={appbarMenuOpen}>
             <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
               <circle cx="12" cy="5" r="2"/>
               <circle cx="12" cy="12" r="2"/>
@@ -803,7 +805,7 @@ function MobilePostEditor({ id }: { id?: string }) {
 
       {/* ==================== Editor Area ==================== */}
       <main style={{
-        flex: 1, overflowY: 'auto', padding: '24px 16px 32px',
+        flex: 1, minHeight: 0, overflowY: 'auto', padding: '18px 16px calc(24px + env(safe-area-inset-bottom))',
         WebkitOverflowScrolling: 'touch', overscrollBehavior: 'contain',
       }}>
         {/* 内容类型切换（仅新建时） */}

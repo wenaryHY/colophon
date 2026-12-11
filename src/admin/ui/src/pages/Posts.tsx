@@ -92,10 +92,13 @@ function PostEmptyState({ t }: { t: (key: string) => string }) {
 
 /* ═════════════ 主组件 ═════════════ */
 export default function Posts() {
-  const { t, format } = useI18n();
+  const { t, format, lang } = useI18n();
   const toast = useToast();
   const { isMobile } = useResponsive();
   const [page, setPage] = useState(1);
+  const [keyword, setKeyword] = useState('');
+  const [search, setSearch] = useState('');
+  const [composing, setComposing] = useState(false);
   const navigate = useNavigate();
 
   const [deleteTarget, setDeleteTarget] = useState<DeleteTarget | null>(null);
@@ -116,11 +119,28 @@ export default function Posts() {
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [batchDeleteTarget, setBatchDeleteTarget] = useState(false);
 
+  function changePage(next: number) {
+    setPage(next);
+    setSelectedIds(new Set());
+    setMenuOpenId(null);
+  }
+
+  useEffect(() => {
+    if (composing) return;
+    const timer = window.setTimeout(() => {
+      setSearch(keyword.trim());
+      setPage(1);
+      setSelectedIds(new Set());
+    }, 240);
+    return () => window.clearTimeout(timer);
+  }, [keyword, composing]);
+
   // 获取文章列表
   const { data: postsPayload, isLoading, refetch: refetchPosts } = useQuery({
-    queryKey: ['posts', { page, contentTypeTab }],
+    queryKey: ['posts', { page, contentTypeTab, search }],
     queryFn: () => {
       const params = new URLSearchParams({ page: String(page), page_size: '10', content_type: contentTypeTab });
+      if (search) params.set('keyword', search);
       return apiData<PaginatedResponse<AdminPost>>(`${API_PREFIX}/admin/posts?${params.toString()}`);
     },
   });
@@ -162,7 +182,12 @@ export default function Posts() {
 
   const deleteMutation = useMutation({
     mutationFn: (id: string) => apiData(`${API_PREFIX}/admin/posts/${id}`, { method: 'DELETE' }),
-    onSuccess: () => {
+    onSuccess: (_, id) => {
+      setSelectedIds(current => {
+        const next = new Set(current);
+        next.delete(id);
+        return next;
+      });
       toast(t('deleteSuccess'), 'success');
       setDeleteTarget(null);
       invalidatePosts();
@@ -192,7 +217,7 @@ export default function Posts() {
   });
 
   function toggleSelectAll() {
-    if (selectedIds.size === posts.length) {
+    if (posts.length > 0 && posts.every(post => selectedIds.has(post.id))) {
       setSelectedIds(new Set());
     } else {
       setSelectedIds(new Set(posts.map(p => p.id)));
@@ -244,26 +269,39 @@ export default function Posts() {
     );
   }
 
-  if (isLoading && posts.length === 0) return <PostsSkeleton />;
+  const visibleSelection = posts.filter(post => selectedIds.has(post.id)).map(post => post.id);
+  const selectionCount = visibleSelection.length;
+  const searchLabel = lang === 'zh' ? '搜索内容' : 'Search content';
 
   return (
     <>
+      <PageHeader
+        title={t('postsTitle')}
+        subtitle={isLoading ? undefined : format('postsCount', { count: total })}
+        actions={<Button onClick={() => navigate(contentTypeTab === 'post' ? '/posts/new' : '/posts/new?type=page')}><IconPlus /> {contentTypeTab === 'post' ? t('newPost') : t('newPage')}</Button>}
+      />
       {/* 统计卡片 */}
-      <div style={{ display: 'grid', gridTemplateColumns: isMobile ? 'repeat(2, 1fr)' : 'repeat(4, 1fr)', gap: '16px', marginBottom: '24px' }}>
+      <div className="studio-post-stats" style={{ display: 'grid', gridTemplateColumns: isMobile ? 'repeat(2, 1fr)' : 'repeat(4, 1fr)', gap: '16px', marginBottom: '24px' }}>
         <StatsCard icon={<IconFileText size={20} />} value={total} label={t('postsTotal')} theme="orange" />
         <StatsCard icon={<IconCheckCircle size={20} />} value={publishedCount} label={t('publishedCount')} theme="emerald" />
         <StatsCard icon={<IconEdit size={20} />} value={draftCount} label={t('draftCount')} theme="amber" />
         <StatsCard icon={<IconMessageSquare size={20} />} value={commentTotal} label={t('commentsTotal')} theme="blue" />
       </div>
 
-      <PageHeader
-        title={t('postsTitle')}
-        subtitle={format('postsCount', { count: total })}
-        actions={<Button onClick={() => navigate(contentTypeTab === 'post' ? '/posts/new' : '/posts/new?type=page')}><IconPlus /> {contentTypeTab === 'post' ? t('newPost') : t('newPage')}</Button>}
-      />
 
       <SlotRenderer target="dashboard.widget" />
 
+      <div className="studio-post-search">
+        <input type="search" className="studio-command-input" aria-label={searchLabel}
+          placeholder={searchLabel} value={keyword}
+          onCompositionStart={() => setComposing(true)}
+          onCompositionEnd={() => setComposing(false)}
+          onChange={event => {
+            setKeyword(event.target.value);
+            setSelectedIds(new Set());
+            setMenuOpenId(null);
+          }} />
+      </div>
       {/* 内容类型 Tab — MD3 Segmented Button */}
       <div style={{
         display: 'inline-flex', gap: '0', marginBottom: '16px',
@@ -332,7 +370,7 @@ export default function Posts() {
       <SlotRenderer target="post_list.action_bar" />
 
       {/* 移动端：卡片列表 */}
-      {isMobile ? (
+      {isLoading ? <PostsSkeleton /> : isMobile ? (
         <>
           <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
             {posts.length > 0 ? posts.map((post) => {
@@ -341,26 +379,28 @@ export default function Posts() {
                 <div
                   key={post.id}
                   style={{
-                    background: 'var(--md-surface-container)',
-                    borderRadius: 'var(--radius-lg)',
-                    padding: '16px',
-                    cursor: 'pointer',
+                    borderBottom: '1px solid var(--border)',
+                    padding: '12px 0 16px',
                     display: 'flex',
                     flexDirection: 'column',
                     gap: '8px',
                   }}
-                  onClick={() => navigate(`/posts/${post.id}/edit`)}
                 >
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
-                    <div style={{ fontWeight: 600, fontSize: 15, flex: 1, color: 'var(--md-on-surface)', lineHeight: 1.4 }}>{esc(post.title)}</div>
+                    <button type="button" className="studio-post-title" onClick={() => navigate(`/posts/${post.id}/edit`)}>
+                      {esc(post.title)}
+                    </button>
                     <div style={{ position: 'relative' }}>
                       <button
+                        aria-label={`${post.title} · ${lang === 'zh' ? '更多操作' : 'More actions'}`}
+                        aria-expanded={menuOpenId === post.id}
+                        onKeyDown={event => { if (event.key === 'Escape') setMenuOpenId(null); }}
                         onClick={(e) => {
                           e.stopPropagation();
                           setMenuOpenId(menuOpenId === post.id ? null : post.id);
                         }}
                         style={{
-                          width: 32, height: 32,
+                          width: 44, height: 44,
                           display: 'flex', alignItems: 'center', justifyContent: 'center',
                           border: 'none', background: 'transparent',
                           borderRadius: '50%',
@@ -423,7 +463,7 @@ export default function Posts() {
                 </div>
               );
             }) : (
-              <PostEmptyState t={t} />
+              search ? <p className="studio-command-empty" role="status">{lang === 'zh' ? '没有匹配的内容' : 'No matching content'}</p> : <PostEmptyState t={t} />
             )}
           </div>
           {posts.length > 0 && (
@@ -434,15 +474,15 @@ export default function Posts() {
               <span style={{ fontSize: '12.5px', color: 'var(--md-outline)' }}>
                 {format('paginationInfo', { start: (page - 1) * 10 + 1, end: Math.min(page * 10, total), total })}
               </span>
-              <Pagination page={page} pages={pages} onPageChange={setPage} />
+              <Pagination page={page} pages={pages} onPageChange={changePage} />
             </div>
           )}
         </>
       ) : (
         /* 桌面端：表格布局 */
-      <Card style={{ overflow: 'hidden' }}>
+      <Card style={{ overflow: 'hidden', border: 0 }}>
         {/* 批量操作栏 */}
-        {selectedIds.size > 0 && (
+        {selectionCount > 0 && (
           <div style={{
             padding: '12px 16px',
             background: 'var(--md-primary-container)',
@@ -450,7 +490,7 @@ export default function Posts() {
             animation: 'slideDown 0.2s ease',
           }}>
             <span style={{ fontSize: '13px', fontWeight: 600, color: 'var(--md-on-primary-container)' }}>
-              {format('selectedCount', { count: selectedIds.size })}
+              {format('selectedCount', { count: selectionCount })}
             </span>
             <Button size="sm" variant="danger" onClick={() => setBatchDeleteTarget(true)}>
               <IconTrash2 size={14} /> {t('batchDelete')}
@@ -468,14 +508,14 @@ export default function Posts() {
                     style={{
                       width: '18px', height: '18px',
                       borderRadius: '3px',
-                      border: selectedIds.size === posts.length && posts.length > 0 ? 'none' : '2px solid var(--md-outline)',
-                      background: selectedIds.size === posts.length && posts.length > 0 ? 'var(--md-primary)' : 'transparent',
+                      border: selectionCount === posts.length && posts.length > 0 ? 'none' : '2px solid var(--md-outline)',
+                      background: selectionCount === posts.length && posts.length > 0 ? 'var(--md-primary)' : 'transparent',
                       cursor: 'pointer',
                       display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
                       transition: 'all var(--transition-fast)',
                     }}
                   >
-                    {selectedIds.size === posts.length && posts.length > 0 && (
+                    {selectionCount === posts.length && posts.length > 0 && (
                       <IconCheck size={12} color="var(--primary-foreground)" />
                     )}
                   </button>
@@ -574,7 +614,7 @@ export default function Posts() {
         </div>
 
         {posts.length === 0 ? (
-          <PostEmptyState t={t} />
+          search ? <p className="studio-command-empty" role="status">{lang === 'zh' ? '没有匹配的内容' : 'No matching content'}</p> : <PostEmptyState t={t} />
         ) : (
           <div style={{
             padding: '14px 16px',
@@ -583,7 +623,7 @@ export default function Posts() {
             <span style={{ fontSize: '12.5px', color: 'var(--md-outline)' }}>
               {format('paginationInfo', { start: (page - 1) * 10 + 1, end: Math.min(page * 10, total), total })}
             </span>
-            <Pagination page={page} pages={pages} onPageChange={setPage} />
+            <Pagination page={page} pages={pages} onPageChange={changePage} />
           </div>
         )}
       </Card>
@@ -601,12 +641,12 @@ export default function Posts() {
 
       {/* 批量删除确认 */}
       <ConfirmDialog
-        open={batchDeleteTarget}
+        open={batchDeleteTarget && selectionCount > 0}
         onClose={() => setBatchDeleteTarget(false)}
-        onConfirm={() => batchDeleteMutation.mutate([...selectedIds])}
+        onConfirm={() => batchDeleteMutation.mutate(visibleSelection)}
         title={t('batchDeletePostsTitle')}
-        message={format('batchDeletePostsMessage', { count: selectedIds.size })}
-        confirmText={format('deleteCountPostsConfirm', { count: selectedIds.size })} variant="danger"
+        message={format('batchDeletePostsMessage', { count: selectionCount })}
+        confirmText={format('deleteCountPostsConfirm', { count: selectionCount })} variant="danger"
       />
 
       <style>{`

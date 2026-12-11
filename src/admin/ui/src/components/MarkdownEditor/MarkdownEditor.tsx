@@ -121,7 +121,7 @@ export function MarkdownEditor({ ref, value, onChange, onHtmlChange, document, o
   }, [insertMarkdown]);
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', height: '100%', gap: '0' }}>
+    <div className="studio-markdown" style={{ display: 'flex', flexDirection: 'column', gap: '0' }}>
       {/* Tab Bar — 仅在 showTabBar 时渲染 */}
       {showTabBar && (
       <div style={{
