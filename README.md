@@ -167,7 +167,7 @@ Enable or disable plugins instantly from the admin panel. See [Plugin Guide](doc
 
 ## Performance and roadmap
 
-Colophon targets an idle footprint below 20 MB on minimal deployments. Results depend on platform, configuration and enabled features. [Benchmark baseline and methodology](crates/colophon-server/benches/BASELINE.md)
+For a minimal Linux deployment, the server passes the memory check when its idle resident set size (RSS) is **64 MB or less** (1 MB = 1,000,000 bytes). Reducing idle RSS below 20 MB remains a long-term optimization goal. Actual usage varies with the platform, configuration and enabled features. [Benchmark baseline and methodology](crates/colophon-server/benches/BASELINE.md)
 
 Planned work includes Wasm instance reuse, localized articles and pages, and desktop packaging.
 

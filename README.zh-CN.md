@@ -167,7 +167,7 @@ Colophon 提供两条扩展路径，针对不同技术投入水平设计。
 
 ## 性能与路线图
 
-Colophon 的轻量部署目标为空闲内存低于 20 MB。实测值受平台、配置和启用功能影响。[基准数据和方法](crates/colophon-server/benches/BASELINE.md)
+在 Linux 最小化部署下，服务进程的空闲常驻内存（RSS）**不超过 64 MB** 即通过验收（1 MB = 1,000,000 字节）。将空闲 RSS 降至 20 MB 以下仍是长期优化目标。实测值受平台、配置和启用功能影响。[基准数据和方法](crates/colophon-server/benches/BASELINE.md)
 
 后续计划包括复用 Wasm 实例、支持多语言文章与页面，以及完善桌面打包。
 
