@@ -1,17 +1,15 @@
 import { usePostEditor } from '../hooks/usePostEditor';
 import { useState, useEffect, useRef } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
-import { esc, generateSlugPreviewFromTitle } from '../lib/utils';
-import { SlotRenderer } from '../components/SlotRenderer';
-
+import { useNavigate, useParams } from 'react-router-dom';
+import { EditorProperties } from '../components/EditorProperties';
+import { EditorSaveButton } from '../components/EditorSaveButton';
 import { Button } from '../components/Button';
 import { Input } from '../components/Input';
-import { Select, SelectItem } from '../components/Select';
 import { Modal } from '../components/Modal';
 import { MarkdownEditor } from '../components/MarkdownEditor';
 import { RevisionPanel } from '../components/RevisionPanel';
 import {
-  IconFileText, IconPlus, IconPencil, IconArrowLeft, IconCheck, IconClock
+  IconFileText, IconPlus, IconPencil, IconArrowLeft, IconSettings, IconEye
 } from '../components/Icons';
 import { useI18n } from '../i18n';
 import { usePreview } from '../preview';
@@ -36,26 +34,20 @@ export default function PostEditor() {
 
 function DesktopPostEditor({ id }: { id?: string }) {
   const navigate = useNavigate();
-  const { t, format } = useI18n();
-  const {
-    isEdit, saving, post, title, setTitle, userProvidedSlugOverride, setUserProvidedSlugOverride,
-    content, setContent, setContentHtml, contentDocument, setContentDocument, excerpt, setExcerpt, status, setStatus,
-    categoryId, setCategoryId, selectedTagIds, toggleTag, contentType, setContentType,
-    pageEditMode, setPageEditMode, customHtmlFile, setCustomHtmlFile, renderModeChoice,
+  const { t, format, lang } = useI18n();
+  const editor = usePostEditor(id);
+  const { isEdit, post, title, setTitle, content, setContent, setContentHtml,
+    contentDocument, setContentDocument, status, contentType, setContentType,
+    pageEditMode, customHtmlFile, setCustomHtmlFile, renderModeChoice,
     draftRecovery, recoverDraft, discardDraft, isAutoSaving, lastSavedAt,
-    categories, tags, handleSave, reloadRevision, postLoading, postError,
-  } = usePostEditor(id);
+    reloadRevision, postLoading, postError } = editor;
+  const propertiesLabel = lang === 'zh' ? '文档属性' : 'Document properties';
+  const [propertiesOpen, setPropertiesOpen] = useState(true);
 
   const [revisionOpen, setRevisionOpen] = useState(false);
-  const [expiredSave, setExpiredSave] = useState<number | null>(null);
-  useEffect(() => {
-    if (lastSavedAt === null) return;
-    const timer = setTimeout(() => setExpiredSave(lastSavedAt), 30000);
-    return () => clearTimeout(timer);
-  }, [lastSavedAt]);
 
   // 预览上下文
-  const { registerScene, unregisterScene, refresh } = usePreview();
+  const { registerScene, unregisterScene, refresh, openInNewTab } = usePreview();
 
   // 用 ref 保持最新 content，避免频繁重新注册场景
   const contentRef = useRef(content);
@@ -116,122 +108,50 @@ function DesktopPostEditor({ id }: { id?: string }) {
   }
 
   return (
-    <div className="studio-editor" style={{ height: '100%', display: 'flex', flexDirection: 'column' }}>
-      {/* 草稿恢复提示 */}
+    <div className="document-editor document-editor-desktop">
+      <header className="document-toolbar">
+        <div className="document-toolbar-start">
+          <button type="button" className="studio-icon" aria-label={t('backToList')} onClick={() => navigate('/posts')}>
+            <IconArrowLeft />
+          </button>
+          <div className="document-identity">
+            <span className="document-toolbar-title">{title.trim() || (isEdit ? t('editPostTitle') : t('createPostTitle'))}</span>
+            <span className="document-state" role="status">
+              {isAutoSaving ? t('saving') : lastSavedAt
+                ? (lang === 'zh' ? '草稿已暂存' : 'Local draft saved')
+                : t(status === 'published' ? 'publishedOption' : 'draftOption')}
+            </span>
+          </div>
+        </div>
+        <div className="document-toolbar-actions">
+          <Button variant="ghost" onClick={() => openInNewTab()}><IconEye /> {t('previewLabel')}</Button>
+          <button type="button" className="studio-icon" aria-label={propertiesLabel} title={propertiesLabel}
+            aria-expanded={propertiesOpen} aria-controls="desktop-document-properties"
+            onClick={() => setPropertiesOpen(value => !value)}><IconSettings /></button>
+          <EditorSaveButton editor={editor} />
+        </div>
+      </header>
       {draftRecovery && (
-        <div style={{
-          padding: '12px 24px', marginBottom: '8px', borderRadius: 'var(--radius-lg)',
-          background: 'var(--md-primary-container)',
-          color: 'var(--md-on-primary-container)', display: 'flex',
-          alignItems: 'center', justifyContent: 'space-between', flexShrink: 0,
-        }}>
-          <span style={{ fontSize: '14px' }}>{format('draftRecoveryHint', { date: new Date(draftRecovery.savedAt).toLocaleString() })}</span>
-          <div style={{ display: 'flex', gap: 8 }}>
-            <button className="md3-btn" onClick={recoverDraft}>{t('draftRecover')}</button>
-            <button className="md3-btn" onClick={discardDraft}>{t('draftDiscard')}</button>
+        <div className="document-draft-notice" role="status">
+          <span>{format('draftRecoveryHint', { date: new Date(draftRecovery.savedAt).toLocaleString() })}</span>
+          <div>
+            <Button size="sm" onClick={recoverDraft}>{t('draftRecover')}</Button>
+            <Button size="sm" variant="ghost" onClick={discardDraft}>{t('draftDiscard')}</Button>
           </div>
         </div>
       )}
-      {/* ── 顶部栏 ── */}
-      <div style={{
-        display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-        padding: '8px 0 14px', marginBottom: '16px', flexShrink: 0, flexWrap: 'wrap', gap: 12,
-        borderBottom: '1px solid var(--border)',
-      }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-          <button
-            onClick={() => navigate('/posts')}
-            aria-label={t('backToList')}
-            style={{
-              display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
-              width: '40px', height: '40px', borderRadius: 'var(--radius-full)',
-              border: 'none', background: 'var(--md-surface-container)',
-              color: 'var(--md-on-surface-variant)', cursor: 'pointer',
-              transition: 'all var(--transition-normal)',
-            }}
-            onMouseEnter={e => { e.currentTarget.style.background = 'var(--md-surface-container-high)'; }}
-            onMouseLeave={e => { e.currentTarget.style.background = 'var(--md-surface-container)'; }}
-          >
-            <IconArrowLeft size={18} />
-          </button>
-          <div>
-            <h1 style={{
-              fontSize: '20px', fontWeight: 800, color: 'var(--md-on-surface)',
-              fontFamily: "'Manrope', sans-serif", letterSpacing: '-0.3px', lineHeight: 1.2,
-            }}>
-              {isEdit ? t('editPostTitle') : (contentType === 'page' ? t('newPage') : t('createPostTitle'))}
-            </h1>
-          </div>
-        </div>
-        <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
-          {/* 内容类型切换（仅新建时） */}
+      <div className="document-workspace" data-properties={propertiesOpen}>
+        {/* 左侧：标题 + 编辑器 */}
+        <div className="document-paper">
           {!isEdit && (
-            <div style={{
-              display: 'inline-flex', gap: '0',
-              background: 'var(--md-surface-container)', padding: '3px', borderRadius: 'var(--radius-full)',
-            }}>
-              <button
-                onClick={() => setContentType('post')}
-                style={{
-                  padding: '6px 16px', borderRadius: 'var(--radius-full)',
-                  border: 'none', cursor: 'pointer',
-                  fontSize: '12.5px', fontWeight: contentType === 'post' ? 600 : 400,
-                  background: contentType === 'post' ? 'var(--md-primary)' : 'transparent',
-                  color: contentType === 'post' ? 'var(--md-on-primary)' : 'var(--md-on-surface-variant)',
-                  transition: 'all var(--transition-fast)',
-                  display: 'flex', alignItems: 'center', gap: '5px',
-                }}
-              >
-                <IconFileText size={13} /> {t('postTab')}
-              </button>
-              <button
-                onClick={() => setContentType('page')}
-                style={{
-                  padding: '6px 16px', borderRadius: 'var(--radius-full)',
-                  border: 'none', cursor: 'pointer',
-                  fontSize: '12.5px', fontWeight: contentType === 'page' ? 600 : 400,
-                  background: contentType === 'page' ? 'var(--md-primary)' : 'transparent',
-                  color: contentType === 'page' ? 'var(--md-on-primary)' : 'var(--md-on-surface-variant)',
-                  transition: 'all var(--transition-fast)',
-                  display: 'flex', alignItems: 'center', gap: '5px',
-                }}
-              >
-                <IconPencil size={13} /> {t('pageTab')}
-              </button>
+            <div className="document-segment">
+              <button type="button" aria-pressed={contentType === 'post'} onClick={() => setContentType('post')}>{t('postTab')}</button>
+              <button type="button" aria-pressed={contentType === 'page'} onClick={() => setContentType('page')}>{t('pageTab')}</button>
             </div>
           )}
-          {post?.content_type === 'page' && id && (
-            <Link to={`/themes/page-layout/${id}`} target="_blank" rel="noopener">{t('pageLayout')}</Link>
-          )}
-          {/* 版本历史（仅已保存的文章有历史可看） */}
-          {isEdit && id && (
-            <Button variant="ghost" onClick={() => setRevisionOpen(true)}>
-              <IconClock size={14} /> {t('revisionHistory')}
-            </Button>
-          )}
-          <Button variant="ghost" onClick={() => navigate('/posts')}>{t('cancel')}</Button>
-          <Button onClick={() => handleSave()} disabled={saving} loading={saving}>
-            <IconCheck size={14} /> {t('save')}
-          </Button>
-          {/* 自动保存状态指示 */}
-          {isAutoSaving && (
-            <span style={{ fontSize: '12px', color: 'var(--md-on-surface-variant)', marginLeft: '8px' }}>
-              {t('saving')}
-            </span>
-          )}
-          {!isAutoSaving && lastSavedAt !== null && lastSavedAt !== expiredSave && (
-            <span style={{ fontSize: '12px', color: 'var(--md-on-surface-variant)', marginLeft: '8px' }}>
-              {t('saved')}
-            </span>
-          )}
-        </div>
-      </div>
-
-      {/* ── 编辑器主体 ── */}
-      <div style={{ flex: 1, display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(220px, 260px)', gap: '20px', minHeight: 0 }}>
-        {/* 左侧：标题 + 编辑器 */}
-        <div className="studio-editor-paper">
           <Input
+            className="document-title-field"
+            id="document-title"
             label={t('titleLabel')}
             placeholder={t('titlePlaceholder')}
             value={title}
@@ -241,9 +161,6 @@ function DesktopPostEditor({ id }: { id?: string }) {
           {pageEditMode === 'editor' ? (
             <>
               <div className="studio-editor-body">
-                <div style={{ fontSize: '13px', fontWeight: 600, color: 'var(--md-on-surface-variant)', marginBottom: '6px' }}>
-                  {t('postContentLabel')}
-                </div>
                 <div className="studio-editor-content">
                   <MarkdownEditor value={content} onChange={setContent} onHtmlChange={setContentHtml}
                     document={contentType === 'post' ? contentDocument : undefined}
@@ -259,12 +176,6 @@ function DesktopPostEditor({ id }: { id?: string }) {
                   <span>{format('readTime', { minutes: wordCountInfo.readMinutes.toString() })}</span>
                 </div>
               </div>
-              <Input
-                label={t('excerptLabel')}
-                placeholder={t('excerptPlaceholder')}
-                value={excerpt}
-                onChange={(e) => setExcerpt(e.target.value)}
-              />
             </>
           ) : (
             /* MD3 Drop zone */
@@ -331,159 +242,21 @@ function DesktopPostEditor({ id }: { id?: string }) {
           )}
         </div>
 
-        {/* 右侧：发布设置 */}
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '16px', overflowY: 'auto' }}>
-          {/* 页面显示内容切换 — 仅页面类型 */}
-          {(contentType === 'page') && (
-            <div style={{
-              background: 'var(--md-secondary-container)',
-              borderRadius: 'var(--radius-lg)', padding: '20px',
-            }}>
-              <div style={{
-                fontSize: '11.5px', fontWeight: 800, color: 'var(--md-on-secondary-container)',
-                textTransform: 'uppercase', letterSpacing: '0.07em',
-                marginBottom: '14px',
-                display: 'flex', alignItems: 'center', gap: '6px',
-              }}>
-                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="var(--md-on-secondary-container)" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                  <rect x="3" y="3" width="18" height="18" rx="2" ry="2"/>
-                  <line x1="9" y1="3" x2="9" y2="21"/>
-                </svg>
-                {t('pageDisplayContent')}
-              </div>
-              <div style={{
-                display: 'flex', gap: '0',
-                background: 'var(--md-surface-container)', padding: '4px', borderRadius: 'var(--radius-full)',
-              }}>
-                <button
-                  onClick={() => setPageEditMode('editor')}
-                  style={{
-                    flex: 1, padding: '7px 12px', borderRadius: 'var(--radius-full)',
-                    border: 'none', cursor: 'pointer',
-                    fontSize: '12.5px', fontWeight: pageEditMode === 'editor' ? 600 : 400,
-                    background: pageEditMode === 'editor' ? 'var(--md-surface-container-lowest)' : 'transparent',
-                    color: pageEditMode === 'editor' ? 'var(--md-on-surface)' : 'var(--md-on-surface-variant)',
-                    transition: 'all var(--transition-fast)',
-                  }}
-                >
-                  {t('markdownEditor')}
-                </button>
-                <button
-                  onClick={() => setPageEditMode('custom_html')}
-                  style={{
-                    flex: 1, padding: '7px 12px', borderRadius: 'var(--radius-full)',
-                    border: 'none', cursor: 'pointer',
-                    fontSize: '12.5px', fontWeight: pageEditMode === 'custom_html' ? 600 : 400,
-                    background: pageEditMode === 'custom_html' ? 'var(--md-surface-container-lowest)' : 'transparent',
-                    color: pageEditMode === 'custom_html' ? 'var(--md-on-surface)' : 'var(--md-on-surface-variant)',
-                    transition: 'all var(--transition-fast)',
-                  }}
-                >
-                  {t('customHtml')}
-                </button>
-              </div>
-              {post?.page_render_mode && (
-                <div style={{
-                  marginTop: '10px', padding: '6px 10px', borderRadius: 'var(--radius-full)',
-                  background: post.page_render_mode === 'custom_html'
-                    ? 'var(--md-secondary-container)' : 'var(--md-primary-container)',
-                  fontSize: '11.5px', color: post.page_render_mode === 'custom_html'
-                    ? 'var(--md-on-secondary-container)' : 'var(--md-on-primary-container)',
-                  display: 'flex', alignItems: 'center', gap: '5px',
-                }}>
-                  <span style={{
-                    width: '6px', height: '6px', borderRadius: '50%',
-                    background: post.page_render_mode === 'custom_html' ? 'var(--md-secondary)' : 'var(--md-primary)',
-                  }} />
-                  {format('currentFrontDisplay', {
-                    mode: post.page_render_mode === 'sections'
-                      ? t('pageLayout')
-                      : post.page_render_mode === 'custom_html' ? t('customHtml') : t('markdownEditor'),
-                  })}
-                </div>
-              )}
-            </div>
-          )}
-
-          {/* 发布设置 */}
-          <div style={{
-            background: 'var(--md-surface-container)',
-            borderRadius: 'var(--radius-lg)', padding: '20px',
-          }}>
-            <div style={{
-              fontSize: '11.5px', fontWeight: 800, color: 'var(--md-on-surface-variant)',
-              textTransform: 'uppercase', letterSpacing: '0.07em',
-              marginBottom: '16px',
-            }}>{t('publishSettings')}</div>
-            <Select label={t('statusLabel')} value={status} onChange={(e) => setStatus(e.target.value as 'published' | 'draft')}>
-              <SelectItem value="draft">{t('draftOption')}</SelectItem>
-              <SelectItem value="published">{t('publishedOption')}</SelectItem>
-            </Select>
-          </div>
-
-          {/* URL Slug */}
-          <div style={{
-            background: 'var(--md-surface-container)',
-            borderRadius: 'var(--radius-lg)', padding: '20px',
-          }}>
-            <div style={{
-              fontSize: '11.5px', fontWeight: 800, color: 'var(--md-on-surface-variant)',
-              textTransform: 'uppercase', letterSpacing: '0.07em',
-              marginBottom: '14px',
-            }}>{t('postSlugLabel')}</div>
-            <Input
-              placeholder={generateSlugPreviewFromTitle(title)}
-              value={userProvidedSlugOverride}
-              onChange={(e) => setUserProvidedSlugOverride(e.target.value)}
-            />
-            <span style={{ fontSize: '11.5px', color: 'var(--md-on-surface-variant)', display: 'block', marginTop: '8px' }}>
-              {t('postSlugAutoHint')}
-            </span>
-          </div>
-
-          {/* 分类和标签 */}
-          <div style={{
-            background: 'var(--md-surface-container)',
-            borderRadius: 'var(--radius-lg)', padding: '20px',
-          }}>
-            <div style={{
-              fontSize: '11.5px', fontWeight: 800, color: 'var(--md-on-surface-variant)',
-              textTransform: 'uppercase', letterSpacing: '0.07em',
-              marginBottom: '16px',
-            }}>{t('categoryAndTags')}</div>
-            <Select value={categoryId} onChange={(e) => setCategoryId(e.target.value)}>
-              <SelectItem value="__none__">{t('noCategory')}</SelectItem>
-              {categories.map((cat) => (<SelectItem key={cat.id} value={cat.id}>{esc(cat.name)}</SelectItem>))}
-            </Select>
-            {contentType === 'post' && (
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '7px', marginTop: '14px' }}>
-                {tags.length > 0 ? tags.map((tag) => (
-                  <button key={tag.id} type="button" onClick={() => toggleTag(tag.id)} style={{
-                    border: 'none',
-                    padding: '6px 14px', borderRadius: 'var(--radius-full)',
-                    fontSize: '12px', fontWeight: 600, cursor: 'pointer',
-                    background: selectedTagIds.includes(tag.id) ? 'var(--md-primary)' : 'var(--md-surface-container)',
-                    color: selectedTagIds.includes(tag.id) ? 'var(--md-on-primary)' : 'var(--md-on-surface-variant)',
-                    transition: 'all var(--transition-normal)',
-                  }}>{esc(tag.name)}</button>
-                )) : <span style={{ fontSize: '12px', color: 'var(--md-outline)' }}>{t('noTagsAvailable')}</span>}
-              </div>
-            )}
-
-            <SlotRenderer target="post_editor.sidebar" context={id ? { post_id: id } : undefined} />
-          </div>
-        </div>
+        <aside id="desktop-document-properties" className="document-properties" hidden={!propertiesOpen} aria-label={propertiesLabel}>
+          <h2>{propertiesLabel}</h2>
+          <EditorProperties editor={editor} id={id} openRevisions={() => setRevisionOpen(true)} />
+        </aside>
       </div>
 
       {/* 渲染模式选择弹窗 */}
       <Modal
         open={!!renderModeChoice}
-        onClose={() => { renderModeChoice?.resolve('editor'); }}
+        onClose={() => { renderModeChoice?.resolve(null); }}
         title={t('choosePageMode')}
         width="480px"
         actions={
           <>
-            <Button variant="ghost" onClick={() => { renderModeChoice?.resolve('editor'); }}>{t('cancel')}</Button>
+            <Button variant="ghost" onClick={() => { renderModeChoice?.resolve(null); }}>{t('cancel')}</Button>
           </>
         }
       >

@@ -129,18 +129,3 @@
 }
 
 @media (max-width: 767px) { .studio-post-stats { display: none !important; } }
-
-.studio-editor-paper {
-  display: flex; flex-direction: column; gap: 16px; min-width: 0;
-  padding: clamp(16px, 2.3vw, 32px);
-  background: var(--card); border: 1px solid var(--border); border-radius: 24px;
-}
-@media (max-width: 767px) {
-  .studio-main.studio-main-editor { padding: 0; }
-}
-
-.studio-editor-body, .studio-editor-content {
-  display: flex; flex: 1 0 auto; flex-direction: column; min-width: 0;
-}
-.studio-markdown { height: 100%; }
-.studio-editor-paper .studio-markdown { height: auto; flex: 1 0 auto; }

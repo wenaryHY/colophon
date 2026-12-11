@@ -11,6 +11,7 @@ import TextAlign from '@tiptap/extension-text-align';
 import { Markdown } from '@tiptap/markdown';
 import type { MarkdownEditorHandle } from './MarkdownEditor';
 import { useI18n } from '../../i18n';
+import { Modal } from '../Modal';
 import type { components } from '../../api/schema';
 import { ARTICLE_CARDS, isArticleCard } from './articleCardFields';
 import { articleCardExtensions } from './articleCardExtensions';
@@ -141,7 +142,7 @@ export function TiptapPanel({ ref, value, onChange, onHtmlChange, document: arti
     insertMarkdown(text: string) {
       if (!editor) return;
       // If it's an image markdown syntax, insert as image node
-      const imageMatch = text.match(/^!\[([^\]]*)\]\(([^)]+)\)$/);
+      const imageMatch = text.trim().match(/^!\[([^\]]*)\]\(([^)]+)\)$/);
       if (imageMatch) {
         editor.chain().focus().setImage({ src: imageMatch[2], alt: imageMatch[1] }).run();
       } else {
@@ -155,7 +156,7 @@ export function TiptapPanel({ ref, value, onChange, onHtmlChange, document: arti
   return (
     <div style={{ height: '100%', display: 'flex', flexDirection: 'column' }}>
       {supportsCards && (
-        <label>
+        <label className="document-card-control">
           {t('insertArticleCard')}
           <select value="" onChange={event => {
             const kind = event.target.value;
@@ -173,12 +174,7 @@ export function TiptapPanel({ ref, value, onChange, onHtmlChange, document: arti
         role="toolbar"
         aria-label={t('editorToolbar')}
         aria-controls="tiptap-content-area"
-        style={{
-          display: 'flex', gap: 4, padding: '4px 8px',
-          background: 'var(--md-surface-container-low)',
-          borderBottom: '1px solid var(--md-outline-variant)',
-          flexWrap: 'wrap', flexShrink: 0,
-        }}
+        className="document-format-bar"
       >
         {/* 段落 */}
         <button
@@ -186,11 +182,6 @@ export function TiptapPanel({ ref, value, onChange, onHtmlChange, document: arti
           aria-label={t('h1')}
           aria-pressed={editor.isActive('heading', { level: 1 })}
           onKeyDown={(e) => {
-            if (e.key === 'Tab') {
-              e.preventDefault();
-              navigateToolbarFocus(e.currentTarget, e.shiftKey ? 'prev' : 'next');
-              return;
-            }
             if (e.key === 'ArrowRight' || e.key === 'ArrowDown') {
               e.preventDefault();
               navigateToolbarFocus(e.currentTarget, 'next');
@@ -210,11 +201,6 @@ export function TiptapPanel({ ref, value, onChange, onHtmlChange, document: arti
           aria-label={t('h2')}
           aria-pressed={editor.isActive('heading', { level: 2 })}
           onKeyDown={(e) => {
-            if (e.key === 'Tab') {
-              e.preventDefault();
-              navigateToolbarFocus(e.currentTarget, e.shiftKey ? 'prev' : 'next');
-              return;
-            }
             if (e.key === 'ArrowRight' || e.key === 'ArrowDown') {
               e.preventDefault();
               navigateToolbarFocus(e.currentTarget, 'next');
@@ -234,11 +220,6 @@ export function TiptapPanel({ ref, value, onChange, onHtmlChange, document: arti
           aria-label={t('h3')}
           aria-pressed={editor.isActive('heading', { level: 3 })}
           onKeyDown={(e) => {
-            if (e.key === 'Tab') {
-              e.preventDefault();
-              navigateToolbarFocus(e.currentTarget, e.shiftKey ? 'prev' : 'next');
-              return;
-            }
             if (e.key === 'ArrowRight' || e.key === 'ArrowDown') {
               e.preventDefault();
               navigateToolbarFocus(e.currentTarget, 'next');
@@ -260,11 +241,6 @@ export function TiptapPanel({ ref, value, onChange, onHtmlChange, document: arti
           aria-label={t('bold')}
           aria-pressed={editor.isActive('bold')}
           onKeyDown={(e) => {
-            if (e.key === 'Tab') {
-              e.preventDefault();
-              navigateToolbarFocus(e.currentTarget, e.shiftKey ? 'prev' : 'next');
-              return;
-            }
             if (e.key === 'ArrowRight' || e.key === 'ArrowDown') {
               e.preventDefault();
               navigateToolbarFocus(e.currentTarget, 'next');
@@ -284,11 +260,6 @@ export function TiptapPanel({ ref, value, onChange, onHtmlChange, document: arti
           aria-label={t('italic')}
           aria-pressed={editor.isActive('italic')}
           onKeyDown={(e) => {
-            if (e.key === 'Tab') {
-              e.preventDefault();
-              navigateToolbarFocus(e.currentTarget, e.shiftKey ? 'prev' : 'next');
-              return;
-            }
             if (e.key === 'ArrowRight' || e.key === 'ArrowDown') {
               e.preventDefault();
               navigateToolbarFocus(e.currentTarget, 'next');
@@ -308,11 +279,6 @@ export function TiptapPanel({ ref, value, onChange, onHtmlChange, document: arti
           aria-label={t('underline')}
           aria-pressed={editor.isActive('underline')}
           onKeyDown={(e) => {
-            if (e.key === 'Tab') {
-              e.preventDefault();
-              navigateToolbarFocus(e.currentTarget, e.shiftKey ? 'prev' : 'next');
-              return;
-            }
             if (e.key === 'ArrowRight' || e.key === 'ArrowDown') {
               e.preventDefault();
               navigateToolbarFocus(e.currentTarget, 'next');
@@ -332,11 +298,6 @@ export function TiptapPanel({ ref, value, onChange, onHtmlChange, document: arti
           aria-label={t('strike')}
           aria-pressed={editor.isActive('strike')}
           onKeyDown={(e) => {
-            if (e.key === 'Tab') {
-              e.preventDefault();
-              navigateToolbarFocus(e.currentTarget, e.shiftKey ? 'prev' : 'next');
-              return;
-            }
             if (e.key === 'ArrowRight' || e.key === 'ArrowDown') {
               e.preventDefault();
               navigateToolbarFocus(e.currentTarget, 'next');
@@ -358,11 +319,6 @@ export function TiptapPanel({ ref, value, onChange, onHtmlChange, document: arti
           aria-label={t('blockquote')}
           aria-pressed={editor.isActive('blockquote')}
           onKeyDown={(e) => {
-            if (e.key === 'Tab') {
-              e.preventDefault();
-              navigateToolbarFocus(e.currentTarget, e.shiftKey ? 'prev' : 'next');
-              return;
-            }
             if (e.key === 'ArrowRight' || e.key === 'ArrowDown') {
               e.preventDefault();
               navigateToolbarFocus(e.currentTarget, 'next');
@@ -382,11 +338,6 @@ export function TiptapPanel({ ref, value, onChange, onHtmlChange, document: arti
           aria-label={t('codeBlock')}
           aria-pressed={editor.isActive('codeBlock')}
           onKeyDown={(e) => {
-            if (e.key === 'Tab') {
-              e.preventDefault();
-              navigateToolbarFocus(e.currentTarget, e.shiftKey ? 'prev' : 'next');
-              return;
-            }
             if (e.key === 'ArrowRight' || e.key === 'ArrowDown') {
               e.preventDefault();
               navigateToolbarFocus(e.currentTarget, 'next');
@@ -406,11 +357,6 @@ export function TiptapPanel({ ref, value, onChange, onHtmlChange, document: arti
           aria-label={t('bulletList')}
           aria-pressed={editor.isActive('bulletList')}
           onKeyDown={(e) => {
-            if (e.key === 'Tab') {
-              e.preventDefault();
-              navigateToolbarFocus(e.currentTarget, e.shiftKey ? 'prev' : 'next');
-              return;
-            }
             if (e.key === 'ArrowRight' || e.key === 'ArrowDown') {
               e.preventDefault();
               navigateToolbarFocus(e.currentTarget, 'next');
@@ -430,11 +376,6 @@ export function TiptapPanel({ ref, value, onChange, onHtmlChange, document: arti
           aria-label={t('orderedList')}
           aria-pressed={editor.isActive('orderedList')}
           onKeyDown={(e) => {
-            if (e.key === 'Tab') {
-              e.preventDefault();
-              navigateToolbarFocus(e.currentTarget, e.shiftKey ? 'prev' : 'next');
-              return;
-            }
             if (e.key === 'ArrowRight' || e.key === 'ArrowDown') {
               e.preventDefault();
               navigateToolbarFocus(e.currentTarget, 'next');
@@ -456,11 +397,6 @@ export function TiptapPanel({ ref, value, onChange, onHtmlChange, document: arti
           aria-label={t('link')}
           aria-pressed={editor.isActive('link')}
           onKeyDown={(e) => {
-            if (e.key === 'Tab') {
-              e.preventDefault();
-              navigateToolbarFocus(e.currentTarget, e.shiftKey ? 'prev' : 'next');
-              return;
-            }
             if (e.key === 'ArrowRight' || e.key === 'ArrowDown') {
               e.preventDefault();
               navigateToolbarFocus(e.currentTarget, 'next');
@@ -488,11 +424,6 @@ export function TiptapPanel({ ref, value, onChange, onHtmlChange, document: arti
           <button
             role="button"
             onKeyDown={(e) => {
-              if (e.key === 'Tab') {
-                e.preventDefault();
-                navigateToolbarFocus(e.currentTarget, e.shiftKey ? 'prev' : 'next');
-                return;
-              }
               if (e.key === 'ArrowRight' || e.key === 'ArrowDown') {
                 e.preventDefault();
                 navigateToolbarFocus(e.currentTarget, 'next');
@@ -507,28 +438,25 @@ export function TiptapPanel({ ref, value, onChange, onHtmlChange, document: arti
             className={`color-trigger-btn toolbar-btn ${editor.isActive('textStyle') ? 'is-active' : ''}`}
             onClick={() => setColorOpen(!colorOpen)}
             aria-label={t('textColor')}
-            aria-haspopup="true"
+            aria-haspopup="dialog"
             aria-expanded={colorOpen}
           >A</button>
-          {colorOpen && (
-            <div style={{
-              position: 'absolute', top: '100%', left: 0, zIndex: 100,
-              background: 'var(--md-surface)', padding: 8, borderRadius: 8,
-              boxShadow: '0 4px 12px rgba(0,0,0,0.15)', display: 'flex', flexWrap: 'wrap', gap: 4, width: 180
-            }}>
+          <Modal open={colorOpen} onClose={() => setColorOpen(false)} title={t('textColor')} width="340px">
+            <div className="document-color-grid">
               <button className="toolbar-btn" onClick={() => { editor.chain().focus().unsetColor().run(); setColorOpen(false); }} style={{ width: '100%', textAlign: 'left', fontSize: 12 }}>{t('defaultColor')}</button>
               {PRESET_COLORS.map(c => (
                 <button
                   key={c}
+                  aria-label={c}
                   onClick={() => { editor.chain().focus().setColor(c).run(); setColorOpen(false); }}
                   style={{ width: 24, height: 24, background: c, borderRadius: 4, border: c === '#000000' ? '1px solid #ccc' : 'none', cursor: 'pointer' }}
                 />
               ))}
               <div style={{ width: '100%', marginTop: 4 }}>
-                <input type="color" onChange={(e) => { editor.chain().focus().setColor(e.target.value).run(); setColorOpen(false); }} style={{ width: '100%', height: 28, cursor: 'pointer' }} />
+                <input type="color" aria-label={t('textColor')} onChange={(e) => { editor.chain().focus().setColor(e.target.value).run(); setColorOpen(false); }} style={{ width: '100%', height: 28, cursor: 'pointer' }} />
               </div>
             </div>
-          )}
+          </Modal>
         </span>
       </div>
 

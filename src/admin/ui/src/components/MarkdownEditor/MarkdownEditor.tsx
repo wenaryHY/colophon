@@ -83,12 +83,18 @@ export function MarkdownEditor({ ref, value, onChange, onHtmlChange, document, o
     if (hasSelection) {
       const selectedText = v.state.sliceDoc(selection.from, selection.to);
       const marker = guessMarker(text);
+      const isMediaOrLink = /^!?\[/.test(text.trim());
       if (marker) {
         // 对称标记（如 **粗体文本**）→ 包裹选中内容
         const wrapped = marker.start + selectedText + marker.end;
         v.dispatch({
           changes: { from: selection.from, to: selection.to, insert: wrapped },
           selection: { anchor: selection.from + wrapped.length },
+        });
+      } else if (isMediaOrLink) {
+        v.dispatch({
+          changes: { from: selection.from, to: selection.to, insert: text },
+          selection: { anchor: selection.from + text.length },
         });
       } else {
         // 非对称格式（如 > 引用、# 标题）→ 在选中行前插入
@@ -124,13 +130,7 @@ export function MarkdownEditor({ ref, value, onChange, onHtmlChange, document, o
     <div className="studio-markdown" style={{ display: 'flex', flexDirection: 'column', gap: '0' }}>
       {/* Tab Bar — 仅在 showTabBar 时渲染 */}
       {showTabBar && (
-      <div style={{
-        display: 'flex',
-        alignItems: 'center',
-        gap: '2px',
-        padding: '8px 10px 0',
-        borderBottom: '1px solid var(--border-light)',
-      }}>
+      <div className="document-mode-bar">
         <TabButton active={mode === 'source'} disabled={!!document} onClick={() => handleModeChange('source')}>
           <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
             <polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/>
@@ -176,7 +176,7 @@ export function MarkdownEditor({ ref, value, onChange, onHtmlChange, document, o
           {t('mediaLibrary')}
         </button>
 
-        <span style={{ marginLeft: 'auto', fontSize: '12px', color: 'var(--text-muted)' }}>
+        <span className="document-mode-hint">
           {document ? t('cardsUseVisual') : mode === 'source' ? t('markdownSource') : t('wysiwyg')}
         </span>
       </div>
@@ -193,7 +193,7 @@ export function MarkdownEditor({ ref, value, onChange, onHtmlChange, document, o
       </div>
 
       {document && <ArticlePreview document={document} />}
-      <MediaPicker onInsert={insertMarkdown} open={mediaOpen} onClose={() => setMediaOpen(false)} />
+      <MediaPicker onInsert={text => { requestAnimationFrame(() => insertMarkdown(text)); }} open={mediaOpen} onClose={() => setMediaOpen(false)} />
     </div>
   );
 }
@@ -202,6 +202,8 @@ function TabButton({ active, disabled, onClick, children }: { active: boolean; d
   return (
     <button
       type="button"
+      className="document-mode-button"
+      aria-pressed={active}
       disabled={disabled}
       onClick={onClick}
       style={{
