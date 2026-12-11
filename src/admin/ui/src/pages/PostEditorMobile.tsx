@@ -1,7 +1,9 @@
+import { Maximize2, Minimize2 } from 'lucide-react';
 import { usePostEditor } from '../hooks/usePostEditor';
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { EditorProperties } from '../components/EditorProperties';
+import { HtmlSourceField } from '../components/HtmlSourceField';
 import { EditorSaveButton } from '../components/EditorSaveButton';
 import { DialogSurface } from '../components/DialogSurface';
 
@@ -356,6 +358,17 @@ function MobilePostEditor({ id }: { id?: string }) {
   // 移动端特有 state
   const [editorMode, setEditorMode] = useState<EditorMode>('wysiwyg');
   const [propertiesOpen, setPropertiesOpen] = useState(false);
+  const [focusMode, setFocusMode] = useState(false);
+  useEffect(() => {
+    if (!focusMode) return;
+    const exitFocus = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && !event.defaultPrevented && !document.querySelector('dialog[open]')) {
+        setFocusMode(false);
+      }
+    };
+    window.addEventListener('keydown', exitFocus);
+    return () => window.removeEventListener('keydown', exitFocus);
+  }, [focusMode]);
   const [revisionOpen, setRevisionOpen] = useState(false);
   const [showPreviewSheet, setShowPreviewSheet] = useState(false);
   const [previewMode, setPreviewMode] = useState<'content' | 'theme'>('content');
@@ -447,7 +460,7 @@ function MobilePostEditor({ id }: { id?: string }) {
   }
 
   return (
-    <div className="document-editor document-editor-mobile">
+    <div className="document-editor document-editor-mobile" data-focus={focusMode}>
       <header className="document-toolbar">
         <div className="document-toolbar-start">
           <button type="button" className="studio-icon" aria-label={t('backToList')} onClick={() => navigate('/posts')}><IconArrowLeft /></button>
@@ -461,8 +474,12 @@ function MobilePostEditor({ id }: { id?: string }) {
           </div>
         </div>
         <div className="document-toolbar-actions">
-          <button type="button" className="studio-icon" aria-label={t('previewLabel')} onClick={() => setShowPreviewSheet(true)}><IconEye /></button>
-          <button type="button" className="studio-icon" aria-label={propertiesLabel} aria-haspopup="dialog"
+          <button type="button" className="studio-icon document-secondary-control" aria-label={t('previewLabel')} onClick={() => setShowPreviewSheet(true)}><IconEye /></button>
+          <button type="button" className="studio-icon" aria-label={lang === 'zh' ? '专注' : 'Focus'}
+            aria-pressed={focusMode} onClick={() => setFocusMode(value => !value)}>
+            {focusMode ? <Minimize2 size={17} /> : <Maximize2 size={17} />}
+          </button>
+          <button type="button" className="studio-icon document-secondary-control" aria-label={propertiesLabel} aria-haspopup="dialog"
             aria-expanded={propertiesOpen} onClick={() => setPropertiesOpen(true)}><IconSettings /></button>
           <EditorSaveButton editor={editor} />
         </div>
@@ -520,7 +537,9 @@ function MobilePostEditor({ id }: { id?: string }) {
           value={title} onChange={event => setTitle(event.target.value)} />
 
         {/* 自定义 HTML 上传（仅页面且自定义 HTML 模式） */}
-        {pageEditMode === 'custom_html' && (
+        {contentType === 'page' && pageEditMode === 'custom_html' && (
+          <>
+          <HtmlSourceField editor={editor} />
           <div style={{
             border: '2px dashed var(--md-outline-variant)', borderRadius: 'var(--radius-lg)',
             padding: 24, textAlign: 'center',
@@ -565,15 +584,16 @@ function MobilePostEditor({ id }: { id?: string }) {
               </div>
             )}
           </div>
+          </>
         )}
 
-        {pageEditMode === 'editor' && (
+        {(contentType !== 'page' || pageEditMode === 'editor') && (
           <MarkdownEditor ref={editorRef} value={content} onChange={setContent} onHtmlChange={setContentHtml}
             document={contentType === 'post' ? contentDocument : undefined}
             onDocumentChange={contentType === 'post' ? setContentDocument : undefined} onModeChange={setEditorMode} />
         )}
       </div>
-      {editorMode === 'source' && pageEditMode === 'editor' && (
+      {editorMode === 'source' && (contentType !== 'page' || pageEditMode === 'editor') && (
         <BottomToolbar expanded={toolbarExpanded} onToggleExpand={() => setToolbarExpanded(value => !value)}
           onInsertHeading={handleInsertHeading} onInsertQuote={handleInsertQuote}
           onInsertList={handleInsertList} onInsertLink={handleInsertLink} onInsertCode={handleInsertCode} />
@@ -581,6 +601,7 @@ function MobilePostEditor({ id }: { id?: string }) {
       <footer className="document-mobile-status">
         <span>{format('wordCount', { count: wordCountInfo.chars.toString() })}</span>
         <span>{format('readTime', { minutes: wordCountInfo.readMinutes.toString() })}</span>
+                  <span>{content.trim().split(/\n\s*\n/).filter(Boolean).length} {lang === 'zh' ? '段' : 'paragraphs'}</span>
       </footer>
       {propertiesOpen && (
         <DialogSurface className="document-property-sheet" labelledBy="mobile-document-properties"

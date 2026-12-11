@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useImperativeHandle, useRef, useState, type Ref } from 'react';
+import { undo, redo } from '@codemirror/commands';
 import type { EditorView } from '@codemirror/view';
 import { CodeMirrorPanel } from './CodeMirrorPanel';
 import { TiptapPanel } from './TiptapPanel';
@@ -25,6 +26,8 @@ export type EditorMode = 'source' | 'wysiwyg';
 
 export interface MarkdownEditorHandle {
   insertMarkdown: (text: string) => void;
+  undo?: () => void;
+  redo?: () => void;
 }
 
 interface Props {
@@ -126,11 +129,22 @@ export function MarkdownEditor({ ref, value, onChange, onHtmlChange, document, o
     };
   }, [insertMarkdown]);
 
+  function changeHistory(command: 'undo' | 'redo') {
+    if (mode === 'wysiwyg') {
+      visualRef.current?.[command]?.();
+    } else if (cmViewRef.current) {
+      (command === 'undo' ? undo : redo)(cmViewRef.current);
+      cmViewRef.current.focus();
+    }
+  }
+
   return (
     <div className="studio-markdown" style={{ display: 'flex', flexDirection: 'column', gap: '0' }}>
       {/* Tab Bar — 仅在 showTabBar 时渲染 */}
       {showTabBar && (
       <div className="document-mode-bar">
+        <button className="document-history-button" type="button" onClick={() => changeHistory('undo')} title={t('editorUndo')} aria-label={t('editorUndo')}>↶</button>
+        <button className="document-history-button" type="button" onClick={() => changeHistory('redo')} title={t('editorRedo')} aria-label={t('editorRedo')}>↷</button>
         <TabButton active={mode === 'source'} disabled={!!document} onClick={() => handleModeChange('source')}>
           <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
             <polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/>

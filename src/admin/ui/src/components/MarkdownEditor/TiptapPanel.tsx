@@ -139,6 +139,8 @@ export function TiptapPanel({ ref, value, onChange, onHtmlChange, document: arti
   }, [value, articleDocument, editor]);
 
   useImperativeHandle(ref, () => ({
+    undo: () => { editor?.chain().focus().undo().run(); },
+    redo: () => { editor?.chain().focus().redo().run(); },
     insertMarkdown(text: string) {
       if (!editor) return;
       // If it's an image markdown syntax, insert as image node
