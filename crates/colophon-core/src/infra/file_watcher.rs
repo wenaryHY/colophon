@@ -166,11 +166,7 @@ fn should_invalidate_cache_for_path(path: &Path) -> bool {
     let is_ignored_ext = Path::new(name)
         .extension()
         .is_some_and(|ext| ext.eq_ignore_ascii_case("swp") || ext.eq_ignore_ascii_case("tmp"));
-    if name.ends_with('~') || is_ignored_ext {
-        return false;
-    }
-
-    true
+    !name.ends_with('~') && !is_ignored_ext
 }
 
 #[cfg(test)]
