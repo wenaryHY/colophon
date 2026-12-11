@@ -14,6 +14,7 @@ mod plugin_manager_tests {
                 loader::PluginLoader,
                 manager::PluginManager,
                 manifest::PluginManifest,
+                status,
             },
             setup::domain::SetupStage,
         },
@@ -32,6 +33,11 @@ mod plugin_manager_tests {
         let pool = SqlitePool::connect("sqlite::memory:")
             .await
             .expect("in-memory sqlite pool should open");
+        sqlx::query("CREATE TABLE plugins (id TEXT PRIMARY KEY, title TEXT, version TEXT, enabled INTEGER, installed_at TEXT)")
+            .execute(&pool).await.unwrap();
+        status::ensure_installed(&pool, "hello-world-a3f9b2c1", "Hello", "0.1.0")
+            .await
+            .unwrap();
         let (event_tx, _) = broadcast::channel(16);
         let plugin_manager = Arc::new(RwLock::new(PluginManager::load()));
         let state = AppState::new(
@@ -45,6 +51,131 @@ mod plugin_manager_tests {
         )
         .expect("AppState should initialize for tests");
         Arc::new(state)
+    }
+
+    async fn filtered_title(manager: &PluginManager) -> String {
+        let mut ctx = HookContext {
+            hook_name: "post.before_save".to_string(),
+            data: HookData::PostBeforeSave(PostBeforeSaveData {
+                title: "Hello".to_string(),
+                content_html: "<p>Body</p>".to_string(),
+                excerpt: None,
+                slug: "hello".to_string(),
+                tags: vec![],
+                category_id: None,
+                content_type: "post".to_string(),
+                request_ip: None,
+                user_agent: None,
+            }),
+        };
+
+        manager
+            .hook_registry()
+            .dispatch_filter("post.before_save", &mut ctx)
+            .await
+            .expect("post.before_save wasm filter should execute");
+
+        let HookData::PostBeforeSave(updated) = ctx.data else {
+            panic!("wrong variant")
+        };
+        updated.title
+    }
+
+    async fn fixture(ids: &[&str]) -> tempfile::TempDir {
+        let root = tempfile::tempdir().unwrap();
+        let src = hello_world_plugin_dir();
+        let toml = tokio::fs::read_to_string(src.join("plugin.toml"))
+            .await
+            .unwrap();
+        for id in ids {
+            let dst = root.path().join(id);
+            tokio::fs::create_dir(&dst).await.unwrap();
+            tokio::fs::write(
+                dst.join("plugin.toml"),
+                toml.replace("hello-world-a3f9b2c1", id),
+            )
+            .await
+            .unwrap();
+            tokio::fs::copy(src.join("plugin.wasm"), dst.join("plugin.wasm"))
+                .await
+                .unwrap();
+        }
+        root
+    }
+
+    async fn discover(state: &AppState, root: &tempfile::TempDir) -> PluginManager {
+        let loader = PluginLoader::new(root.path().to_owned(), "1.0.0");
+        PluginManager::load_with(loader.discover(&state.pool).await.unwrap())
+    }
+
+    #[tokio::test]
+    async fn disabled_last_plugin_stays_disabled_after_restart() {
+        let state = build_test_state().await;
+        let root = fixture(&["hello-world-a3f9b2c1"]).await;
+        let manager = discover(&state, &root).await;
+        assert!(!manager.is_empty());
+        sqlx::query("UPDATE plugins SET enabled = 0")
+            .execute(&state.pool)
+            .await
+            .unwrap();
+        let restarted = discover(&state, &root).await;
+        assert_eq!(restarted.plugin_names(), manager.plugin_names());
+        restarted.init_all(&state).await.unwrap();
+        assert_eq!(filtered_title(&restarted).await, "Hello");
+    }
+
+    #[tokio::test]
+    async fn repeated_initialization_runs_each_filter_once() {
+        let state = build_test_state().await;
+        let root = fixture(&["hello-world-a3f9b2c1"]).await;
+        let manager = discover(&state, &root).await;
+        manager.init_all(&state).await.unwrap();
+        manager.init_all(&state).await.unwrap();
+        assert_eq!(filtered_title(&manager).await, "Hello [Wasm Validated]");
+    }
+
+    #[tokio::test]
+    async fn toggle_only_replaces_the_selected_plugin() {
+        let state = build_test_state().await;
+        let a = "hello-world-a3f9b2c1";
+        let b = "hello-other-b3f9b2c1";
+        let root = fixture(&[a, b]).await;
+        let manager = discover(&state, &root).await;
+        manager.init_all(&state).await.unwrap();
+        assert!(!manager.toggle(&state.pool, b).await.unwrap());
+        assert_eq!(filtered_title(&manager).await, "Hello [Wasm Validated]");
+        let restarted = discover(&state, &root).await;
+        restarted.init_all(&state).await.unwrap();
+        assert_eq!(filtered_title(&restarted).await, "Hello [Wasm Validated]");
+        assert!(restarted.toggle(&state.pool, b).await.unwrap());
+        assert_eq!(
+            filtered_title(&restarted).await,
+            "Hello [Wasm Validated] [Wasm Validated]"
+        );
+        assert!(!restarted.toggle(&state.pool, a).await.unwrap());
+        assert_eq!(filtered_title(&restarted).await, "Hello [Wasm Validated]");
+        assert!(restarted.toggle(&state.pool, "unknown").await.is_err());
+        tokio::fs::remove_file(root.path().join(a).join("plugin.wasm"))
+            .await
+            .unwrap();
+        assert!(restarted.toggle(&state.pool, a).await.is_err());
+        assert_eq!(status::get_enabled_ids(&state.pool).await.unwrap(), [b]);
+    }
+
+    #[tokio::test]
+    async fn concurrent_toggles_are_serialized() {
+        let state = build_test_state().await;
+        let id = "hello-world-a3f9b2c1";
+        let root = fixture(&[id]).await;
+        let manager = discover(&state, &root).await;
+        manager.init_all(&state).await.unwrap();
+        let (a, b) = tokio::join!(
+            manager.toggle(&state.pool, id),
+            manager.toggle(&state.pool, id)
+        );
+        assert_ne!(a.unwrap(), b.unwrap());
+        assert_eq!(status::get_enabled_ids(&state.pool).await.unwrap(), [id]);
+        assert_eq!(filtered_title(&manager).await, "Hello [Wasm Validated]");
     }
 
     #[tokio::test]

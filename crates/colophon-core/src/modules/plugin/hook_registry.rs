@@ -30,6 +30,11 @@ impl HookRegistry {
 
     pub async fn register(&self, plugin_name: &str, hooks: Vec<Hook>) {
         let mut guard = self.hooks.write().await;
+        // Replace one plugin's complete registration under the same write lock.
+        guard.retain(|_, entries| {
+            entries.retain(|hook| hook.plugin_name != plugin_name);
+            !entries.is_empty()
+        });
         for hook in hooks {
             let entry = guard.entry(hook.name.clone()).or_default();
             entry.push(hook);

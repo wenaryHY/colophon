@@ -1,5 +1,5 @@
 use std::collections::HashMap;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::sync::Arc;
 
 #[cfg(feature = "axum")]
@@ -7,7 +7,8 @@ use axum::Router;
 use minijinja::Environment;
 use tokio::sync::RwLock;
 
-use crate::shared::error::AppResult;
+use super::status;
+use crate::shared::error::{AppError, AppResult};
 use crate::state::AppState;
 
 use super::action_registry::ActionRegistry;
@@ -15,7 +16,7 @@ use super::asset::PluginAsset;
 use super::hook::Hook;
 use super::hook_registry::HookRegistry;
 use super::loader::DiscoveredPlugin;
-use super::manifest::{HookListenDef, PluginManifest};
+use super::manifest::PluginManifest;
 use super::sandbox::{WasmHookHandler, WasmRuntime};
 
 /// `PluginManager` — 基于 Extism Wasm 运行时的插件管理器。
@@ -25,7 +26,7 @@ use super::sandbox::{WasmHookHandler, WasmRuntime};
 pub struct PluginManager {
     hook_registry: Arc<HookRegistry>,
     manifests: Vec<PluginManifest>,
-    wasm_runtime: Arc<RwLock<WasmRuntime>>,
+    lifecycle: tokio::sync::Mutex<()>,
     /// `plugin_id` -> 插件目录路径，用于 `init_all` 时定位 plugin.wasm
     plugin_dirs: HashMap<String, PathBuf>,
 }
@@ -37,7 +38,7 @@ impl PluginManager {
         Self {
             hook_registry: Arc::new(HookRegistry::new()),
             manifests: vec![],
-            wasm_runtime: Arc::new(RwLock::new(WasmRuntime::new())),
+            lifecycle: tokio::sync::Mutex::new(()),
             plugin_dirs: HashMap::new(),
         }
     }
@@ -54,126 +55,86 @@ impl PluginManager {
         Self {
             hook_registry: Arc::new(HookRegistry::new()),
             manifests,
-            wasm_runtime: Arc::new(RwLock::new(WasmRuntime::new())),
+            lifecycle: tokio::sync::Mutex::new(()),
             plugin_dirs,
         }
     }
 
-    async fn compile_plugin_wasm(&self, plugin_id: &str, dir_path: &Path) -> bool {
-        let wasm_path = dir_path.join("plugin.wasm");
-        if self.wasm_runtime.read().await.has_module(plugin_id) {
-            return true;
+    async fn prepare_hooks(&self, manifest: &PluginManifest) -> AppResult<Vec<Hook>> {
+        let id = &manifest.plugin.id;
+        let definitions = manifest
+            .hooks
+            .as_ref()
+            .and_then(|h| h.listen.as_deref())
+            .unwrap_or_default();
+        if definitions.is_empty() {
+            return Ok(Vec::new());
         }
-        if !tokio::fs::try_exists(&wasm_path).await.unwrap_or(false) {
-            tracing::warn!(
-                module = "plugin",
-                plugin = %plugin_id,
-                path = %wasm_path.display(),
-                "plugin.wasm not found, skipping"
-            );
-            return false;
+        let path = self.plugin_dirs[id].join("plugin.wasm");
+        if !tokio::fs::try_exists(&path).await? {
+            return Err(AppError::BadRequest(format!(
+                "Missing plugin.wasm for {id}"
+            )));
         }
-        let mut runtime = self.wasm_runtime.write().await;
-        if let Err(e) = runtime.load_module(plugin_id, &wasm_path) {
-            tracing::error!(
-                module = "plugin",
-                plugin = %plugin_id,
-                error = %e,
-                "failed to compile wasm module"
-            );
-            return false;
+        let mut runtime = WasmRuntime::new();
+        runtime
+            .load_module(id, &path)
+            .map_err(|e| AppError::Internal(e.to_string()))?;
+        let handler = Arc::new(WasmHookHandler {
+            plugin_id: id.clone(),
+            wasm_runtime: Arc::new(RwLock::new(runtime)),
+        });
+        let mut hooks = Vec::new();
+        for def in definitions {
+            hooks.push(match def.hook_type.as_str() {
+                "filter" => Hook::new_filter(&def.event, 0, id, handler.clone()),
+                "action" => Hook::new_action(&def.event, 0, id, handler.clone()),
+                other => return Err(AppError::BadRequest(format!("Unknown hook type: {other}"))),
+            });
         }
-        tracing::info!(
-            module = "plugin",
-            plugin = %plugin_id,
-            wasm = %wasm_path.display(),
-            "wasm module compiled and cached"
-        );
-        true
+        Ok(hooks)
     }
 
-    /// 初始化所有已发现的插件：编译 Wasm 模块并注册 Hook。
-    ///
-    /// 对于每个发现的插件：
-    /// 1. 定位 `{dir_path}/plugin.wasm`
-    /// 2. 编译 Manifest 并缓存到 `wasm_runtime`
-    /// 3. 从 `manifest.hooks.listen` 生成 Hook 条目
-    /// 4. 调用 `hook_registry.register` 注册
-    pub async fn init_all(&self, _state: &Arc<AppState>) -> AppResult<()> {
+    pub async fn init_all(&self, state: &Arc<AppState>) -> AppResult<()> {
+        let _guard = self.lifecycle.lock().await;
+        let enabled = status::get_enabled_ids(&state.pool).await?;
         for manifest in &self.manifests {
-            let plugin_id = &manifest.plugin.id;
-            let Some(dir_path) = self.plugin_dirs.get(plugin_id) else {
-                tracing::warn!(
-                    module = "plugin",
-                    plugin = %plugin_id,
-                    "plugin dir not found in plugin_dirs map"
-                );
-                continue;
-            };
-
-            if !self.compile_plugin_wasm(plugin_id, dir_path).await {
+            let id = &manifest.plugin.id;
+            if !enabled.contains(id) {
+                self.hook_registry.unregister_all(id).await;
                 continue;
             }
-
-            let listen_defs: Vec<HookListenDef> = manifest
-                .hooks
-                .as_ref()
-                .and_then(|h| h.listen.clone())
-                .unwrap_or_default();
-
-            if listen_defs.is_empty() {
-                tracing::debug!(
-                    module = "plugin",
-                    plugin = %plugin_id,
-                    "no hooks.listen entries, skipping hook registration"
-                );
-                continue;
-            }
-
-            let handler = Arc::new(WasmHookHandler {
-                plugin_id: plugin_id.clone(),
-                wasm_runtime: self.wasm_runtime.clone(),
-            });
-
-            let mut hook_entries = Vec::with_capacity(listen_defs.len());
-            for def in &listen_defs {
-                match def.hook_type.as_str() {
-                    "filter" => hook_entries.push(Hook::new_filter(
-                        &def.event,
-                        0,
-                        plugin_id,
-                        handler.clone(),
-                    )),
-                    "action" => hook_entries.push(Hook::new_action(
-                        &def.event,
-                        0,
-                        plugin_id,
-                        handler.clone(),
-                    )),
-                    other => {
-                        tracing::warn!(
-                            module = "plugin",
-                            plugin = %plugin_id,
-                            event = %def.event,
-                            hook_type = %other,
-                            "unknown hook_type, expected 'filter' or 'action'"
-                        );
-                    }
+            match self.prepare_hooks(manifest).await {
+                Ok(hooks) => self.hook_registry.register(id, hooks).await,
+                Err(error) => {
+                    tracing::error!(plugin = %id, %error, "failed to initialize plugin");
+                    status::set_enabled(&state.pool, id, false).await?;
+                    self.hook_registry.unregister_all(id).await;
                 }
             }
-
-            if !hook_entries.is_empty() {
-                self.hook_registry.register(plugin_id, hook_entries).await;
-                tracing::info!(
-                    module = "plugin",
-                    plugin = %plugin_id,
-                    hooks = listen_defs.len(),
-                    "wasm hooks registered"
-                );
-            }
         }
-
         Ok(())
+    }
+
+    pub async fn toggle(&self, pool: &sqlx::SqlitePool, id: &str) -> AppResult<bool> {
+        let _guard = self.lifecycle.lock().await;
+        let manifest = self
+            .manifests
+            .iter()
+            .find(|m| m.plugin.id == id)
+            .ok_or_else(|| AppError::NotFound(format!("Unknown plugin: {id}")))?;
+        let enable = !status::get_enabled_ids(pool)
+            .await?
+            .iter()
+            .any(|name| name == id);
+        let hooks = if enable {
+            self.prepare_hooks(manifest).await?
+        } else {
+            Vec::new()
+        };
+        status::set_enabled(pool, id, enable).await?;
+        self.hook_registry.register(id, hooks).await;
+        Ok(enable)
     }
 
     #[must_use]
@@ -205,13 +166,13 @@ impl PluginManager {
         Ok(())
     }
 
-    /// 返回所有已编译 Wasm 模块的插件 ID 列表
+    /// 返回所有已发现的插件 ID，包括已禁用的插件。
     #[must_use]
     pub fn plugin_names(&self) -> Vec<String> {
         self.manifests.iter().map(|m| m.plugin.id.clone()).collect()
     }
 
-    /// 检查 `wasm_runtime` 是否为空且无 manifest
+    /// 检查是否没有发现插件。
     #[must_use]
     pub fn is_empty(&self) -> bool {
         self.manifests.is_empty()
