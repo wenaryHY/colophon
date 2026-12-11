@@ -98,7 +98,8 @@ async function main() {
   };
 
   const binName = process.platform === 'win32' ? 'colophon.exe' : 'colophon';
-  const binPath = path.join(rootDir, 'target', 'debug', binName);
+  const targetDir = path.resolve(rootDir, env.CARGO_TARGET_DIR || 'target');
+  const binPath = path.join(targetDir, 'debug', binName);
 
   const server = spawn(binPath, [], {
     cwd: tmpDir,

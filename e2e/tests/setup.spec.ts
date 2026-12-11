@@ -138,7 +138,7 @@ test.describe.serial('Colophon Full Acceptance Flow', () => {
     await page.locator('button[role="combobox"]').first().click();
     await page.getByRole('option', { name: '已发布' }).click();
 
-    await page.getByRole('button', { name: '保存' }).click();
+    await page.getByRole('button', { name: '发布', exact: true }).click();
     await expect(page).toHaveURL(/\/admin\/posts$/, { timeout: 15_000 });
     await expect(page.getByRole('button', { name: 'My First E2E Post' })).toBeVisible({ timeout: 10_000 });
 
@@ -150,7 +150,7 @@ test.describe.serial('Colophon Full Acceptance Flow', () => {
     await page.keyboard.press('Control+End');
     await page.keyboard.type('\n\nSecond revision paragraph.');
 
-    await page.getByRole('button', { name: '保存' }).click();
+    await page.getByRole('button', { name: '更新', exact: true }).click();
     await expect(page).toHaveURL(/\/admin\/posts$/, { timeout: 15_000 });
 
     await page.getByRole('button', { name: 'My First E2E Post' }).click();
@@ -184,6 +184,57 @@ test.describe.serial('Colophon Full Acceptance Flow', () => {
     const assetRes = await page.request.get(mediaUrl);
     expect(assetRes.status()).toBe(200);
     expect((await assetRes.body()).byteLength).toBeGreaterThan(0);
+  });
+
+  test('Document properties preserve the editor and a mobile draft can be recovered', async () => {
+    await page.goto('/admin/posts/new');
+    const title = page.getByRole('textbox', { name: '标题', exact: true });
+    await title.fill('Editor interaction fixture');
+    const body = page.locator('.cm-content');
+    await body.fill('Start end');
+    const bodyElement = await body.elementHandle();
+    const properties = page.getByRole('button', { name: '文档属性', exact: true });
+    const panel = page.getByRole('complementary', { name: '文档属性' });
+    await properties.click();
+    await expect(panel).toBeHidden();
+    await properties.click();
+    await expect(panel.getByLabel('摘要', { exact: true })).toBeVisible();
+    expect(await body.evaluate((element, original) => element === original, bodyElement)).toBe(true);
+    await body.press('Home');
+    await body.press('ArrowRight');
+    await body.press('ArrowRight');
+    await page.getByRole('button', { name: '媒体库', exact: true }).click();
+    const media = page.getByRole('dialog');
+    await media.getByRole('button', { name: 'e2e-pixel.png', exact: true }).click();
+    await expect(body).toContainText(/^St.*e2e-pixel\.png.*art end$/s);
+    await expect(body).toBeFocused();
+    await expect(page.getByRole('status').filter({ hasText: '草稿已暂存' })).toBeVisible();
+
+    const original = page.viewportSize();
+    await page.setViewportSize({ width: 390, height: 844 });
+    try {
+      await page.reload();
+      await expect(page.getByText('检测到未保存的草稿', { exact: false })).toBeVisible();
+      await expect(title).toHaveValue('');
+      await page.getByRole('button', { name: '恢复', exact: true }).click();
+      await expect(title).toHaveValue('Editor interaction fixture');
+      const sheetButton = page.getByRole('button', { name: '文档属性', exact: true });
+      await sheetButton.click();
+      const sheet = page.getByRole('dialog', { name: '文档属性' });
+      await expect(sheet.getByLabel('链接别名', { exact: true })).toBeVisible();
+      await sheet.getByRole('combobox', { name: '状态', exact: true }).click();
+      await page.getByRole('option', { name: '草稿', exact: true }).click();
+      await page.keyboard.press('Escape');
+      await expect(sheet).toBeHidden();
+      await expect(sheetButton).toBeFocused();
+      await expect(title).toHaveValue('Editor interaction fixture');
+      expect(await page.locator('.document-mobile-writing').evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true);
+      await page.reload();
+      await page.getByRole('button', { name: '丢弃', exact: true }).click();
+      await expect(title).toHaveValue('');
+    } finally {
+      if (original) await page.setViewportSize(original);
+    }
   });
 
   test('5. Verify blog storefront SSR, FTS5 search, SEO endpoints, and comment moderation', async () => {
@@ -318,7 +369,8 @@ test.describe.serial('Colophon Full Acceptance Flow', () => {
     await page.getByPlaceholder('请输入文章标题...', { exact: true }).fill('Article card E2E');
     await page.getByRole('button', { name: '可视化', exact: true }).click();
     await page.getByLabel('插入卡片').selectOption('callout');
-    await page.getByRole('textbox', { name: '标题', exact: true }).fill('Test card');
+    const articleEditor = page.getByRole('textbox', { name: '文章正文编辑器', exact: true });
+    await articleEditor.getByRole('textbox', { name: '标题', exact: true }).fill('Test card');
     await page.getByRole('textbox', { name: '正文', exact: true }).fill('Stored Tiptap document');
     await page.getByRole('button', { name: '预览文章卡片' }).click();
     await expect(page.frameLocator('iframe[title="预览文章卡片"]').locator('aside.article-callout'))

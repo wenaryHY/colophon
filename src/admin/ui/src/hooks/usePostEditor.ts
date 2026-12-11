@@ -46,7 +46,7 @@ export function usePostEditor(id?: string) {
   const [customHtmlFile, setCustomHtmlFile] = useState<File | null>(null);
   const [draftRecovery, setDraftRecovery] = useState<DraftData | null>(null);
 
-  const [renderModeChoice, setRenderModeChoice] = useState<{ resolve: (mode: PageEditMode) => void } | null>(null);
+  const [renderModeChoice, setRenderModeChoice] = useState<{ resolve: (mode: PageEditMode | null) => void } | null>(null);
   const [initialDraft, setInitialDraft] = useState<string | null>(null);
   const initialized = useRef(false);
   const form = { title, content, contentHtml, contentDocument, excerpt, categoryId, tagIds: selectedTagIds };
@@ -146,10 +146,11 @@ export function usePostEditor(id?: string) {
             renderMode = chosenRenderMode;
           } else {
             setSaving(false);
-            const mode = await new Promise<'editor' | 'custom_html'>((resolve) => {
+            const mode = await new Promise<PageEditMode | null>((resolve) => {
               setRenderModeChoice({ resolve });
             });
             setRenderModeChoice(null);
+            if (!mode) return;
             setSaving(true);
             renderMode = mode;
           }

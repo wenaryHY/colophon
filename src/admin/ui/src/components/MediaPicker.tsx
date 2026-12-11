@@ -209,7 +209,8 @@ export function MediaPicker({ open, onClose, onInsert }: Props) {
                 {items.map(item => {
                   const isJustUploaded = item.id === newlyUploadedId;
                   return (
-                    <div key={item.id} onClick={() => insert(item)}
+                    <button type="button" key={item.id} onClick={() => insert(item)}
+                      className="document-media-choice" aria-label={item.original_name}
                       title={`${item.original_name}\n${t('clickToInsert')}`}
                       style={{
                         borderRadius: 'var(--radius-md)',
@@ -227,11 +228,11 @@ export function MediaPicker({ open, onClose, onInsert }: Props) {
                         transform: isJustUploaded ? 'scale(1.02)' : 'scale(1)',
                       }}
                       onMouseEnter={e => {
-                        const el = e.currentTarget as HTMLDivElement;
+                        const el = e.currentTarget as HTMLButtonElement;
                         if (!isJustUploaded) el.style.background = 'var(--md-surface-container)';
                       }}
                       onMouseLeave={e => {
-                        const el = e.currentTarget as HTMLDivElement;
+                        const el = e.currentTarget as HTMLButtonElement;
                         if (!isJustUploaded) el.style.background = 'var(--md-surface-container-low)';
                       }}
                     >
@@ -239,7 +240,7 @@ export function MediaPicker({ open, onClose, onInsert }: Props) {
                         (() => {
                           const url = item.public_url;
                           return (
-                            <img src={url} alt={item.original_name}
+                            <img src={url} alt=""
                               style={{ width: '80px', height: '80px', objectFit: 'cover', borderRadius: 'var(--radius-sm)', border: 'none' }}
                             />
                           );
@@ -254,7 +255,7 @@ export function MediaPicker({ open, onClose, onInsert }: Props) {
                       }}>
                         {item.original_name}
                       </span>
-                    </div>
+                    </button>
                   );
                 })}
               </div>
