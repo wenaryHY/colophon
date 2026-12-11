@@ -2,9 +2,15 @@ name: CI
 
 on:
   push:
-    branches: [ master, main, develop ]
+    branches: [ master, main, develop, 'fix/linux-ci' ]
   pull_request:
     branches: [ master, main, develop ]
+
+# Keep workspace test artifacts within the hosted runner's disk budget.
+env:
+  CARGO_INCREMENTAL: '0'
+  CARGO_PROFILE_TEST_DEBUG: '0'
+  CARGO_BUILD_JOBS: '4'
 
 jobs:
   check:
@@ -32,7 +38,7 @@ jobs:
       - name: Install Tauri system dependencies (Linux)
         run: |
           sudo apt-get update
-          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf
+          sudo apt-get install -y mold libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf
           mkdir -p src/admin/dist
 
       - name: Check formatting
@@ -99,7 +105,7 @@ jobs:
       - name: Install Tauri system dependencies (Linux)
         run: |
           sudo apt-get update
-          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf
+          sudo apt-get install -y mold libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf
           mkdir -p src/admin/dist
 
       # 两种模式都必须跑：
