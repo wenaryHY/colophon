@@ -437,6 +437,26 @@ test.describe.serial('Colophon Full Acceptance Flow', () => {
         } });
         expect(published.ok()).toBe(true);
         await expect.poll(() => received[0]?.event).toBe('post.after_publish');
+        const original = page.viewportSize()!;
+        try {
+          await page.setViewportSize({width: 360, height: 800});
+          await page.goto('/admin/webhooks');
+          const row = page.locator('article').filter({hasText:'E2E publish hook'});
+          await row.getByRole('button', {name:'投递记录'}).click();
+          await expect(page.getByRole('dialog')).toContainText('HTTP 204');
+          await page.keyboard.press('Escape');
+          await row.getByRole('button', {name:'编辑 Webhook'}).click();
+          await expect(page.getByRole('spinbutton')).toHaveValue('0');
+          await page.getByRole('button', {name:'保存',exact:true}).click();
+          await expect(page.getByRole('dialog')).toBeHidden();
+          const stored = await page.request.get('/api/v1/admin/webhooks/' + data.id);
+          expect((await stored.json()).data.max_retries).toBe(0);
+          await row.getByRole('switch').click();
+          await expect(row.getByRole('switch')).not.toBeChecked();
+          await page.reload();
+          await expect(row.getByRole('switch')).not.toBeChecked();
+          expect(await page.locator('.studio-main').evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+        } finally { await page.setViewportSize(original); }
       } finally {
         await page.request.delete(`/api/v1/admin/webhooks/${data.id}`);
       }
