@@ -126,3 +126,7 @@
 }
 
 @media (max-width: 767px) { .studio-post-stats { display: none !important; } }
+
+@media (max-width: 767px) {
+  .studio-shell:has([data-studio-fab]) .studio-main { padding-bottom: calc(94px + env(safe-area-inset-bottom)); }
+}

@@ -92,10 +92,12 @@ export function loadFabConfig(): FabConfig {
 /**
  * 将 FAB 配置持久化到 localStorage
  */
-export function saveFabConfig(config: FabConfig): void {
+export function saveFabConfig(config: FabConfig): boolean {
   try {
     localStorage.setItem(FAB_CONFIG_STORAGE_KEY, JSON.stringify(config));
   } catch {
-    // 存储满或隐私模式下忽略
+    return false;
   }
+  window.dispatchEvent(new Event('fab-config-change'));
+  return true;
 }

@@ -880,4 +880,32 @@ test.describe.serial('Colophon Full Acceptance Flow', () => {
       expect(await page.locator('.studio-main').evaluate(el=>el.scrollWidth<=el.clientWidth)).toBe(true);
     } finally {await page.setViewportSize(original);}
   });
+
+  test('Floating actions apply without a reload and keep their saved order', async () => {
+    const original = page.viewportSize()!;
+    try {
+      await page.setViewportSize({width:360,height:800});
+      await page.goto('/admin/fab-settings');
+      const enabled = page.getByRole('switch',{name:'启用 FAB'});
+      const save = page.getByRole('button',{name:'保存',exact:true});
+      const fab = page.locator('[data-studio-fab] [role=button]');
+      await enabled.click();
+      await save.click();
+      await expect(fab).toHaveCount(0);
+      await enabled.click();
+      await page.getByRole('button',{name:'添加新操作'}).click();
+      const dialog = page.getByRole('dialog');
+      await dialog.getByLabel('操作名称').fill('Posts shortcut');
+      await dialog.getByLabel('执行值').fill('/admin/posts');
+      await dialog.getByRole('button',{name:'应用'}).click();
+      await page.locator('article').last().getByRole('button',{name:'上移'}).click();
+      await save.click();
+      await fab.click();
+      await expect(page.locator('.fab-no-scene-menu')).toContainText('Posts shortcut');
+      await page.keyboard.press('Escape');
+      await page.reload();
+      await expect(page.locator('article').first()).toContainText('Posts shortcut');
+      expect(await page.locator('.studio-main').evaluate(el=>el.scrollWidth<=el.clientWidth)).toBe(true);
+    } finally {await page.setViewportSize(original);}
+  });
 });

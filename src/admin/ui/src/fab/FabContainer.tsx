@@ -43,6 +43,7 @@ function isMobileView(): boolean {
  * 56px 圆形，眼睛图标，可拖拽，始终可交互
  */
 function MainButton({
+  label,
   icon,
   isDragging,
   isDraggableEnabled,
@@ -54,6 +55,7 @@ function MainButton({
   dragRef,
   onClick,
 }: {
+  label: string;
   icon: React.ReactNode;
   isDragging: boolean;
   isDraggableEnabled: boolean;
@@ -86,7 +88,7 @@ function MainButton({
       ref={dragRef}
       role="button"
       tabIndex={0}
-      aria-label="预览"
+      aria-label={label}
       onClick={handleClick}
       onKeyDown={handleKeyDown}
       onPointerDown={onPointerDown}
@@ -136,7 +138,7 @@ export function FabContainer() {
   const hasScene = preview.sceneId !== null;
 
   // ==================== FAB 配置 ====================
-  const [config] = useState(loadFabConfig);
+  const [config, setConfig] = useState(loadFabConfig);
 
   // ==================== 隐藏状态（localStorage） ====================
   const [hidden, setHidden] = useState(() => localStorage.getItem('fab-hidden') === 'true');
@@ -151,6 +153,37 @@ export function FabContainer() {
   const [isMobile, setIsMobile] = useState(isMobileView());
   const [showPopover, setShowPopover] = useState(false);
 
+  const [scrollHidden, setScrollHidden] = useState(false);
+  const builtIn = config.actions.find(a=>a.type==='preview');
+  const custom = config.actions.filter(a=>a.enabled && a.type==='custom' && a.action && a.action.type!=='script').sort((a,b)=>a.order-b.order);
+  useEffect(() => {
+    const refresh = () => {setConfig(loadFabConfig());setShowPopover(false);setScrollHidden(false);};
+    window.addEventListener('fab-config-change',refresh);
+    return () => window.removeEventListener('fab-config-change',refresh);
+  }, []);
+  useEffect(() => {
+    const main = document.querySelector('.studio-main');
+    if(!main || !config.autoHide || !config.enabled) return;
+    let last = main.scrollTop;
+    const scroll = () => {
+      const current = main.scrollTop;
+      if(Math.abs(current-last)<5 && current>0) return;
+      setScrollHidden(current>last && current>50);
+      last = current;
+    };
+    main.addEventListener('scroll',scroll,{passive:true});
+    return () => main.removeEventListener('scroll',scroll);
+  }, [config, preview.sceneId]);
+  useEffect(() => {
+    if (!showPopover) return;
+    const escape = (e: KeyboardEvent) => { if (e.key==='Escape') setShowPopover(false); };
+    const outside = (e:PointerEvent) => {
+      if(!hasScene && e.target instanceof Element && !e.target.closest('[data-studio-fab], .fab-no-scene-menu')) setShowPopover(false);
+    };
+    document.addEventListener('pointerdown',outside);
+    document.addEventListener('keydown',escape);
+    return () => {document.removeEventListener('keydown',escape);document.removeEventListener('pointerdown',outside);};
+  }, [showPopover,hasScene]);
   // ==================== 拖拽开关（配置 & 响应式） ====================
   const isDraggableEnabled = config.draggable && !isMobile;
 
@@ -199,16 +232,17 @@ export function FabContainer() {
     : calculatePopoverPositionRelativeToFabButtonRect(
         fabRect,
         CLOSE_MENU_WIDTH,
-        CLOSE_MENU_HEIGHT,
+        Math.min(window.innerHeight * .55, CLOSE_MENU_HEIGHT + 44 * custom.length),
       );
 
   // ==================== 事件处理 ====================
 
   const handleFabClick = useCallback(() => {
     if (!isDragging && !hasMovedRef.current) {
+      if (dragRef.current) setFabRect(dragRef.current.getBoundingClientRect());
       setShowPopover((prev) => !prev);
     }
-  }, [isDragging, hasMovedRef]);
+  }, [isDragging, hasMovedRef, dragRef]);
 
   /** 隐藏 FAB（存入 localStorage 并触发重渲染） */
   const handleHideFab = useCallback(() => {
@@ -222,9 +256,9 @@ export function FabContainer() {
   const containerStyle: React.CSSProperties = isMobile
     ? {
         position: 'fixed',
-        bottom: 24,
-        left: '50%',
-        transform: 'translateX(-50%)',
+        bottom: 'calc(20px + env(safe-area-inset-bottom)',
+        right: 16,
+
         zIndex: 1000,
       }
     : {
@@ -237,18 +271,19 @@ export function FabContainer() {
   // ==================== 渲染 ====================
 
   // 已隐藏或配置中禁用则完全不渲染
-  if (hidden || !config.enabled) return null;
+  if ((isMobile && !custom.length && !hasScene) || hidden || !config.enabled || (config.autoHide && scrollHidden && !showPopover)) return null;
 
   return (
     <>
       {/* FAB 容器 */}
-      <div ref={containerRef} style={containerStyle}>
+      <div data-studio-fab ref={containerRef} style={containerStyle}>
         <MainButton
-          icon={<IconEye size={24} />}
+          label={hasScene ? builtIn?.label || "预览" : "快捷操作"}
+          icon={builtIn?.icon && builtIn.icon !== "👁" ? builtIn.icon : <IconEye size={24} />}
           isDragging={isDragging}
           isDraggableEnabled={isDraggableEnabled}
-          hasScene={hasScene}
-          opacity={hasScene ? 1 : 0.4}
+          hasScene={hasScene || custom.length > 0}
+          opacity={hasScene || custom.length ? 1 : 0.4}
           dragRef={dragRef}
           onPointerDown={
             isDraggableEnabled ? handlers.onPointerDown : undefined
@@ -280,15 +315,26 @@ export function FabContainer() {
           style={{
             position: 'fixed',
             left: closeMenuPos.x,
-            top: closeMenuPos.y,
+            top: Math.max(12,Math.min(closeMenuPos.y,window.innerHeight - Math.min(window.innerHeight * .55,CLOSE_MENU_HEIGHT+custom.length*44) - 12)),
             background: 'var(--md-surface-container)',
             borderRadius: 'var(--radius-lg)',
             padding: '8px',
             boxShadow: 'var(--md-elevation-3)',
-            minWidth: `${CLOSE_MENU_WIDTH}px`,
+            maxHeight: '55vh', overflow: 'auto', display: 'grid', overflowWrap: 'anywhere',
+            width: `${CLOSE_MENU_WIDTH}px`,
             zIndex: 1002,
           }}
         >
+          {custom.map(a=><button key={a.id} className="collection-quiet" onClick={()=>{
+            setShowPopover(false);
+            const action = a.action;
+            if(action?.type==='event') window.dispatchEvent(new CustomEvent(action.value));
+            if(action?.type==='url') {
+              if(!URL.canParse(action.value,location.origin)) return;
+              const url = new URL(action.value,location.origin);
+              if(url && ['https:','http:'].includes(url.protocol)) window.open(url.href,'_blank','noopener,noreferrer');
+            }
+          }}>{a.icon} {a.label}</button>)}
           <button
             onClick={handleHideFab}
             style={{

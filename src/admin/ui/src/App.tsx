@@ -132,7 +132,7 @@ function AdminLayout() {
           </Suspense>
         </main>
       </div>
-      {!isMobile && !isEditorRoute && <FabContainer />}
+      {!isEditorRoute && <FabContainer key={location.pathname} />}
     </div>
   );
 }
