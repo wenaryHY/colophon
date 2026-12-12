@@ -7,7 +7,7 @@
     zh: {
       // 登录页面
       loginTitle: '欢迎回来',
-      loginSubtitle: '登录后即可评论、管理个人中心与同步会话。',
+      loginSubtitle: '登录后即可参与讨论、管理个人资料。',
       loginLabel: '登录名',
       loginPlaceholder: '用户名或邮箱',
       passwordLabel: '密码',
@@ -63,7 +63,7 @@
     en: {
       // Login page
       loginTitle: 'Welcome back',
-      loginSubtitle: 'Sign in to comment, manage your profile, and sync sessions.',
+      loginSubtitle: 'Sign in to join the discussion and manage your profile.',
       loginLabel: 'Username',
       loginPlaceholder: 'Username or email',
       passwordLabel: 'Password',

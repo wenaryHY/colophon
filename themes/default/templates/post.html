@@ -117,7 +117,7 @@ document.documentElement.setAttribute('data-theme','dark');})();
       {% else %}
         <div>
           <p style="margin-bottom: 16px; color: var(--text);">你需要登录后才能发表评论。</p>
-          <a href="/login?redirect=/{{ 'pages' if post.content_type == 'page' else 'posts' }}/{{ post.slug }}" class="pill">前往登录</a>
+          <a href="/member/login?redirect=/{{ 'pages' if post.content_type == 'page' else 'posts' }}/{{ post.slug }}" class="pill">前往登录</a>
         </div>
       {% endif %}
     </div>

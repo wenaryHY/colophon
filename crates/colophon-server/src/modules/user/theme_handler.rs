@@ -21,7 +21,14 @@ pub struct AuthPageQuery {
 
 fn sanitize_redirect(target: Option<&str>, fallback: &str) -> String {
     match target {
-        Some(path) if path.starts_with('/') && !path.starts_with("//") => path.to_string(),
+        Some(path)
+            if path.starts_with('/')
+                && !path.starts_with("//")
+                && !path.contains('\\')
+                && !path.chars().any(char::is_control) =>
+        {
+            path.to_string()
+        }
         _ => fallback.to_string(),
     }
 }
@@ -40,10 +47,10 @@ pub async fn render_profile_page(
             event = "profile_redirect_to_login",
             client_request_id = %client_request_id,
             path = "/profile",
-            redirect_to = "/login?redirect=/profile",
+            redirect_to = "/member/login?redirect=/profile",
             "redirecting unauthenticated profile request"
         );
-        return Ok(Redirect::to("/login?redirect=/profile").into_response());
+        return Ok(Redirect::to("/member/login?redirect=/profile").into_response());
     };
 
     tracing::info!(
@@ -59,6 +66,13 @@ pub async fn render_profile_page(
         .await?
         .ok_or(AppError::Unauthorized)?;
 
+    let posts_count = crate::modules::post::repository::count_posts_by_author_username(
+        &state.pool,
+        &current_user.username,
+    )
+    .await?;
+    let comments_count =
+        crate::modules::comment::repository::count_by_user(&state.pool, &auth_user.id).await?;
     let ctx = TemplateContext::load(&state).await?;
     let current_lang = crate::infra::i18n_middleware::resolve_language_from_headers(&headers);
     let plugin_guard = state.plugin_manager.read().await;
@@ -78,6 +92,8 @@ pub async fn render_profile_page(
 
     let rendered = tmpl
         .render(minijinja::context! {
+            posts_count => posts_count,
+            comments_count => comments_count,
             current_user => current_user
         })
         .map_err(|e| AppError::Anyhow(anyhow::anyhow!("Render error: {e}")))?;

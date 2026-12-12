@@ -4,413 +4,14 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>个人中心 - {{ site_title }}</title>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link href="{{ theme_assets_url('css/theme.css') }}?v=ef611f53" rel="stylesheet">
-<style nonce="{{ csp_nonce }}">
-/* ============================================
-   MD4 Design Tokens — 基于 Colophon 品牌色
-   ============================================ */
-:root {
-  --md-sys-color-primary: #ff6b35;
-  --md-sys-color-on-primary: #ffffff;
-  --md-sys-color-primary-container: #ffd6c2;
-  --md-sys-color-on-primary-container: #2d1608;
-  --md-sys-color-background: #edeff3;
-  --md-sys-color-surface: #f8f9fb;
-  --md-sys-color-on-surface: #1a1a2e;
-  --md-sys-color-surface-variant: #e8eaef;
-  --md-sys-color-on-surface-variant: #5f6368;
-  --md-sys-color-outline: #c4c7cc;
-  --md-sys-color-outline-variant: #e0e3e8;
-  --md-sys-color-error: #d32f2f;
-
-  --radius-sm: 12px;
-  --radius-md: 16px;
-  --radius-lg: 24px;
-  --radius-xl: 28px;
-  --radius-full: 999px;
-
-  --elevation-1: 0 1px 2px rgba(0,0,0,0.05), 0 1px 3px rgba(0,0,0,0.08);
-  --elevation-2: 0 2px 4px rgba(0,0,0,0.06), 0 4px 8px rgba(0,0,0,0.10);
-  --elevation-3: 0 4px 8px rgba(0,0,0,0.08), 0 8px 16px rgba(0,0,0,0.12);
-
-  --font-display: 'Plus Jakarta Sans', 'Manrope', sans-serif;
-  --font-body: 'Inter', 'Noto Sans SC', sans-serif;
-
-  --space-xs: 8px;
-  --space-sm: 12px;
-  --space-md: 20px;
-  --space-lg: 28px;
-  --space-xl: 36px;
-  --space-2xl: 48px;
-}
-
-[data-theme="dark"] {
-  --md-sys-color-primary: #ff8c52;
-  --md-sys-color-on-primary: #1a0a00;
-  --md-sys-color-primary-container: #4a2000;
-  --md-sys-color-on-primary-container: #ffd6c2;
-  --md-sys-color-background: #0a0c10;
-  --md-sys-color-surface: #111318;
-  --md-sys-color-on-surface: #e2e3e8;
-  --md-sys-color-surface-variant: #2e3039;
-  --md-sys-color-on-surface-variant: #8b8d98;
-  --md-sys-color-outline: #4a4d55;
-  --md-sys-color-outline-variant: #353840;
-  --md-sys-color-error: #ef5350;
-}
-
-/* ============================================
-   Reset & Body
-   ============================================ */
-*,*::before,*::after{box-sizing:border-box}
-body{
-  margin:0;
-  background:var(--md-sys-color-background);
-  font-family:var(--font-body);
-  color:var(--md-sys-color-on-surface);
-  line-height:1.6;
-}
-
-/* ============================================
-   Layout
-   ============================================ */
-.profile-wrap{
-  max-width:960px;
-  margin:0 auto;
-  padding:0 24px 64px;
-}
-
-/* ============================================
-   Hero Card — 头像 + 用户信息 + 统计
-   ============================================ */
-.hero-card{
-  background:var(--md-sys-color-surface);
-  border-radius:var(--radius-xl);
-  padding:var(--space-2xl);
-  box-shadow:var(--elevation-2);
-}
-.hero-main{
-  display:flex;
-  align-items:center;
-  gap:28px;
-  margin-bottom:28px;
-}
-.avatar{
-  width:88px;
-  height:88px;
-  border-radius:24px;
-  background:linear-gradient(135deg,var(--md-sys-color-primary),#d4552a);
-  color:#fff;
-  display:flex;
-  align-items:center;
-  justify-content:center;
-  font-size:36px;
-  font-weight:800;
-  font-family:var(--font-display);
-  box-shadow:0 16px 32px rgba(255,107,53,0.28);
-  flex-shrink:0;
-}
-.hero-meta h1{
-  margin:0 0 6px;
-  font-family:var(--font-display);
-  font-size:30px;
-  font-weight:700;
-  line-height:1.2;
-  color:var(--md-sys-color-on-surface);
-}
-.hero-meta p{
-  margin:0;
-  color:var(--md-sys-color-on-surface-variant);
-  font-size:15px;
-  line-height:1.5;
-}
-.hero-meta .hero-username{
-  font-family:var(--font-display);
-  font-weight:500;
-}
-
-.hero-stats{
-  display:grid;
-  grid-template-columns:repeat(3,1fr);
-  gap:4px;
-}
-.hero-stat-item{
-  padding:18px 16px;
-  border-radius:var(--radius-md);
-  background:var(--md-sys-color-background);
-  text-align:center;
-  transition:background 0.2s ease;
-}
-.hero-stat-item:hover{
-  background:var(--md-sys-color-surface-variant);
-}
-.hero-stat-value{
-  display:block;
-  font-family:var(--font-display);
-  font-size:28px;
-  font-weight:700;
-  color:var(--md-sys-color-primary);
-  margin-bottom:4px;
-}
-.hero-stat-label{
-  display:block;
-  font-size:12px;
-  font-weight:600;
-  color:var(--md-sys-color-on-surface-variant);
-  text-transform:uppercase;
-  letter-spacing:0.06em;
-}
-
-/* ============================================
-   Content Cards — 通用卡片容器
-   ============================================ */
-.content-card{
-  background:var(--md-sys-color-surface);
-  border-radius:var(--radius-lg);
-  padding:var(--space-xl);
-  box-shadow:var(--elevation-2);
-  margin-top:24px;
-}
-.content-card-header{
-  display:flex;
-  align-items:center;
-  justify-content:space-between;
-  gap:14px;
-  margin-bottom:var(--space-lg);
-}
-.content-card-title{
-  margin:0;
-  font-family:var(--font-display);
-  font-size:20px;
-  font-weight:600;
-  color:var(--md-sys-color-on-surface);
-}
-
-/* ============================================
-   Form Elements — 替代 design-system.css
-   ============================================ */
-.label{
-  display:block;
-  font-family:var(--font-body);
-  font-size:14px;
-  font-weight:600;
-  color:var(--md-sys-color-on-surface-variant);
-  margin-bottom:6px;
-}
-
-.input,
-.textarea,
-.select{
-  width:100%;
-  padding:14px 16px;
-  font-family:var(--font-display);
-  font-size:15px;
-  color:var(--md-sys-color-on-surface);
-  background:var(--md-sys-color-background);
-  border:2px solid var(--md-sys-color-outline-variant);
-  border-radius:var(--radius-md);
-  transition:all 0.2s ease;
-}
-.input:focus,
-.textarea:focus,
-.select:focus{
-  outline:none;
-  border-color:var(--md-sys-color-primary);
-  box-shadow:0 0 0 4px rgba(255,107,53,0.12);
-}
-.input::placeholder,
-.textarea::placeholder{
-  color:var(--md-sys-color-on-surface-variant);
-  opacity:0.6;
-}
-
-.textarea{
-  min-height:110px;
-  resize:vertical;
-  font-family:var(--font-body);
-}
-
-.form-grid{
-  display:grid;
-  grid-template-columns:repeat(2,minmax(0,1fr));
-  gap:20px;
-}
-.field{
-  display:flex;
-  flex-direction:column;
-  gap:6px;
-}
-.field.full{
-  grid-column:1 / -1;
-}
-.form-actions{
-  display:flex;
-  justify-content:flex-end;
-  gap:12px;
-  margin-top:24px;
-  flex-wrap:wrap;
-}
-
-/* Buttons */
-.btn{
-  display:inline-flex;
-  align-items:center;
-  justify-content:center;
-  gap:8px;
-  padding:14px 28px;
-  font-family:var(--font-display);
-  font-size:15px;
-  font-weight:600;
-  border:none;
-  cursor:pointer;
-  border-radius:var(--radius-full);
-  transition:all 0.2s ease;
-  text-decoration:none;
-}
-.btn-primary{
-  background:var(--md-sys-color-primary);
-  color:var(--md-sys-color-on-primary);
-  box-shadow:0 8px 24px rgba(255,107,53,0.24);
-}
-.btn-primary:hover{
-  box-shadow:0 12px 32px rgba(255,107,53,0.32);
-  transform:translateY(-1px);
-}
-.btn-primary:active{
-  transform:translateY(0);
-}
-.btn-primary:disabled{
-  opacity:0.5;
-  cursor:not-allowed;
-  transform:none;
-  box-shadow:none;
-}
-
-/* Alert */
-.alert{
-  padding:14px 18px;
-  border-radius:var(--radius-md);
-  font-family:var(--font-body);
-  font-size:14px;
-  font-weight:600;
-  margin-bottom:8px;
-}
-.alert-error{
-  background:#fce4ec;
-  color:#c62828;
-  border:1px solid #ef9a9a;
-}
-.alert-success{
-  background:#e8f5e9;
-  color:#1b5e20;
-  border:1px solid #a5d6a7;
-}
-[data-theme="dark"] .alert-error{
-  background:rgba(211,47,47,0.15);
-  color:var(--md-sys-color-error);
-  border:1px solid rgba(211,47,47,0.25);
-}
-[data-theme="dark"] .alert-success{
-  background:rgba(27,94,32,0.15);
-  color:#66bb6a;
-  border:1px solid rgba(102,187,106,0.25);
-}
-
-/* ============================================
-   Comments List
-   ============================================ */
-.comment-list{
-  display:flex;
-  flex-direction:column;
-  gap:14px;
-  margin-top:4px;
-}
-.comment-item{
-  padding:20px;
-  border-radius:var(--radius-md);
-  background:var(--md-sys-color-background);
-  border:1px solid var(--md-sys-color-outline-variant);
-  transition:border-color 0.2s ease;
-}
-.comment-item:hover{
-  border-color:var(--md-sys-color-outline);
-}
-.comment-meta{
-  display:flex;
-  justify-content:space-between;
-  gap:12px;
-  align-items:center;
-  margin-bottom:8px;
-  flex-wrap:wrap;
-}
-.comment-meta a{
-  color:var(--md-sys-color-primary);
-  font-weight:700;
-  font-family:var(--font-display);
-  text-decoration:none;
-}
-.comment-meta a:hover{
-  text-decoration:underline;
-}
-.comment-meta span{
-  font-size:13px;
-  color:var(--md-sys-color-on-surface-variant);
-}
-.comment-status{
-  font-size:11px;
-  font-weight:700;
-  padding:5px 12px;
-  border-radius:var(--radius-full);
-  background:var(--md-sys-color-surface-variant);
-  color:var(--md-sys-color-on-surface-variant);
-  text-transform:uppercase;
-  letter-spacing:0.05em;
-}
-.comment-item p{
-  margin:0;
-  font-size:14px;
-  line-height:1.6;
-  color:var(--md-sys-color-on-surface);
-}
-.empty{
-  margin-top:4px;
-  padding:36px;
-  border-radius:var(--radius-md);
-  background:var(--md-sys-color-background);
-  color:var(--md-sys-color-on-surface-variant);
-  text-align:center;
-  font-size:14px;
-}
-
-/* ============================================
-   Responsive
-   ============================================ */
-@media(max-width:767px){
-  .profile-wrap{padding:0 16px 48px}
-  .hero-card{padding:24px}
-  .hero-main{flex-direction:column;align-items:flex-start;gap:18px}
-  .avatar{width:72px;height:72px;font-size:28px;border-radius:20px}
-  .hero-meta h1{font-size:24px}
-  .hero-meta p{font-size:14px}
-  .hero-stats{grid-template-columns:repeat(3,1fr);gap:8px}
-  .hero-stat-item{padding:14px 10px}
-  .hero-stat-value{font-size:22px}
-  .content-card{padding:24px}
-  .content-card-title{font-size:18px}
-  .form-grid{grid-template-columns:1fr}
-  .form-actions{flex-direction:column}
-  .form-actions .btn{width:100%}
-  .comment-meta{flex-direction:column;align-items:flex-start}
-  .profile-toolbar{padding:8px 0 16px}
-}
-
-@media(min-width:768px) and (max-width:1024px){
-  .profile-wrap{padding:0 20px 56px}
-  .hero-card{padding:var(--space-xl)}
-  .content-card{padding:var(--space-lg)}
-}
-</style>
+<link href="{{ theme_assets_url('css/theme.css') }}" rel="stylesheet">
+<link rel="stylesheet" href="{{ theme_assets_url('css/account.css') }}">
+<script defer nonce="{{ csp_nonce }}" src="{{ theme_assets_url('js/account.js') }}"></script>
+<script nonce="{{ csp_nonce }}">
+(function(){var t=localStorage.getItem('colophon-theme');
+if(t==='dark'||(!t&&matchMedia('(prefers-color-scheme:dark)').matches))
+document.documentElement.setAttribute('data-theme','dark');})();
+</script>
 </head>
 <body>
 {% include "_header.html" %}
@@ -424,25 +25,27 @@ body{
         <p>
           <span class="hero-username">@{{ current_user.username }}</span>
           &nbsp;·&nbsp;
-          <span data-i18n="role">{{ current_user.role }}</span>
+          <span data-i18n="role">Role</span> {{ current_user.role }}
           &nbsp;·&nbsp;
-          <span data-i18n="joined">joined</span> {{ current_user.created_at[:10] }}
+          <span data-i18n="joined">joined</span> <time>{{ current_user.created_at[:10] }}</time>
         </p>
       </div>
     </div>
     <div class="hero-stats">
       <div class="hero-stat-item">
-        <span class="hero-stat-value" id="postsCount">0</span>
+        <span class="hero-stat-value" id="postsCount">{{ posts_count }}</span>
         <span class="hero-stat-label" data-i18n="posts">Posts</span>
       </div>
       <div class="hero-stat-item">
-        <span class="hero-stat-value" id="commentsCount">0</span>
+        <span class="hero-stat-value" id="commentsCount">{{ comments_count }}</span>
         <span class="hero-stat-label" data-i18n="comments">Comments</span>
       </div>
+      {% if current_user.likes_count is defined %}
       <div class="hero-stat-item">
-        <span class="hero-stat-value" id="likesCount">0</span>
+        <span class="hero-stat-value" id="likesCount">{{ current_user.likes_count }}</span>
         <span class="hero-stat-label" data-i18n="likes">Likes</span>
       </div>
+      {% endif %}
     </div>
   </section>
 
@@ -451,7 +54,7 @@ body{
     <div class="content-card-header">
       <h2 class="content-card-title" data-i18n="profileSettings">Profile settings</h2>
     </div>
-    <div id="profileAlert" class="alert"></div>
+    <div id="profileAlert" class="alert" role="alert"></div>
     <form id="profileForm">
       <div class="form-grid">
         <div class="field">
@@ -459,7 +62,7 @@ body{
           <input id="displayName" name="display_name" type="text" value="{{ current_user.display_name }}" class="input" required>
         </div>
         <div class="field">
-          <label for="language" class="label">Language</label>
+          <label for="language" class="label" data-i18n="language">Language</label>
           <select id="language" name="language" class="select">
             <option value="zh" {% if current_user.language == "zh" %}selected{% endif %}>简体中文</option>
             <option value="en" {% if current_user.language == "en" %}selected{% endif %}>English</option>
@@ -489,7 +92,7 @@ body{
     <div class="content-card-header">
       <h2 class="content-card-title" data-i18n="changePassword">Change password</h2>
     </div>
-    <div id="passwordAlert" class="alert"></div>
+    <div id="passwordAlert" class="alert" role="alert"></div>
     <form id="passwordForm">
       <div class="form-grid">
         <div class="field full">
@@ -545,26 +148,9 @@ function escapeHtml(value) {
     .replace(/'/g, '&#39;');
 }
 
-async function loadStats() {
-  try {
-    const postsCount = profileData.posts_count || 0;
-    const commentsCount = profileData.comments_count || 0;
-    const likesCount = profileData.likes_count || 0;
-
-    document.getElementById('postsCount').textContent = postsCount;
-    document.getElementById('commentsCount').textContent = commentsCount;
-    document.getElementById('likesCount').textContent = likesCount;
-  } catch (error) {
-    console.error('Failed to load stats:', error);
-    document.getElementById('postsCount').textContent = '0';
-    document.getElementById('commentsCount').textContent = '0';
-    document.getElementById('likesCount').textContent = '0';
-  }
-}
-
 async function loadComments() {
   try {
-    const data = await window.ColophonApi.apiRequest('/api/me/comments?page=1&page_size=20');
+    const data = await window.ColophonApi.apiRequest('/api/v1/me/comments?page=1&page_size=20');
     const items = data.items || [];
 
     if (items.length === 0) {
@@ -645,7 +231,6 @@ document.getElementById('passwordForm').addEventListener('submit', async (event)
 });
 
 // 初始化
-loadStats();
 loadComments();
 
 // 初始化国际化

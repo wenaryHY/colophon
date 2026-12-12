@@ -1010,4 +1010,27 @@ test.describe.serial('Colophon Full Acceptance Flow', () => {
     await expect(page.locator('.search-form input')).toHaveValue(phrase);
     await expect(page.locator('.browse-links a[aria-current]')).toHaveAttribute('href','/search');
   });
+
+  test('Reader account panels preserve unsaved fields and password visibility is optional', async () => {
+    await page.goto('/profile');
+    await expect(page.locator('#postsCount')).toHaveText(/^[1-9]\d*$/);
+    const tabs = page.locator('.member-tabs button');
+    await page.locator('#bio').fill('Not saved');
+    await tabs.nth(1).click();
+    await expect(page.locator('#currentPassword')).toBeVisible();
+    await tabs.nth(2).click();
+    await expect(page.locator('#commentsList').locator('..')).toBeVisible();
+    await tabs.first().click();
+    await expect(page.locator('#bio')).toHaveValue('Not saved');
+    const guest = await page.context().browser()!.newPage({viewport:{width:360,height:740}});
+    try {
+      await guest.goto(new URL('/profile',page.url()).href);
+      await expect(guest).toHaveURL(/member\/login\?redirect=\/profile$/);
+      await guest.locator('.reveal input').check();
+      await expect(guest.locator('#password')).toHaveAttribute('type','text');
+      await guest.locator('.reveal input').uncheck();
+      await expect(guest.locator('#password')).toHaveAttribute('type','password');
+      expect(await guest.locator('html').evaluate(el=>el.scrollWidth<=el.clientWidth)).toBe(true);
+    } finally {await guest.close();}
+  });
 });

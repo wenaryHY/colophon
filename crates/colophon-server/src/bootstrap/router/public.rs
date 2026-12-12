@@ -168,6 +168,10 @@ pub fn theme_routes(state: &Arc<AppState>) -> Router<Arc<AppState>> {
             get(|| async { axum::response::Redirect::permanent("/admin") }),
         )
         .route(
+            "/member/login",
+            get(modules::user::theme_handler::render_login_page),
+        )
+        .route(
             "/register",
             get(modules::user::theme_handler::render_register_page),
         )

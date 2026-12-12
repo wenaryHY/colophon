@@ -24,7 +24,7 @@
         <a href="/profile">{{ '个人中心' if zh else 'Profile' }}</a>
         {% if current_user.role == "admin" %}<a href="/admin" class="site-header__admin-link">{% if current_lang == "zh" %}管理后台{% else %}Admin{% endif %}</a>{% endif %}
         <button id="store-logout">{{ '退出' if zh else 'Log out' }}</button>
-        {% else %}<a href="/login?redirect=/">{{ '登录' if zh else 'Log in' }}</a>{% endif %}
+        {% else %}<a href="/member/login?redirect=/">{{ '登录' if zh else 'Log in' }}</a>{% endif %}
         <button data-language="{{ 'en' if zh else 'zh' }}">{{ 'English' if zh else '简体中文' }}</button>
       </div>
     </details>

@@ -9,16 +9,18 @@
 <link href="{{ theme_assets_url('css/theme.css') }}" rel="stylesheet">
 <style nonce="{{ csp_nonce }}">
 .cookie-policy-wrap {
-  max-width: 720px;
+  max-width: 800px;
+  overflow-wrap:anywhere;
+  line-height:1.85;
   margin: 0 auto;
   padding: 48px 24px 64px;
 }
 .cookie-policy-wrap h1 {
   font-family: var(--font-display, 'Plus Jakarta Sans', sans-serif);
-  font-size: 28px;
+  font-size:clamp(32px,5vw,54px); letter-spacing:-.04em;
   font-weight: 700;
   margin: 0 0 8px;
-  color: var(--md-sys-color-on-surface, var(--color-on-surface));
+  color: var(--text);
 }
 .cookie-policy-wrap .subtitle {
   font-size: 14px;
@@ -30,12 +32,12 @@
   font-size: 18px;
   font-weight: 600;
   margin: 32px 0 12px;
-  color: var(--md-sys-color-on-surface, var(--color-on-surface));
+  color: var(--text);
 }
 .cookie-policy-wrap p, .cookie-policy-wrap li {
   font-size: 15px;
   line-height: 1.7;
-  color: var(--md-sys-color-on-surface, var(--color-on-surface));
+  color: var(--text);
   margin: 0 0 12px;
 }
 .cookie-policy-wrap ul {
