@@ -1,0 +1,18 @@
+.comment-filters .collection-segments { margin-right: auto; }
+.comment-row { padding-block: 20px; }
+.comment-row .collection-row-actions { gap: 8px; }
+.comment-author { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; font-size: 14px; }
+.comment-row p { margin-block: 6px; white-space: pre-wrap; line-height: 1.65; font-size: 14px; }
+.comment-author time, .comment-row a, .comment-row del { color: var(--muted-foreground); font-size: 12px; }
+.comment-row a:hover { color: var(--primary); text-decoration: underline; }
+.comment-row a svg { display: inline; }
+.comment-row .comment-approve { color: var(--success-700); background: var(--success-50); }
+.comment-row .comment-reject { color: var(--warning-700); background: var(--warning-50); }
+.comment-row button:hover { box-shadow: inset 0 0 0 1px currentColor; }
+.comment-row button:disabled { opacity: .55; }
+@media (max-width: 767px) {
+  .comment-filters .collection-segments { order: 0; width: 100%; border-radius: 22px; }
+  .comment-filters .collection-segments button { flex: 1 0 auto; padding-inline: 6px; min-height: 40px; }
+  .comment-row .collection-quiet { min-height: 42px; }
+  .comment-row .collection-row-check { align-self: start; }
+}

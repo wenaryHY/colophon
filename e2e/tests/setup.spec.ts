@@ -623,4 +623,25 @@ test.describe.serial('Colophon Full Acceptance Flow', () => {
       await page.setViewportSize(viewport);
     }
   });
+
+  test('Mobile moderation keeps actions scoped and supports reversing a decision', async () => {
+    const viewport = page.viewportSize()!;
+    try {
+      await page.setViewportSize({ width: 360, height: 800 });
+      await page.goto('/admin/comments');
+      const row = page.locator('.comment-row').filter({ hasText: 'E2E automated comment verification' });
+      await row.getByRole('checkbox').check();
+      await page.getByRole('button', { name: '已拒绝', exact: true }).click();
+      await expect(page.getByRole('button', { name: '批量删除' })).toBeHidden();
+      await page.getByRole('button', { name: '全部', exact: true }).click();
+      await row.getByRole('button', { name: '拒绝', exact: true }).click();
+      await expect(row).toContainText('已拒绝');
+      await page.getByRole('button', { name: '已拒绝', exact: true }).click();
+      await row.getByRole('button', { name: '通过', exact: true }).click();
+      await expect(row).toHaveCount(0);
+      await page.getByRole('button', { name: '已通过', exact: true }).click();
+      await expect(row).toBeVisible();
+      expect(await page.locator('.studio-main').evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+    } finally { await page.setViewportSize(viewport); }
+  });
 });

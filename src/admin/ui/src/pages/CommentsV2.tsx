@@ -1,551 +1,185 @@
-import { useEffect, useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useQuery, useMutation } from '@tanstack/react-query';
-import { apiData, paginationPages, API_PREFIX, getQueryClient } from '../lib/api';
-import { esc } from '../lib/utils';
+import { apiData, paginationPages, getQueryClient } from '../lib/api';
 import type { Comment, PaginatedResponse } from '../types';
 import { PageHeader } from '../components/PageHeader';
-import { Card } from '../components/Card';
-import { StatsCard } from '../components/StatsCard';
 import { Button } from '../components/Button';
 import { StatusBadge } from '../components/StatusBadge';
 import { Pagination } from '../components/Pagination';
 import { EmptyState } from '../components/EmptyState';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { PostsSkeleton } from '../components/Skeleton';
-import {
-  IconMessageSquare,
-  IconClock,
-  IconCheckCircle,
-  IconTrash2,
-  IconExternalLink,
-  IconCheck,
-  IconBan,
-} from '../components/Icons';
+import { IconMessageSquare, IconTrash2, IconExternalLink } from '../components/Icons';
 import { useToast } from '../contexts/ToastContext';
 import { useI18n } from '../i18n';
-import { useResponsive } from '../hooks/useResponsive';
+import './comments.css';
 
-const TH = {
-  padding: '14px 16px',
-  textAlign: 'left' as const,
-  fontSize: '11.5px',
-  fontWeight: 700,
-  color: 'var(--md-on-surface-variant)',
-  textTransform: 'uppercase' as const,
-  letterSpacing: '0.06em',
-  background: 'var(--md-surface-container-low)',
-};
+type Filter = '' | 'pending' | 'approved' | 'rejected';
+type Action = 'approve' | 'reject' | 'delete';
+type Job = { action: Action; ids: string[] };
 
-const TD = {
-  padding: '14px 16px',
-  fontSize: '13px',
-  color: 'var(--md-on-surface)',
-  verticalAlign: 'middle' as const,
-};
+function list(status: Filter, page: number, size: number) {
+  const params = new URLSearchParams({ page: String(page), page_size: String(size) });
+  if (status) params.set('status', status);
+  return apiData<PaginatedResponse<Comment>>('/admin/comments?' + params);
+}
 
-const iconBtn: React.CSSProperties = {
-  display: 'inline-flex',
-  alignItems: 'center',
-  justifyContent: 'center',
-  width: '32px',
-  height: '32px',
-  borderRadius: 'var(--radius-full)',
-  border: 'none',
-  cursor: 'pointer',
-  transition: 'all 0.15s ease',
-  background: 'var(--md-surface-container-low)',
-};
+function refreshComments() {
+  const client = getQueryClient();
+  return Promise.all(['comments', 'dashboard-comments'].map(key => client.invalidateQueries({ queryKey: [key] })));
+}
 
 export default function CommentsV2() {
   const toast = useToast();
-  const navigate = useNavigate();
-  const { t, format } = useI18n();
-  const { isMobile } = useResponsive();
+  const { t, format, lang } = useI18n();
+  const zh = lang === 'zh';
   const [page, setPage] = useState(1);
-
-  const [deleteTarget, setDeleteTarget] = useState<Comment | null>(null);
-  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
-  const [batchDeleteOpen, setBatchDeleteOpen] = useState(false);
-
-  const { data: payload, isLoading, refetch: refetchComments } = useQuery({
-    queryKey: ['comments', { page }],
-    queryFn: () => {
-      const params = new URLSearchParams({
-        page: String(page),
-        page_size: '15',
-      });
-      return apiData<PaginatedResponse<Comment>>(
-        `${API_PREFIX}/admin/comments?${params.toString()}`
-      );
-    },
+  const [filter, setFilter] = useState<Filter>('');
+  const [selected, setSelected] = useState<string[]>([]);
+  const [confirm, setConfirm] = useState<Job | null>(null);
+  const { data, isLoading, isError, refetch } = useQuery({
+    queryKey: ['comments', { page, filter }],
+    queryFn: () => list(filter, page, 15),
+    staleTime: 0,
   });
-
-  const items = useMemo(() => payload?.items ?? [], [payload]);
-  const total = payload?.pagination.total ?? 0;
-  const pages = payload ? paginationPages(payload) : 1;
-
-  // WebSocket 重连后重新拉取数据
+  const { data: pending } = useQuery({
+    queryKey: ['comments', 'pending-total'],
+    queryFn: async () => (await list('pending', 1, 1)).pagination.total,
+    staleTime: 0,
+  });
   useEffect(() => {
-    const handler = () => refetchComments();
+    const handler = () => void refreshComments();
     window.addEventListener('colophon:ws_reconnected', handler);
     return () => window.removeEventListener('colophon:ws_reconnected', handler);
-  }, [refetchComments]);
+  }, []);
 
-  const invalidateComments = () => getQueryClient().invalidateQueries({ queryKey: ['comments'] });
+  const items = data?.items ?? [];
+  const pages = data ? paginationPages(data) : 1;
+  const checked = items.filter(item => selected.includes(item.id));
+  const waiting = checked.filter(item => item.status === 'pending').map(item => item.id);
+  const error = (err: Error) => toast(err.message || t('actionFailed'), 'error');
 
-  const approveMutation = useMutation({
-    mutationFn: (id: string) => apiData(`${API_PREFIX}/admin/comments/${id}/approve`, { method: 'POST' }),
-    onSuccess: () => { toast(t('approvedSuccess'), 'success'); invalidateComments(); },
-    onError: (error) => toast(error instanceof Error ? error.message : t('actionFailed'), 'error'),
+  // Freeze the review set before confirmation so new arrivals are never approved implicitly.
+  const prepareAll = useMutation({
+    mutationFn: async () => {
+      const first = await list('pending', 1, 100);
+      const ids = new Set(first.items.map(c => c.id));
+      for (let index = 2; index <= paginationPages(first); index++) {
+        const next = await list('pending', index, 100);
+        next.items.forEach(c => ids.add(c.id));
+      }
+      return [...ids];
+    },
+    onSuccess: ids => {
+      if (ids.length) setConfirm({ action: 'approve', ids });
+      else void refreshComments();
+    },
+    onError: error,
   });
 
-  const rejectMutation = useMutation({
-    mutationFn: (id: string) => apiData(`${API_PREFIX}/admin/comments/${id}/reject`, { method: 'POST' }),
-    onSuccess: () => { toast(t('rejectedSuccess'), 'success'); invalidateComments(); },
-    onError: (error) => toast(error instanceof Error ? error.message : t('actionFailed'), 'error'),
-  });
-
-  const deleteMutation = useMutation({
-    mutationFn: (id: string) => apiData(`${API_PREFIX}/admin/comments/${id}`, { method: 'DELETE' }),
-    onSuccess: (_, id) => {
-      toast(t('movedToTrashSuccess'), 'success');
-      setSelectedIds((prev) => { const next = new Set(prev); next.delete(id); return next; });
-      setDeleteTarget(null);
-      invalidateComments();
+  const moderate = useMutation({
+    mutationFn: async ({ action, ids }: Job) => {
+      const failed: string[] = [];
+      for (const id of ids) {
+        try {
+          const path = '/admin/comments/' + id;
+          if (action === 'delete') await apiData(path, { method: 'DELETE' });
+          else await apiData(path + '/' + action, { method: 'POST' });
+        } catch { failed.push(id); }
+      }
+      return failed;
     },
-    onError: (error) => {
-      toast(error instanceof Error ? error.message : t('deleteFailed'), 'error');
-      setDeleteTarget(null);
-    },
-  });
-
-  const batchApproveMutation = useMutation({
-    mutationFn: async (pendingIds: string[]) => {
-      await Promise.all(pendingIds.map((id) => apiData(`${API_PREFIX}/admin/comments/${id}/approve`, { method: 'POST' })));
-    },
-    onSuccess: (_, pendingIds) => {
-      toast(format('batchApproveSuccess', { count: pendingIds.length }), 'success');
-      setSelectedIds(new Set());
-      invalidateComments();
-    },
-    onError: (error) => toast(error instanceof Error ? error.message : t('batchActionFailed'), 'error'),
-  });
-
-  const batchRejectMutation = useMutation({
-    mutationFn: async (pendingIds: string[]) => {
-      await Promise.all(pendingIds.map((id) => apiData(`${API_PREFIX}/admin/comments/${id}/reject`, { method: 'POST' })));
-    },
-    onSuccess: (_, pendingIds) => {
-      toast(format('batchRejectSuccess', { count: pendingIds.length }), 'success');
-      setSelectedIds(new Set());
-      invalidateComments();
-    },
-    onError: (error) => toast(error instanceof Error ? error.message : t('batchActionFailed'), 'error'),
-  });
-
-  const batchDeleteMutation = useMutation({
-    mutationFn: async (ids: string[]) => {
-      await Promise.all(ids.map((id) => apiData(`${API_PREFIX}/admin/comments/${id}`, { method: 'DELETE' })));
-    },
-    onSuccess: (_, ids) => {
-      toast(`${t('movedToTrashSuccess')} ${ids.length} ${t('items')}`, 'success');
-      setSelectedIds(new Set());
-      setBatchDeleteOpen(false);
-      invalidateComments();
-    },
-    onError: (error) => {
-      toast(error instanceof Error ? error.message : t('batchDeleteFailed'), 'error');
-      setBatchDeleteOpen(false);
+    onSuccess: async (failed, { action, ids }) => {
+      const done = ids.length - failed.length;
+      if (failed.length) toast(zh ? `已处理 ${done} 条，${failed.length} 条失败` : `${done} updated, ${failed.length} failed`, 'error');
+      else toast(t(action === 'approve' ? 'approvedSuccess' : action === 'reject' ? 'rejectedSuccess' : 'movedToTrashSuccess'), 'success');
+      setSelected(current => current.filter(id => !ids.includes(id) || failed.includes(id)));
+      if ((filter || action === 'delete') && page > 1 && done >= items.length) setPage(page - 1);
+      await refreshComments();
     },
   });
-
-  function handleBatchApprove() {
-    const pendingIds = [...selectedIds].filter((id) => {
-      const c = items.find((i) => i.id === id);
-      return c && c.status === 'pending';
-    });
-    if (pendingIds.length === 0) {
-      toast(t('noPendingComments'), 'info');
-      return;
-    }
-    batchApproveMutation.mutate(pendingIds);
-  }
-
-  function handleBatchReject() {
-    const pendingIds = [...selectedIds].filter((id) => {
-      const c = items.find((i) => i.id === id);
-      return c && c.status === 'pending';
-    });
-    if (pendingIds.length === 0) {
-      toast(t('noPendingComments'), 'info');
-      return;
-    }
-    batchRejectMutation.mutate(pendingIds);
-  }
-
-  function toggleSelect(id: string) {
-    setSelectedIds((prev) => {
-      const next = new Set(prev);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
-    });
-  }
-
-  function toggleSelectAll() {
-    if (selectedIds.size === items.length) setSelectedIds(new Set());
-    else setSelectedIds(new Set(items.map((c) => c.id)));
-  }
-
-  const pendingCount = useMemo(
-    () => items.filter((i) => i.status === 'pending').length,
-    [items]
-  );
-
-  if (isLoading && items.length === 0) return <PostsSkeleton />;
+  const busy = moderate.isPending || prepareAll.isPending;
+  const tabs = [['', zh ? '全部' : 'All'], ['pending', t('statusPending')], ['approved', t('statusApproved')], ['rejected', t('statusRejected')]] as const;
+  const approving = confirm?.action === 'approve';
+  const count = confirm?.ids.length ?? 0;
+  const changePage = (next: number) => { setSelected([]); setPage(next); };
 
   return (
     <>
-      <div style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr 1fr' : '1fr 1fr', gap: '16px', marginBottom: '24px' }}>
-        <StatsCard icon={<IconMessageSquare size={20} />} value={total} label={t('commentsTotal')} theme="blue" />
-        <StatsCard icon={<IconClock size={20} />} value={pendingCount} label={t('pendingReview')} theme="amber" />
-      </div>
-
-      <PageHeader
-        title={t('commentsTitle')}
-        subtitle={format('commentsCount', { count: total })}
-        actions={
-          <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
-            {selectedIds.size > 0 && (
-              <>
-                <Button variant="success" size="sm" onClick={handleBatchApprove}>
-                  <IconCheckCircle size={14} /> {t('batchApprove')}
-                </Button>
-                <Button variant="ghost" size="sm" onClick={handleBatchReject}>
-                  <IconBan size={14} /> {t('batchReject')}
-                </Button>
-                <Button variant="danger" size="sm" onClick={() => setBatchDeleteOpen(true)}>
-                  <IconTrash2 size={14} /> {format('batchDeleteComments', { count: selectedIds.size })}
-                </Button>
-              </>
-            )}
-          </div>
-        }
-      />
-
-      <div style={{ display: 'flex', gap: '8px', marginBottom: '20px', background: 'var(--md-surface-container)', borderRadius: 'var(--radius-full)', padding: '4px' }}>
-        <button
-          style={{
-            padding: '8px 18px', fontSize: '13px', fontWeight: 600, color: 'var(--md-on-primary-container)',
-            background: 'var(--md-primary-container)', border: 'none', cursor: 'pointer',
-            borderRadius: 'var(--radius-full)', transition: 'all 0.2s ease',
-          }}
-        >
-          {t('activeComments')}
-        </button>
-        <button
-          onClick={() => navigate('/trash?tab=comment')}
-          style={{
-            padding: '8px 18px', fontSize: '13px', fontWeight: 600, color: 'var(--md-on-surface-variant)',
-            background: 'transparent', border: 'none', cursor: 'pointer',
-            borderRadius: 'var(--radius-full)', transition: 'all 0.2s ease',
-          }}
-          onMouseEnter={e => { e.currentTarget.style.background = 'var(--md-surface-container-high)'; e.currentTarget.style.color = 'var(--md-on-surface)'; }}
-          onMouseLeave={e => { e.currentTarget.style.background = 'transparent'; e.currentTarget.style.color = 'var(--md-on-surface-variant)'; }}
-        >
-          {t('deletedItems')}
-        </button>
-      </div>
-
-      {/* 移动端：卡片列表 */}
-      {isMobile ? (
-        <>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-            {items.length > 0 ? items.map((cmt) => (
-              <div
-                key={cmt.id}
-                style={{
-                  background: 'var(--md-surface-container)',
-                  borderRadius: 'var(--radius-lg)',
-                  padding: '16px',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  gap: '10px',
-                }}
-              >
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                    <span style={{ fontWeight: 600, fontSize: '14px', color: 'var(--md-on-surface)' }}>
-                      {esc(cmt.display_name)}
-                    </span>
-                    <span style={{ fontSize: '12px', color: 'var(--md-outline)' }}>
-                      @{esc(cmt.username)}
-                    </span>
-                  </div>
-                  <StatusBadge status={cmt.status} />
-                </div>
-                <p style={{
-                  fontSize: '13px', color: 'var(--md-on-surface-variant)',
-                  lineHeight: 1.55, margin: 0,
-                  display: '-webkit-box', WebkitLineClamp: 3,
-                  WebkitBoxOrient: 'vertical', overflow: 'hidden',
-                }}>
-                  {esc(cmt.content)}
-                </p>
-                {cmt.post_title ? (
-                  <a
-                    href={`/${cmt.post_content_type === 'page' ? 'pages' : 'posts'}/${cmt.post_slug || ''}`}
-                    target="_blank" rel="noreferrer"
-                    style={{
-                      fontSize: '12px', color: 'var(--md-primary)',
-                      textDecoration: 'none', display: 'inline-flex',
-                      alignItems: 'center', gap: '4px',
-                    }}
-                  >
-                    <IconExternalLink size={11} />
-                    {esc(cmt.post_title)}
-                  </a>
-                ) : (
-                  <span style={{ fontSize: '12px', color: 'var(--md-outline)', textDecoration: 'line-through' }}>
-                    {t('deletedPost')}
-                  </span>
-                )}
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <span style={{ fontSize: '12px', color: 'var(--md-outline)', fontFamily: 'monospace' }}>
-                    {cmt.created_at?.slice(0, 16).replace('T', ' ') || '-'}
-                  </span>
-                  <div style={{ display: 'flex', gap: '4px' }}>
-                    {cmt.status === 'pending' && (
-                      <>
-                        <button
-                          title={t('approveAction')}
-                          style={{ ...iconBtn, color: '#10b981' }}
-                          onClick={(e) => { e.stopPropagation(); approveMutation.mutate(cmt.id); }}
-                        >
-                          <IconCheckCircle size={16} />
-                        </button>
-                        <button
-                          title={t('rejectAction')}
-                          style={{ ...iconBtn, color: '#f59e0b' }}
-                          onClick={(e) => { e.stopPropagation(); rejectMutation.mutate(cmt.id); }}
-                        >
-                          <IconBan size={16} />
-                        </button>
-                      </>
-                    )}
-                    <button
-                      title={t('moveToTrash')}
-                      style={{ ...iconBtn, color: '#ef4444' }}
-                      onClick={(e) => { e.stopPropagation(); setDeleteTarget(cmt); }}
-                    >
-                      <IconTrash2 size={16} />
-                    </button>
-                  </div>
-                </div>
-              </div>
-            )) : (
-              <EmptyState icon={<IconMessageSquare size={28} />} message={t('noComments')} />
-            )}
-          </div>
-          <Pagination page={page} pages={pages} onPageChange={setPage} />
-        </>
-      ) : (
-        /* 桌面端：表格布局 */
-      <Card style={{ overflow: 'hidden' }}>
-        <div style={{ overflowX: 'auto' }}>
-          <table style={{ width: '100%', borderCollapse: 'collapse' }}>
-            <thead>
-              <tr>
-                <th style={{ ...TH, width: '44px', textAlign: 'center' as const }}>
-                  <button
-                    onClick={toggleSelectAll}
-                    style={{
-                      width: '18px',
-                      height: '18px',
-                      borderRadius: '4px',
-                      border: `1.5px solid ${selectedIds.size === items.length && items.length > 0 ? 'var(--md-primary)' : 'var(--md-outline)'}`,
-                      background: selectedIds.size === items.length && items.length > 0 ? 'var(--md-primary)' : 'transparent',
-                      cursor: 'pointer',
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                    }}
-                  >
-                    {selectedIds.size === items.length && items.length > 0 && <IconCheck size={12} color="var(--primary-foreground)" />}
-                  </button>
-                </th>
-                <th style={TH}>{t('userLabel')}</th>
-                <th style={TH}>{t('contentLabel')}</th>
-                <th style={TH}>{t('postLabel')}</th>
-                <th style={{ ...TH, width: '90px' }}>{t('statusLabel')}</th>
-                <th style={{ ...TH, width: '140px' }}>{t('timeLabel')}</th>
-                <th style={{ ...TH, width: '120px', textAlign: 'right' as const }}>{t('actionsLabel')}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {items.length > 0 ? (
-                items.map((cmt) => {
-                  const isSelected = selectedIds.has(cmt.id);
-                  return (
-                    <tr
-                      key={cmt.id}
-                      style={{
-                        transition: 'background 0.12s ease',
-                        background: isSelected ? 'var(--md-primary-container)' : 'transparent',
-                      }}
-                    >
-                      <td style={{ ...TD, textAlign: 'center' }}>
-                        <button
-                          onClick={() => toggleSelect(cmt.id)}
-                          style={{
-                            width: '18px',
-                            height: '18px',
-                            borderRadius: '4px',
-                            border: `1.5px solid ${isSelected ? 'var(--md-primary)' : 'var(--md-outline)'}`,
-                            background: isSelected ? 'var(--md-primary)' : 'transparent',
-                            cursor: 'pointer',
-                            display: 'inline-flex',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                          }}
-                        >
-                          {isSelected && <IconCheck size={12} color="var(--primary-foreground)" />}
-                        </button>
-                      </td>
-
-                      <td style={{ ...TD, width: '130px' }}>
-                        <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
-                          <span style={{ fontWeight: 600 }}>{esc(cmt.display_name)}</span>
-                          <span style={{ fontSize: '12px', color: 'var(--md-outline)' }}>@{esc(cmt.username)}</span>
-                        </div>
-                      </td>
-
-                      <td style={{ ...TD, maxWidth: '220px' }}>
-                        <span
-                          style={{
-                            display: '-webkit-box',
-                            WebkitLineClamp: 2,
-                            WebkitBoxOrient: 'vertical' as const,
-                            overflow: 'hidden',
-                            lineHeight: 1.55,
-                            color: 'var(--md-on-surface-variant)',
-                          }}
-                        >
-                          {esc(cmt.content)}
-                        </span>
-                      </td>
-
-                      <td style={{ ...TD, maxWidth: '160px' }}>
-                        {cmt.post_title ? (
-                          <a
-                            href={`/${cmt.post_content_type === 'page' ? 'pages' : 'posts'}/${cmt.post_slug || ''}`}
-                            target="_blank"
-                            rel="noreferrer"
-                            title={cmt.post_title}
-                            style={{
-                              fontSize: '12px',
-                              color: 'var(--md-primary)',
-                              textDecoration: 'none',
-                              display: 'inline-flex',
-                              alignItems: 'center',
-                              gap: '4px',
-                              overflow: 'hidden',
-                              textOverflow: 'ellipsis',
-                              whiteSpace: 'nowrap',
-                            }}
-                          >
-                            <IconExternalLink size={11} />
-                            {esc(cmt.post_title)}
-                          </a>
-                        ) : (
-                          <span style={{ fontSize: '12px', color: 'var(--md-outline)', textDecoration: 'line-through' }}>
-                            {t('deletedPost')}
-                          </span>
-                        )}
-                      </td>
-
-                      <td style={TD}>
-                        <StatusBadge status={cmt.status} />
-                      </td>
-
-                      <td style={{ ...TD, fontFamily: 'monospace', fontSize: '12px', whiteSpace: 'nowrap', color: 'var(--md-outline)' }}>
-                        {cmt.created_at?.slice(0, 16).replace('T', ' ') || '-'}
-                      </td>
-
-                      <td style={TD}>
-                        <div style={{ display: 'flex', gap: '4px', justifyContent: 'flex-end', alignItems: 'center' }}>
-                          {cmt.status === 'pending' && (
-                            <>
-                              <button
-                                title={t('approveAction')}
-                                style={{ ...iconBtn, color: '#10b981' }}
-                                onClick={() => approveMutation.mutate(cmt.id)}
-                                onMouseEnter={e => { e.currentTarget.style.background = 'var(--md-surface-container)'; e.currentTarget.style.transform = 'scale(0.95)'; }}
-                                onMouseLeave={e => { e.currentTarget.style.background = 'var(--md-surface-container-low)'; e.currentTarget.style.transform = 'scale(1)'; }}
-                              >
-                                <IconCheckCircle size={16} />
-                              </button>
-                              <button
-                                title={t('rejectAction')}
-                                style={{ ...iconBtn, color: '#f59e0b' }}
-                                onClick={() => rejectMutation.mutate(cmt.id)}
-                                onMouseEnter={e => { e.currentTarget.style.background = 'var(--md-surface-container)'; e.currentTarget.style.transform = 'scale(0.95)'; }}
-                                onMouseLeave={e => { e.currentTarget.style.background = 'var(--md-surface-container-low)'; e.currentTarget.style.transform = 'scale(1)'; }}
-                              >
-                                <IconBan size={16} />
-                              </button>
-                            </>
-                          )}
-
-                          <button
-                            title={t('moveToTrash')}
-                            style={{ ...iconBtn, color: '#ef4444' }}
-                            onClick={() => setDeleteTarget(cmt)}
-                            onMouseEnter={e => { e.currentTarget.style.background = 'var(--md-surface-container)'; e.currentTarget.style.transform = 'scale(0.95)'; }}
-                            onMouseLeave={e => { e.currentTarget.style.background = 'var(--md-surface-container-low)'; e.currentTarget.style.transform = 'scale(1)'; }}
-                          >
-                            <IconTrash2 size={16} />
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })
-              ) : (
-                <tr>
-                  <td colSpan={7}>
-                    <EmptyState icon={<IconMessageSquare size={28} />} message={t('noComments')} />
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
+      <PageHeader title={t('commentsTitle')} subtitle={data && format('commentsCount', { count: data.pagination.total })} />
+      <div className="collection-filters comment-filters">
+        <div className="collection-segments">
+          {tabs.map(([key, title]) => (
+            <button key={key} disabled={busy} aria-pressed={key === filter} onClick={() => { setFilter(key); changePage(1); }}>
+              {title}{key === 'pending' && pending != null && ` (${pending})`}
+            </button>
+          ))}
         </div>
-
-        <Pagination page={page} pages={pages} onPageChange={setPage} />
-      </Card>
+        {!!pending && <Button disabled={busy} loading={prepareAll.isPending} onClick={() => prepareAll.mutate()}>
+          {zh ? '全部通过' : 'Approve all'}
+        </Button>}
+        <Link className="collection-quiet" to="/trash?tab=comment"><IconTrash2 size={16} />{t('deletedItems')}</Link>
+      </div>
+      {isLoading ? <PostsSkeleton /> : isError ? (
+        <Button onClick={() => void refetch()}>{zh ? '重新加载评论' : 'Retry'}</Button>
+      ) : !items.length ? <EmptyState icon={<IconMessageSquare />} message={t('noComments')} /> : (
+        <>
+          <div className="collection-selection" data-selected={!!checked.length}>
+            <label className="collection-check">
+              <input type="checkbox" disabled={busy} checked={checked.length === items.length}
+                ref={el => { if (el) el.indeterminate = !!checked.length && checked.length < items.length; }}
+                onChange={e => setSelected(e.target.checked ? items.map(c => c.id) : [])} />
+              {t('selectAll')}
+            </label>
+            {!!checked.length && <>
+              <span role="status">{format('selectedCount', { count: checked.length })}</span>
+              <div className="collection-selection-actions">
+                <Button variant="ghost" size="sm" disabled={busy} onClick={() => setSelected([])}>{t('cancel')}</Button>
+                {!!waiting.length && <>
+                  <Button size="sm" disabled={busy} onClick={() => moderate.mutate({ action: 'approve', ids: waiting })}>{t('batchApprove')}</Button>
+                  <Button size="sm" variant="warning" disabled={busy} onClick={() => moderate.mutate({ action: 'reject', ids: waiting })}>{t('batchReject')}</Button>
+                </>}
+                <Button size="sm" variant="danger" disabled={busy} onClick={() => setConfirm({ action: 'delete', ids: checked.map(c => c.id) })}>{t('batchDelete')}</Button>
+              </div>
+            </>}
+          </div>
+          <ul className="collection-rows">
+            {items.map(c => (
+              <li key={c.id} className="collection-row comment-row" data-selected={selected.includes(c.id)}>
+                <label className="collection-check collection-row-check">
+                  <input type="checkbox" aria-label={c.content} checked={selected.includes(c.id)} disabled={busy}
+                    onChange={e => setSelected(e.target.checked ? [...selected, c.id] : selected.filter(id => id !== c.id))} />
+                </label>
+                <div className="collection-row-copy">
+                  <div className="comment-author">
+                    <strong>{c.display_name}</strong><code>@{c.username}</code>
+                    <StatusBadge status={c.status} /><time dateTime={c.created_at}>{c.created_at.slice(0, 16).replace('T', ' ')}</time>
+                  </div>
+                  <p>{c.content}</p>
+                  {c.post_title ? <a href={`/${c.post_content_type === 'page' ? 'pages' : 'posts'}/${c.post_slug}`} target="_blank" rel="noreferrer">
+                    {c.post_title} <IconExternalLink size={12} />
+                  </a> : <del>{t('deletedPost')}</del>}
+                </div>
+                <div className="collection-row-actions">
+                  {c.status !== 'approved' && <button className="collection-quiet comment-approve" disabled={busy}
+                    onClick={() => moderate.mutate({ action: 'approve', ids: [c.id] })}>{t('approveAction')}</button>}
+                  {c.status !== 'rejected' && <button className="collection-quiet comment-reject" disabled={busy}
+                    onClick={() => moderate.mutate({ action: 'reject', ids: [c.id] })}>{t('rejectAction')}</button>}
+                  <button className="collection-icon collection-danger" disabled={busy} aria-label={t('moveToTrash')}
+                    onClick={() => setConfirm({ action: 'delete', ids: [c.id] })}><IconTrash2 /></button>
+                </div>
+              </li>
+            ))}
+          </ul>
+          <Pagination page={page} pages={pages} onPageChange={changePage} />
+        </>
       )}
-
-      <ConfirmDialog
-        open={!!deleteTarget}
-        onClose={() => setDeleteTarget(null)}
-        onConfirm={() => deleteTarget && deleteMutation.mutate(deleteTarget.id)}
-        title={t('deleteCommentTitle')}
-        message={format('deleteCommentMessage', { name: deleteTarget?.display_name || '' })}
-        variant="danger"
-        confirmText={t('moveToTrashConfirm')}
-      />
-
-      <ConfirmDialog
-        open={batchDeleteOpen}
-        onClose={() => setBatchDeleteOpen(false)}
-        onConfirm={() => batchDeleteMutation.mutate([...selectedIds])}
-        title={t('batchDeleteCommentTitle')}
-        message={format('batchDeleteCommentMessage', { count: selectedIds.size })}
-        variant="danger"
-        confirmText={format('deleteCommentsConfirm', { count: selectedIds.size })}
-      />
+      <ConfirmDialog open={!!confirm} onClose={() => setConfirm(null)} onConfirm={() => confirm && moderate.mutate(confirm)}
+        title={approving ? t('batchApprove') : t('deleteCommentTitle')}
+        message={approving ? (zh ? `通过全部 ${count} 条待审核评论？包括其他分页的评论。` : `Approve all ${count} pending comments across all pages?`)
+          : format('batchDeleteCommentMessage', { count })}
+        variant={approving ? 'info' : 'danger'} confirmText={approving ? t('approveAction') : t('moveToTrashConfirm')} />
     </>
   );
 }
