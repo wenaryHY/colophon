@@ -108,6 +108,9 @@ async fn build_base_template_env(
         },
     );
 
+    env.add_filter("urlencode", |text: &str| {
+        url::form_urlencoded::byte_serialize(text.as_bytes()).collect::<String>()
+    });
     env.add_filter(
         "tojson",
         |value: Value| -> Result<String, minijinja::Error> {

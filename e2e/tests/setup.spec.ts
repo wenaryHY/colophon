@@ -980,4 +980,34 @@ test.describe.serial('Colophon Full Acceptance Flow', () => {
       expect(await page.locator('html').evaluate(el=>el.scrollWidth<=el.clientWidth)).toBe(true);
     } finally {await page.setViewportSize(original);}
   });
+
+  test('Archive filter narrows live tags and links to the complete archive', async () => {
+    const created = await page.request.post('/api/v1/admin/tags', {
+      data: {name:'Phase6 tag', slug:'phase6-tag'},
+    });
+    expect(created.ok()).toBe(true);
+    const tag = (await created.json()).data;
+    const article = await page.request.post('/api/v1/admin/posts', {
+      data: {title:'Tagged article', content_md:'Colophon', status:'published', tag_ids:[tag.id]},
+    });
+    expect(article.ok()).toBe(true);
+    await page.goto('/tags');
+    const filter = page.locator('.archive-filter');
+    const item = page.locator('.tag-item a').filter({hasText:'Phase6 tag'});
+    await expect(item).toBeVisible();
+    await filter.fill('no-results-65992');
+    await expect(item).toBeHidden();
+    await filter.clear();
+    await item.click();
+    await expect(page).toHaveURL(/phase6-tag$/);
+    await expect(page.locator('.archive-page')).toBeVisible();
+    await page.goto('/search?keyword=Colophon&page_size=1');
+    await page.locator('.pagination-next').click();
+    await expect(page).toHaveURL(/page=2&keyword=Colophon&page_size=1/);
+    const phrase = 'Colophon & "设计"';
+    const response = await page.goto('/search?keyword='+encodeURIComponent(phrase));
+    expect(response?.status()).toBe(200);
+    await expect(page.locator('.search-form input')).toHaveValue(phrase);
+    await expect(page.locator('.browse-links a[aria-current]')).toHaveAttribute('href','/search');
+  });
 });

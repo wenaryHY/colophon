@@ -64,6 +64,19 @@ where
     .await
 }
 
+// Treat the public search box as plain text. Quote each term separately
+// to retain implicit AND matching without parsing punctuation as operators.
+fn fts_terms(keyword: &str) -> String {
+    let terms = keyword
+        .split_whitespace()
+        .map(|term| format!(r#""{}""#, term.replace('"', "\"\"")))
+        .collect::<Vec<_>>();
+    if terms.is_empty() {
+        return String::from("\"\"");
+    }
+    terms.join(" ")
+}
+
 /// FTS5 trigram search with LIKE fallback (trigram tokenizer handles CJK better than unicode61).
 /// Returns `PublicPostSummary` items matching the keyword, optionally filtered by category/tag.
 pub async fn search_posts<'e, E>(
@@ -78,7 +91,7 @@ where
     E: sqlx::Executor<'e, Database = sqlx::Sqlite> + Copy,
 {
     // First: try FTS5 trigram
-    let fts_keyword = keyword.to_string();
+    let fts_keyword = fts_terms(keyword);
     let fts_results = sqlx::query_as!(
         PublicPostSummary,
         r#"
@@ -174,7 +187,7 @@ where
     E: sqlx::Executor<'e, Database = sqlx::Sqlite> + Copy,
 {
     // First: try FTS5 trigram count
-    let fts_keyword = keyword.to_string();
+    let fts_keyword = fts_terms(keyword);
     let fts_count: i64 = sqlx::query_scalar(
         "SELECT COUNT(*)
          FROM posts p

@@ -28,79 +28,7 @@ document.documentElement.setAttribute('data-theme','dark');})();
 <script nonce="{{ csp_nonce }}" type="application/ld+json">{{ json_ld | safe }}</script>
 <link rel="stylesheet" href="{{ theme_assets_url('css/theme.css') }}">
 <link rel="stylesheet" href="{{ theme_assets_url('css/archive.css') }}">
-<style nonce="{{ csp_nonce }}">
-/* ===== 分类列表页特有样式 ===== */
-.category-grid {
-  display: grid;
-  grid-template-columns: 1fr;
-  gap: 1rem;
-}
-@media (min-width: 640px) {
-  .category-grid {
-    grid-template-columns: repeat(2, 1fr);
-  }
-}
 
-.category-card {
-  display: block;
-  padding: 1.5rem;
-  background: var(--card);
-  border-radius: 12px;
-  border: 1px solid var(--border);
-  text-decoration: none;
-  transition: all 0.2s ease;
-}
-.category-card:hover {
-  border-color: var(--accent);
-  transform: translateY(-2px);
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
-}
-
-.category-card__head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: 0.625rem;
-}
-
-.category-card__name {
-  font-size: 1.125rem;
-  font-weight: 600;
-  color: var(--text);
-  font-family: 'Noto Sans SC', serif;
-  letter-spacing: -0.005em;
-  margin: 0;
-}
-.category-card:hover .category-card__name {
-  color: var(--accent);
-}
-
-.category-card__count {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 1.5rem;
-  height: 1.5rem;
-  padding: 0 0.5rem;
-  border-radius: 999px;
-  background: var(--accent-light);
-  color: var(--accent);
-  font-size: 0.75rem;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-}
-
-.category-card__description {
-  font-size: 0.875rem;
-  color: var(--muted);
-  line-height: 1.6;
-  margin: 0;
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-}
-</style>
 {{ plugin_head|safe }}
 </head>
 <body>
@@ -122,6 +50,19 @@ document.documentElement.setAttribute('data-theme','dark');})();
       </h1>
       <p class="archive-meta">共 {{ categories | length }} 个分类</p>
     </header>
+    {% set filter_label = '筛选分类' if current_lang == 'zh' else 'Filter categories' %}
+    <div class="archive-top">
+      <nav class="browse-links">
+        <a href="/categories">{{ '分类' if current_lang == 'zh' else 'Categories' }}</a>
+        <a href="/tags">{{ '标签' if current_lang == 'zh' else 'Tags' }}</a>
+        <a href="/search">{{ '搜索' if current_lang == 'zh' else 'Search' }}</a>
+      </nav>
+      {% if filter_label is defined %}
+      <input class="archive-filter" type="search" aria-label="{{ filter_label }}" placeholder="{{ filter_label }}">
+      {% endif %}
+    </div>
+    <script defer nonce="{{ csp_nonce }}" src="{{ theme_assets_url('js/archive.js') }}"></script>
+
 
     {% if categories and categories | length > 0 %}
     <div class="category-grid">
@@ -149,8 +90,8 @@ document.documentElement.setAttribute('data-theme','dark');})();
     {% endif %}
   </main>
 
-  {% include "_footer.html" %}
 </div>
+{% include "_footer.html" %}
 
 <script nonce="{{ csp_nonce }}" src="{{ theme_assets_url('js/theme.js') }}"></script>
 {{ plugin_body|safe }}

@@ -42,6 +42,19 @@ document.documentElement.setAttribute('data-theme','dark');})();
       <p class="archive-meta">共 {{ total }} 篇文章</p>
     </header>
 
+    <div class="archive-top">
+      <nav class="browse-links">
+        <a href="/categories">{{ '分类' if current_lang == 'zh' else 'Categories' }}</a>
+        <a href="/tags">{{ '标签' if current_lang == 'zh' else 'Tags' }}</a>
+        <a href="/search">{{ '搜索' if current_lang == 'zh' else 'Search' }}</a>
+      </nav>
+      {% if filter_label is defined %}
+      <input class="archive-filter" type="search" aria-label="{{ filter_label }}" placeholder="{{ filter_label }}">
+      {% endif %}
+    </div>
+    <script defer nonce="{{ csp_nonce }}" src="{{ theme_assets_url('js/archive.js') }}"></script>
+
+
     {% if posts %}
       <ul class="post-list">
         {% for post in posts %}
@@ -83,8 +96,8 @@ document.documentElement.setAttribute('data-theme','dark');})();
     {% endif %}
   </main>
 
-  {% include "_footer.html" %}
 </div>
+{% include "_footer.html" %}
 
 <script nonce="{{ csp_nonce }}" src="{{ theme_assets_url('js/theme.js') }}"></script>
 {{ plugin_body|safe }}

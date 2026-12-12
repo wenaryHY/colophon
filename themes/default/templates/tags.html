@@ -49,6 +49,19 @@ document.documentElement.setAttribute('data-theme','dark');})();
       </h1>
       <p class="archive-meta">共 {{ tags | length }} 个标签</p>
     </header>
+    {% set filter_label = '筛选标签' if current_lang == 'zh' else 'Filter tags' %}
+    <div class="archive-top">
+      <nav class="browse-links">
+        <a href="/categories">{{ '分类' if current_lang == 'zh' else 'Categories' }}</a>
+        <a href="/tags">{{ '标签' if current_lang == 'zh' else 'Tags' }}</a>
+        <a href="/search">{{ '搜索' if current_lang == 'zh' else 'Search' }}</a>
+      </nav>
+      {% if filter_label is defined %}
+      <input class="archive-filter" type="search" aria-label="{{ filter_label }}" placeholder="{{ filter_label }}">
+      {% endif %}
+    </div>
+    <script defer nonce="{{ csp_nonce }}" src="{{ theme_assets_url('js/archive.js') }}"></script>
+
 
     {% if tags and tags | length > 0 %}
     <ul class="tag-list">
@@ -73,8 +86,8 @@ document.documentElement.setAttribute('data-theme','dark');})();
     {% endif %}
   </main>
 
-  {% include "_footer.html" %}
 </div>
+{% include "_footer.html" %}
 
 <script nonce="{{ csp_nonce }}" src="{{ theme_assets_url('js/theme.js') }}"></script>
 {{ plugin_body|safe }}
