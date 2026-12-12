@@ -52,6 +52,7 @@ export default function Posts() {
   const { t, format, lang } = useI18n();
   const toast = useToast();
   const [params, setParams] = useSearchParams();
+  const categoryId = params.get('category_id') ?? '';
   const statusParam = params.get('status');
   const status = statusParam === 'published' || statusParam === 'draft' ? statusParam : '';
   const [page, setPage] = useState(1);
@@ -67,6 +68,14 @@ export default function Posts() {
   // 批量操作状态
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [batchDeleteTarget, setBatchDeleteTarget] = useState(false);
+
+  function filterBy(key: 'category_id' | 'status', value: string) {
+    const next = new URLSearchParams(params);
+    if (value) next.set(key, value);
+    else next.delete(key);
+    setParams(next);
+    changePage(1);
+  }
 
   function changePage(next: number) {
     setPage(next);
@@ -85,10 +94,11 @@ export default function Posts() {
 
   // 获取文章列表
   const { data: postsPayload, isLoading, refetch: refetchPosts } = useQuery({
-    queryKey: ['posts', { page, contentTypeTab, search, status }],
+    queryKey: ['posts', { page, contentTypeTab, search, status, categoryId }],
     queryFn: () => {
       const params = new URLSearchParams({ page: String(page), page_size: '10', content_type: contentTypeTab });
       if (search) params.set('keyword', search);
+      if (categoryId) params.set('category_id', categoryId);
       if (status) params.set('status', status);
       return apiData<PaginatedResponse<AdminPost>>(`${API_PREFIX}/admin/posts?${params.toString()}`);
     },
@@ -96,7 +106,7 @@ export default function Posts() {
 
   // 获取分类与站点地址
   const { data: metaData, refetch: refetchMeta } = useQuery({
-    queryKey: ['posts-meta'],
+    queryKey: ['posts-meta'], staleTime: 0,
     queryFn: async () => {
       const [categoryData, settingData] = await Promise.all([
         apiData<Category[]>(`${API_PREFIX}/categories`),
@@ -123,6 +133,36 @@ export default function Posts() {
   const siteUrl = metaData?.siteUrl ?? '';
 
   const invalidatePosts = () => getQueryClient().invalidateQueries({ queryKey: ['posts'] });
+
+  const [confirmPublish, setConfirmPublish] = useState(false);
+  const publish = useMutation({
+    mutationFn: async (ids: string[]) => {
+      // Use the editor's save pipeline (revisions, plugins and Webhooks).
+      // Serialize writes to SQLite and avoid a burst of publish events.
+      const failed: string[] = [];
+      for (const id of ids) {
+        try {
+          await apiData(`${API_PREFIX}/admin/posts/${id}`, {
+            method: 'PATCH', body: JSON.stringify({ status: 'published' }),
+          });
+        } catch {
+          failed.push(id);
+        }
+      }
+      return failed;
+    },
+    onSuccess: async (failed, ids) => {
+      const done = ids.length - failed.length;
+      const message = lang === 'zh'
+        ? `已发布 ${done} 篇${failed.length ? `，${failed.length} 篇未确认，请检查后重试` : ''}`
+        : `${done} published${failed.length ? `, ${failed.length} unconfirmed. Check before retrying.` : ''}`;
+      toast(message, failed.length ? 'error' : 'success');
+      setSelectedIds(current => new Set([...current].filter(id => failed.includes(id))));
+      if (status === 'draft' && page > 1 && done === posts.length) changePage(page - 1);
+      await Promise.all([invalidatePosts(), ...['post', 'dashboard-posts'].map(key =>
+        getQueryClient().invalidateQueries({ queryKey: [key] }))]);
+    },
+  });
 
   const deleteMutation = useMutation({
     mutationFn: (id: string) => apiData(`${API_PREFIX}/admin/posts/${id}`, { method: 'DELETE' }),
@@ -179,6 +219,8 @@ export default function Posts() {
   }
 
   const visibleSelection = posts.filter(post => selectedIds.has(post.id)).map(post => post.id);
+  const draftIds = posts.filter(post => post.status === 'draft' && selectedIds.has(post.id)).map(post => post.id);
+  const publishLabel = lang === 'zh' ? '批量发布' : 'Publish drafts';
   const selectionCount = visibleSelection.length;
   const searchLabel = lang === 'zh' ? '搜索内容' : 'Search content';
 
@@ -203,17 +245,14 @@ export default function Posts() {
               onClick={() => { setContentTypeTab(type); changePage(1); }}>{t(type === 'post' ? 'postTab' : 'pageTab')}</button>
           ))}
         </div>
+        <select className="collection-filter-select" value={categoryId}
+          aria-label={lang === 'zh' ? '按分类筛选' : 'Filter by category'}
+          onChange={event => filterBy('category_id', event.target.value)}>
+          <option value="">{lang === 'zh' ? '全部分类' : 'All categories'}</option>
+          {categories.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
+        </select>
         <select className="collection-filter-select" aria-label={t('statusLabel')} value={status}
-          onChange={event => {
-            const value = event.target.value;
-            setParams(previous => {
-              const next = new URLSearchParams(previous);
-              if (value) next.set('status', value);
-              else next.delete('status');
-              return next;
-            });
-            changePage(1);
-          }}>
+          onChange={event => filterBy('status', event.target.value)}>
           <option value="">{lang === 'zh' ? '全部状态' : 'All statuses'}</option>
           <option value="published">{t('publishedOption')}</option>
           <option value="draft">{t('draftOption')}</option>
@@ -224,10 +263,11 @@ export default function Posts() {
       </div>
       <SlotRenderer target="post_list.action_bar" />
       {isLoading ? <PostsSkeleton /> : posts.length === 0 ? (
-        search || status ? <p className="collection-empty" role="status">{lang === 'zh' ? '没有匹配的内容' : 'No matching content'}</p> : <PostEmptyState t={t} />
+        search || status || categoryId ? <p className="collection-empty" role="status">{lang === 'zh' ? '没有匹配的内容' : 'No matching content'}</p> : <PostEmptyState t={t} />
       ) : (
         <>
-          <CollectionBar count={selectionCount} total={posts.length} busy={batchDeleteMutation.isPending}
+          <CollectionBar count={selectionCount} total={posts.length} busy={batchDeleteMutation.isPending || publish.isPending}
+            publish={draftIds.length ? { pending: publish.isPending, label: publishLabel, onClick: () => setConfirmPublish(true) } : undefined}
             onToggleAll={toggleSelectAll} onClear={() => setSelectedIds(new Set())} onDelete={() => setBatchDeleteTarget(true)} />
           <ul className="collection-rows">
             {posts.map(post => {
@@ -237,7 +277,7 @@ export default function Posts() {
               return (
                 <li className="collection-row" key={post.id} data-selected={selectedIds.has(post.id)}>
                   <label className="collection-check collection-row-check">
-                    <input type="checkbox" aria-label={post.title} checked={selectedIds.has(post.id)} onChange={() => toggleSelect(post.id)} />
+                    <input type="checkbox" aria-label={post.title} disabled={publish.isPending} checked={selectedIds.has(post.id)} onChange={() => toggleSelect(post.id)} />
                   </label>
                   <div className="collection-row-copy">
                     <h2><button type="button" className="collection-title" onClick={edit}>{post.title}</button></h2>
@@ -253,7 +293,7 @@ export default function Posts() {
                     <button className="collection-quiet" type="button" onClick={edit}>{t('editPost')}</button>
                     <a className="collection-icon" aria-label={t('viewOnHomepage')}
                       href={buildPublicUrl(siteUrl, post.slug, post.content_type)} target="_blank" rel="noopener noreferrer"><IconEye /></a>
-                    <button className="collection-icon collection-danger" type="button" aria-label={t('deletePost')}
+                    <button disabled={publish.isPending} className="collection-icon collection-danger" type="button" aria-label={t('deletePost')}
                       onClick={() => setDeleteTarget({ id: post.id, title: post.title })}><IconTrash2 /></button>
                   </div>
                 </li>
@@ -266,6 +306,13 @@ export default function Posts() {
           </div>
         </>
       )}
+
+      <ConfirmDialog open={confirmPublish && draftIds.length > 0} variant="info"
+        title={publishLabel} confirmText={lang === 'zh' ? '确认发布' : 'Publish'}
+        message={lang === 'zh'
+          ? `立即发布选中的 ${draftIds.length} 篇草稿？其他状态的内容将保持不变。`
+          : `Publish ${draftIds.length} selected drafts now? Other statuses will be left unchanged.`}
+        onClose={() => setConfirmPublish(false)} onConfirm={() => publish.mutate(draftIds)} />
 
       {/* 单个删除确认 */}
       <ConfirmDialog

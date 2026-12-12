@@ -92,6 +92,18 @@ fn admin_post_routes() -> Router<Arc<AppState>> {
             get(modules::theme::handler::active_theme),
         )
         .route(
+            "/api/v1/admin/insights/overview",
+            get(modules::post::insights::overview),
+        )
+        .route(
+            "/api/v1/admin/insights/counts",
+            get(modules::post::insights::counts),
+        )
+        .route(
+            "/api/v1/admin/insights/runtime",
+            get(modules::post::insights::runtime),
+        )
+        .route(
             "/api/v1/admin/posts",
             get(modules::post::handler::list_admin_posts).post(modules::post::handler::create_post),
         )

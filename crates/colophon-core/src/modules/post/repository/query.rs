@@ -465,6 +465,7 @@ pub async fn list_admin_posts<'e, E>(
     status: Option<PostStatus>,
     keyword: Option<&str>,
     content_type: Option<ContentType>,
+    category_id: Option<&str>,
     limit: i64,
     offset: i64,
 ) -> Result<Vec<AdminPost>, sqlx::Error>
@@ -474,6 +475,9 @@ where
     let mut builder =
         sqlx::QueryBuilder::<sqlx::Sqlite>::new("SELECT * FROM posts WHERE deleted_at IS NULL");
 
+    if let Some(id) = category_id {
+        builder.push(" AND category_id = ").push_bind(id);
+    }
     if let Some(s) = status {
         builder.push(" AND status = ").push_bind(s);
     }
@@ -492,7 +496,7 @@ where
         builder.push(" AND content_type = ").push_bind(ct);
     }
 
-    builder.push(" ORDER BY pinned DESC, published_at DESC, created_at DESC");
+    builder.push(" ORDER BY pinned DESC, published_at DESC, created_at DESC, id DESC");
     builder.push(" LIMIT ").push_bind(limit);
     builder.push(" OFFSET ").push_bind(offset);
 
@@ -508,6 +512,7 @@ pub async fn count_admin_posts<'e, E>(
     status: Option<PostStatus>,
     keyword: Option<&str>,
     content_type: Option<ContentType>,
+    category_id: Option<&str>,
 ) -> Result<i64, sqlx::Error>
 where
     E: sqlx::Executor<'e, Database = sqlx::Sqlite>,
@@ -516,6 +521,9 @@ where
         "SELECT COUNT(*) FROM posts WHERE deleted_at IS NULL",
     );
 
+    if let Some(id) = category_id {
+        builder.push(" AND category_id = ").push_bind(id);
+    }
     if let Some(s) = status {
         builder.push(" AND status = ").push_bind(s);
     }

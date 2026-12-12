@@ -4,7 +4,10 @@ import { Link, useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { apiData, API_PREFIX, getQueryClient } from '../lib/api';
 import { esc } from '../lib/utils';
-import type { AdminPost, Category, Comment, PaginatedResponse } from '../types';
+import type { components } from '../api/schema';
+import { RuntimeStatus } from '../components/RuntimeStatus';
+import { usePostCounts } from '../hooks/usePostCounts';
+import type { Category, Comment, PaginatedResponse } from '../types';
 import { Button } from '../components/Button';
 import { StatusBadge } from '../components/StatusBadge';
 import { PostsSkeleton } from '../components/Skeleton';
@@ -20,60 +23,29 @@ function formatDate(dateStr: string | null | undefined): string {
   return dateStr?.slice(0, 10) || '—';
 }
 
-interface DayBucket {
-  label: string;
-  count: number;
+function buildTrendBuckets(overview: components['schemas']['PostOverview'], days: number) {
+  const today = Date.parse(overview.today);
+  return Array.from({ length: days }, (_, index) => {
+    const label = new Date(today - (days - index - 1) * 86400000).toISOString().slice(0, 10);
+    return { label, count: overview.trend[label] ?? 0 };
+  });
 }
 
-/** 计算最近 N 天的发布趋势（按 published_at 聚合，真实数据） */
-function buildTrendBuckets(posts: AdminPost[], days = 7): DayBucket[] {
-  const buckets: DayBucket[] = [];
-  const today = new Date();
-  for (let i = days - 1; i >= 0; i--) {
-    const d = new Date(today);
-    d.setDate(today.getDate() - i);
-    const key = d.toISOString().slice(0, 10);
-    buckets.push({ label: key, count: 0 });
-  }
-  const indexByDate = new Map(buckets.map((b, idx) => [b.label, idx]));
-  for (const p of posts) {
-    if (p.status !== 'published' || !p.published_at) continue;
-    const idx = indexByDate.get(p.published_at.slice(0, 10));
-    if (idx !== undefined) buckets[idx].count += 1;
-  }
-  return buckets;
-}
-
-/** 分类分布：按文章数量从高到低 */
-function buildCategoryDistribution(posts: AdminPost[], categories: Category[]) {
-  const counts = new Map<string, number>();
-  for (const p of posts) {
-    if (p.category_id) counts.set(p.category_id, (counts.get(p.category_id) ?? 0) + 1);
-  }
-  return categories
-    .map((c) => ({ name: c.name, count: counts.get(c.id) ?? 0 }))
-    .filter((c) => c.count > 0)
-    .sort((a, b) => b.count - a.count);
-}
-
-/* ═════════════ 主组件 ═════════════ */
 export default function Dashboard() {
   const { t, lang } = useI18n();
   const navigate = useNavigate();
   const [days, setDays] = useState<7 | 30 | 90>(7);
 
-  // 文章数据（用于统计 + 趋势 + 分类分布 + 最近文章）
-  const { data: postsPayload, isLoading } = useQuery({
+  const { data: overview, isLoading, refetch } = useQuery({
     queryKey: ['dashboard-posts'],
-    queryFn: () =>
-      apiData<PaginatedResponse<AdminPost>>(
-        `${API_PREFIX}/admin/posts?page=1&page_size=100&content_type=post`
-      ),
+    queryFn: () => apiData<components['schemas']['PostOverview']>('/admin/insights/overview'),
+    staleTime: 0,
   });
+  const { data: counts, isError: countsFailed } = usePostCounts('category');
 
   // 评论数据（用于最近动态）
   const { data: commentsPayload } = useQuery({
-    queryKey: ['dashboard-comments'],
+    queryKey: ['dashboard-comments'], staleTime: 0,
     queryFn: () =>
       apiData<PaginatedResponse<Comment>>(
         `${API_PREFIX}/admin/comments?page=1&page_size=6`
@@ -82,12 +54,13 @@ export default function Dashboard() {
 
   // 分类数据
   const { data: categories } = useQuery({
-    queryKey: ['dashboard-categories'],
+    queryKey: ['dashboard-categories'], staleTime: 0,
     queryFn: () => apiData<Category[]>(`${API_PREFIX}/categories`),
   });
 
   useEffect(() => {
     const handler = () => {
+      getQueryClient().invalidateQueries({ queryKey: ['post-counts'] });
       getQueryClient().invalidateQueries({ queryKey: ['dashboard-posts'] });
       getQueryClient().invalidateQueries({ queryKey: ['dashboard-comments'] });
       getQueryClient().invalidateQueries({ queryKey: ['dashboard-categories'] });
@@ -96,42 +69,21 @@ export default function Dashboard() {
     return () => window.removeEventListener('colophon:ws_reconnected', handler);
   }, []);
 
-  const posts = useMemo(() => postsPayload?.items ?? [], [postsPayload]);
-  const commentsTotal = commentsPayload?.pagination.total ?? 0;
-  const catList = useMemo(() => categories ?? [], [categories]);
-
-  const publishedCount = useMemo(
-    () => posts.filter((p) => p.status === 'published').length,
-    [posts]
-  );
-  const draftCount = useMemo(
-    () => posts.filter((p) => p.status === 'draft').length,
-    [posts]
-  );
-  // 活跃文章总数（排除需在回收站处理的已删除/回收项）
-  const total = publishedCount + draftCount;
-
-  const trend = useMemo(() => buildTrendBuckets(posts, days), [days, posts]);
-  const maxTrend = useMemo(() => Math.max(1, ...trend.map((b) => b.count)), [trend]);
-  const distribution = useMemo(
-    () => buildCategoryDistribution(posts, catList),
-    [posts, catList]
-  );
-  const maxDist = useMemo(() => Math.max(1, ...distribution.map((c) => c.count)), [distribution]);
-
-  const recentPosts = useMemo(
-    () =>
-      [...posts]
-        .filter((p) => p.status === 'published')
-        .sort((a, b) => (b.published_at ?? '').localeCompare(a.published_at ?? ''))
-        .slice(0, 5),
-    [posts]
-  );
-
-  const latestDraft = posts.find(post => post.status === 'draft');
+  const distribution = useMemo(() => (categories ?? [])
+    .map(c => ({ id: c.id, name: c.name, count: counts?.[c.id] ?? 0 }))
+    .filter(c => c.count > 0)
+    .sort((a, b) => b.count - a.count), [categories, counts]);
+  const maxDist = distribution[0]?.count ?? 1;
+  if (isLoading) return <PostsSkeleton />;
+  if (!overview) return <><RuntimeStatus /><div role="alert">
+    {lang === 'zh' ? '无法获取文章统计' : 'Unable to load article statistics'}
+    <Button onClick={() => void refetch()}>{lang === 'zh' ? '重试' : 'Retry'}</Button>
+  </div></>;
+  const trend = buildTrendBuckets(overview, days);
+  const maxTrend = Math.max(1, ...trend.map(b => b.count));
+  const { recent: recentPosts, draft: latestDraft } = overview;
+  const commentsTotal = commentsPayload?.pagination.total;
   const recentComments = commentsPayload?.items ?? [];
-
-  if (isLoading && posts.length === 0) return <PostsSkeleton />;
 
   return (
     <>
@@ -163,24 +115,20 @@ export default function Dashboard() {
         </div>
       </section>
 
-      {/* 统计卡片 */}
+      <RuntimeStatus />
       <div className="stats-grid">
         {[
-          { label: t('statPosts'), value: postsPayload?.pagination.total ?? total, icon: IconFileText, path: '/posts' },
-          { label: t('statPublished'), value: publishedCount, icon: IconCheckCircle, path: '/posts?status=published' },
-          { label: t('statDrafts'), value: draftCount, icon: IconEdit, path: '/posts?status=draft' },
+          { label: t('statPosts'), value: overview.total, icon: IconFileText, path: '/posts' },
+          { label: t('statPublished'), value: overview.published, icon: IconCheckCircle, path: '/posts?status=published' },
+          { label: t('statDrafts'), value: overview.drafts, icon: IconEdit, path: '/posts?status=draft' },
           { label: t('statComments'), value: commentsTotal, icon: IconMessageSquare, path: '/comments' },
         ].map(item => (
           <Link key={item.path} to={item.path} className="stat-card">
             <div className="dashboard-stat-label"><span>{item.label}</span><item.icon size={15} /></div>
-            <div className="stat-number">{item.value.toLocaleString(lang)}</div>
+            <div className="stat-number">{item.value?.toLocaleString(lang) ?? '—'}</div>
           </Link>
         ))}
       </div>
-      {(postsPayload?.pagination.total ?? 0) > posts.length && (
-        <p className="dashboard-data-note">{lang === 'zh' ? '发布状态、趋势与分类分布基于最近 100 篇文章。' : 'Status counts, trends and categories use the latest 100 posts.'}</p>
-      )}
-
       {/* 图表区：发布趋势 + 分类分布 */}
       <div className="charts-row">
         <div className="chart-card">
@@ -214,12 +162,12 @@ export default function Dashboard() {
           </div>
           {distribution.length === 0 ? (
             <div style={{ padding: '32px 0', textAlign: 'center' }}>
-              <span className="text-muted text-sm">{t('noCategories')}</span>
+              <span className="text-muted text-sm">{countsFailed ? (lang === 'zh' ? '分类统计获取失败' : 'Counts unavailable') : t('noCategories')}</span>
             </div>
           ) : (
             <div className="cat-list">
               {distribution.map((c, idx) => (
-                <div className="cat-row" key={c.name}>
+                <div className="cat-row" key={c.id}>
                   <div className="cat-row-top">
                     <span className="cat-name">{esc(c.name)}</span>
                     <span className="cat-pct">{c.count}</span>
@@ -274,7 +222,7 @@ export default function Dashboard() {
                         {esc(post.title)}
                       </button>
                     </td>
-                    <td><StatusBadge status={post.status} /></td>
+                    <td><StatusBadge status="published" /></td>
                     <td className="col-views">{formatDate(post.published_at)}</td>
                   </tr>
                 )) : (

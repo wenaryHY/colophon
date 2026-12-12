@@ -1,3 +1,4 @@
+import { usePostCounts } from '../hooks/usePostCounts';
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQuery, useMutation } from '@tanstack/react-query';
@@ -17,6 +18,7 @@ import { useToast } from '../contexts/ToastContext';
 import { useI18n } from '../i18n';
 
 export default function Categories() {
+  const { data: counts } = usePostCounts('category');
   const toast = useToast();
   const { t, format, lang } = useI18n();
   const [editorOpen, setEditorOpen] = useState(false);
@@ -162,6 +164,7 @@ export default function Categories() {
               </label>
               <div className="collection-row-copy">
                 <h2>{item.name}</h2>
+                <span className="taxonomy-total">{counts ? format('postsCount', { count: counts[item.id] ?? 0 }) : '—'}</span>
                 <code>/categories/{item.slug}</code>
                 {item.description && <p className="collection-description">{item.description}</p>}
               </div>

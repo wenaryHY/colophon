@@ -142,14 +142,18 @@ fn push_metric(out: &mut String, name: &str, kind: &str, help: &str) {
 }
 
 async fn resident_memory_bytes() -> u64 {
+    process_sample().await.map_or(0, |(rss, _)| rss)
+}
+
+pub(crate) async fn process_sample() -> Option<(u64, u64)> {
     tokio::task::spawn_blocking(|| {
         let mut system = System::new();
         let pid = sysinfo::Pid::from_u32(std::process::id());
         system.refresh_processes(sysinfo::ProcessesToUpdate::Some(&[pid]), true);
-        system.process(pid).map_or(0, sysinfo::Process::memory)
+        system.process(pid).map(|p| (p.memory(), p.run_time()))
     })
     .await
-    .unwrap_or(0)
+    .unwrap_or_default()
 }
 
 async fn database_size_bytes(state: &AppState) -> u64 {

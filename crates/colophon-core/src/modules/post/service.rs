@@ -226,6 +226,7 @@ pub async fn list_admin_posts(
         query.status,
         query.keyword.as_deref(),
         query.content_type,
+        query.category_id.as_deref(),
         page_size,
         offset,
     )
@@ -235,6 +236,7 @@ pub async fn list_admin_posts(
         query.status,
         query.keyword.as_deref(),
         query.content_type,
+        query.category_id.as_deref(),
     )
     .await?;
 
