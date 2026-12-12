@@ -841,4 +841,22 @@ test.describe.serial('Colophon Full Acceptance Flow', () => {
       expect(await page.locator('.studio-main').evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
     } finally {await page.setViewportSize(original);}
   });
+
+  test('Mobile backup history downloads a real archive and cancels merge restore', async () => {
+    const original = page.viewportSize()!;
+    try {
+      await page.setViewportSize({width:360,height:800});
+      await page.goto('/admin/backups');
+      const row = page.locator('article').filter({hasText:'completed'}).first();
+      await row.getByRole('button',{name:'合并恢复'}).click();
+      await expect(page.getByRole('dialog')).toBeVisible();
+      await page.keyboard.press('Escape');
+      const download = page.waitForEvent('download');
+      await row.getByRole('button',{name:'下载'}).click();
+      const archive = await download;
+      expect(archive.suggestedFilename()).toMatch(/\.zip$/);
+      expect(await archive.failure()).toBeNull();
+      expect(await page.locator('.studio-main').evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+    } finally {await page.setViewportSize(original);}
+  });
 });
