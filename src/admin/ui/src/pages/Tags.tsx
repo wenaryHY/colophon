@@ -2,50 +2,24 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQuery, useMutation } from '@tanstack/react-query';
 import { apiData, API_PREFIX, getQueryClient } from '../lib/api';
-import { esc } from '../lib/utils';
 import type { Tag } from '../types';
 import { PageHeader } from '../components/PageHeader';
-import { Card } from '../components/Card';
+import { CollectionBar } from '../components/CollectionBar';
 import { Button } from '../components/Button';
 import { Modal } from '../components/Modal';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { Input } from '../components/Input';
 import { EmptyState } from '../components/EmptyState';
 import { Skeleton } from '../components/Skeleton';
-import { IconTag, IconPlus, IconPencil, IconTrash2, IconCheck } from '../components/Icons';
+import { IconTag, IconPlus, IconPencil, IconTrash2, IconSearch } from '../components/Icons';
 import { useToast } from '../contexts/ToastContext';
 import { useI18n } from '../i18n';
 
-/* ═════════════ MD3 样式常量 ═════════════ */
-const tagCardBase: React.CSSProperties = {
-  display: 'inline-flex',
-  alignItems: 'center',
-  gap: '8px',
-  padding: '8px 14px',
-  borderRadius: 'var(--radius-full)',
-  fontSize: '13px',
-  fontWeight: 600,
-  background: 'var(--md-surface-container)',
-  transition: 'all 0.16s ease',
-  cursor: 'default',
-};
-
-const iconBtn: React.CSSProperties = {
-  display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
-  width: '28px', height: '28px',
-  borderRadius: 'var(--radius-full)',
-  border: 'none',
-  cursor: 'pointer',
-  transition: 'all 0.15s ease',
-  flexShrink: 0,
-  background: 'var(--md-surface-container-low)',
-};
-
-/* ═════════════ 主组件 ═════════════ */
 export default function Tags() {
   const toast = useToast();
-  const { t, format } = useI18n();
+  const { t, format, lang } = useI18n();
   const navigate = useNavigate();
+  const [filter, setFilter] = useState('');
 
   const { data: items = [], isLoading } = useQuery({
     queryKey: ['tags'],
@@ -119,6 +93,7 @@ export default function Tags() {
       getQueryClient().invalidateQueries({ queryKey: ['tags'] });
     },
     onError: (error) => {
+      void getQueryClient().invalidateQueries({ queryKey: ['tags'] });
       toast(error instanceof Error ? error.message : t('batchDeleteFailed'), 'error');
       setBatchDeleteOpen(false);
     },
@@ -171,12 +146,12 @@ export default function Tags() {
     });
   }
 
+  const matching = items.filter(item => `${item.name} ${item.slug}`.toLocaleLowerCase().includes(filter.trim().toLocaleLowerCase()));
+  const selection = matching.filter(item => selectedIds.has(item.id)).map(item => item.id);
+  const searchLabel = lang === 'zh' ? '搜索标签' : 'Search tags';
+
   function toggleSelectAll() {
-    if (selectedIds.size === items.length) {
-      setSelectedIds(new Set());
-    } else {
-      setSelectedIds(new Set(items.map(t => t.id)));
-    }
+    setSelectedIds(selection.length === matching.length ? new Set() : new Set(matching.map(item => item.id)));
   }
 
   return (
@@ -184,178 +159,45 @@ export default function Tags() {
       <PageHeader
         title={t('tagsTitle')}
         subtitle={format('tagsCount', { count: items.length })}
-        actions={
-          <div style={{ display: 'flex', gap: '8px' }}>
-            {selectedIds.size > 0 && (
-              <Button variant="danger" onClick={() => setBatchDeleteOpen(true)}>
-                <IconTrash2 size={14} /> {format('batchDeleteTags', { count: selectedIds.size })}
-              </Button>
-            )}
-            <Button onClick={openCreate}><IconPlus size={14} /> {t('newTag')}</Button>
-          </div>
-        }
+        actions={<Button onClick={openCreate}><IconPlus size={16} /> {t('newTag')}</Button>}
       />
-
-      <div style={{ display: 'flex', gap: '8px', marginBottom: '20px', background: 'var(--md-surface-container)', borderRadius: 'var(--radius-full)', padding: '4px' }}>
-        <button
-          style={{
-            padding: '8px 18px', fontSize: '13px', fontWeight: 600, color: 'var(--md-on-primary-container)',
-            background: 'var(--md-primary-container)', border: 'none', cursor: 'pointer',
-            borderRadius: 'var(--radius-full)', transition: 'all 0.2s ease',
-          }}
-        >
-          {t('activeTags')}
-        </button>
-        <button
-          onClick={() => navigate('/trash?tab=tag')}
-          style={{
-            padding: '8px 18px', fontSize: '13px', fontWeight: 600, color: 'var(--md-on-surface-variant)',
-            background: 'transparent', border: 'none', cursor: 'pointer',
-            borderRadius: 'var(--radius-full)', transition: 'all 0.2s ease',
-          }}
-          onMouseEnter={e => { e.currentTarget.style.background = 'var(--md-surface-container-high)'; e.currentTarget.style.color = 'var(--md-on-surface)'; }}
-          onMouseLeave={e => { e.currentTarget.style.background = 'transparent'; e.currentTarget.style.color = 'var(--md-on-surface-variant)'; }}
-        >
-          {t('deletedItems')}
+      <div className="collection-filters">
+        <label className="collection-search">
+          <IconSearch aria-hidden="true" />
+          <input type="search" aria-label={searchLabel} placeholder={searchLabel} value={filter}
+            onChange={event => { setFilter(event.target.value); setSelectedIds(new Set()); }} />
+        </label>
+        <button type="button" className="collection-quiet" onClick={() => navigate('/trash?tab=tag')}>
+          <IconTrash2 size={16} /> {t('deletedItems')}
         </button>
       </div>
-
-      <Card>
-        <div style={{ padding: '22px' }}>
-          {/* 全选行 */}
-          {!isLoading && items.length > 0 && (
-            <div style={{
-              display: 'flex', alignItems: 'center', gap: '12px',
-              marginBottom: '16px', paddingBottom: '16px',
-            }}>
-              <button
-                onClick={toggleSelectAll}
-                style={{
-                  width: '18px', height: '18px',
-                  borderRadius: '4px',
-                  border: `1.5px solid ${selectedIds.size === items.length ? 'var(--md-primary)' : 'var(--md-outline)'}`,
-                  background: selectedIds.size === items.length ? 'var(--md-primary)' : 'transparent',
-                  cursor: 'pointer',
-                  display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
-                  transition: 'all 0.15s ease',
-                  flexShrink: 0,
-                }}
-              >
-                {selectedIds.size === items.length && <IconCheck size={12} color="var(--primary-foreground)" />}
-              </button>
-              <span style={{ fontSize: '12px', color: 'var(--md-outline)' }}>
-                {selectedIds.size > 0 ? format('selectedCount', { count: selectedIds.size }) : t('selectAll')}
-              </span>
-            </div>
-          )}
-
-          {isLoading ? (
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '10px' }}>
-              {[...Array(6)].map((_, i) => (
-                <Skeleton key={i} width={100} height={36} className="rounded-lg" />
-              ))}
-            </div>
-          ) : items.length > 0 ? (
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '10px' }}>
-              {items.map((tag) => {
-                const isSelected = selectedIds.has(tag.id);
-                return (
-                  <div
-                    key={tag.id}
-                    style={{
-                      ...tagCardBase,
-                      background: isSelected ? 'var(--md-primary-container)' : 'var(--md-surface-container)',
-                    }}
-                    onMouseEnter={(e: React.MouseEvent<HTMLDivElement>) => {
-                      if (!isSelected) {
-                        e.currentTarget.style.background = 'var(--md-surface-container-highest)';
-                        e.currentTarget.style.transform = 'scale(0.97)';
-                      }
-                    }}
-                    onMouseLeave={(e: React.MouseEvent<HTMLDivElement>) => {
-                      if (!isSelected) {
-                        e.currentTarget.style.background = 'var(--md-surface-container)';
-                        e.currentTarget.style.transform = 'scale(1)';
-                      }
-                    }}
-                  >
-                    {/* Checkbox */}
-                    <button
-                      onClick={() => toggleSelect(tag.id)}
-                      style={{
-                        width: '16px', height: '16px',
-                        borderRadius: '4px',
-                        border: `1.5px solid ${isSelected ? 'var(--md-primary)' : 'var(--md-outline)'}`,
-                        background: isSelected ? 'var(--md-primary)' : 'transparent',
-                        cursor: 'pointer',
-                        display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
-                        transition: 'all 0.15s ease',
-                        padding: 0, flexShrink: 0,
-                      }}
-                    >
-                      {isSelected && <IconCheck size={10} color="var(--primary-foreground)" />}
-                    </button>
-
-                    {/* 标签名 */}
-                    <span style={{ color: 'var(--md-on-surface)' }}>{esc(tag.name)}</span>
-
-                    {/* Slug */}
-                    <code style={{
-                      fontSize: '11px', fontFamily: 'monospace', color: 'var(--md-outline)',
-                      background: 'var(--md-surface-container-low)', padding: '2px 6px', borderRadius: '5px',
-                    }}>{esc(tag.slug || '')}</code>
-
-                    {/* 操作按钮 */}
-                    <div style={{ display: 'flex', gap: '2px', marginLeft: '4px' }}>
-                      <button
-                        onClick={() => openEdit(tag)}
-                        title={t('editTag')}
-                        style={{
-                          ...iconBtn,
-                          color: 'var(--md-on-surface-variant)',
-                        }}
-                        onMouseEnter={(e: React.MouseEvent<HTMLButtonElement>) => {
-                          e.currentTarget.style.background = 'var(--md-surface-container)';
-                          e.currentTarget.style.color = '#10b981';
-                          e.currentTarget.style.transform = 'scale(0.95)';
-                        }}
-                        onMouseLeave={(e: React.MouseEvent<HTMLButtonElement>) => {
-                          e.currentTarget.style.background = 'var(--md-surface-container-low)';
-                          e.currentTarget.style.color = 'var(--md-on-surface-variant)';
-                          e.currentTarget.style.transform = 'scale(1)';
-                        }}
-                      ><IconPencil size={13} /></button>
-                      <button
-                        onClick={() => setDeleteTag(tag)}
-                        title={t('deleteTag')}
-                        style={{
-                          ...iconBtn,
-                          color: 'var(--md-on-surface-variant)',
-                        }}
-                        onMouseEnter={(e: React.MouseEvent<HTMLButtonElement>) => {
-                          e.currentTarget.style.background = 'var(--md-surface-container)';
-                          e.currentTarget.style.color = '#ef4444';
-                          e.currentTarget.style.transform = 'scale(0.95)';
-                        }}
-                        onMouseLeave={(e: React.MouseEvent<HTMLButtonElement>) => {
-                          e.currentTarget.style.background = 'var(--md-surface-container-low)';
-                          e.currentTarget.style.color = 'var(--md-on-surface-variant)';
-                          e.currentTarget.style.transform = 'scale(1)';
-                        }}
-                      ><IconTrash2 size={13} /></button>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          ) : (
-            <EmptyState icon={<IconTag size={28} />} message={t('noTags')}
-              action={<Button size="sm" onClick={openCreate}><IconPlus size={14} /> {t('createFirstTag')}</Button>} />
-          )}
-        </div>
-      </Card>
-
-      {/* 单个删除确认 */}
+      <CollectionBar count={selection.length} total={matching.length} busy={batchDeleteMutation.isPending}
+        onToggleAll={toggleSelectAll} onClear={() => setSelectedIds(new Set())} onDelete={() => setBatchDeleteOpen(true)} />
+      {isLoading ? <Skeleton width="100%" height={108} /> : matching.length > 0 ? (
+        <ul className="collection-tag-stage">
+          {matching.map(item => (
+            <li key={item.id} className="collection-tag" data-selected={selectedIds.has(item.id)}>
+              <label className="collection-check collection-row-check">
+                <input type="checkbox" aria-label={item.name} checked={selectedIds.has(item.id)}
+                  onChange={() => toggleSelect(item.id)} />
+              </label>
+              <div className="collection-row-copy">
+                <h2>#{item.name}</h2>
+                <code>{item.slug}</code>
+              </div>
+              <div className="collection-row-actions">
+                <button type="button" className="collection-icon" aria-label={t('editTag')}
+                  onClick={() => openEdit(item)}><IconPencil /></button>
+                <button type="button" className="collection-icon collection-danger" aria-label={t('deleteTag')}
+                  onClick={() => setDeleteTag(item)}><IconTrash2 /></button>
+              </div>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <EmptyState icon={<IconTag size={28} />}
+          message={filter.trim() ? (lang === 'zh' ? '没有匹配的结果' : 'No matching results') : t('noTags')} />
+      )}
       <ConfirmDialog
         open={!!deleteTag}
         onClose={() => setDeleteTag(null)}
@@ -370,11 +212,11 @@ export default function Tags() {
       <ConfirmDialog
         open={batchDeleteOpen}
         onClose={() => setBatchDeleteOpen(false)}
-        onConfirm={() => batchDeleteMutation.mutate([...selectedIds])}
+        onConfirm={() => batchDeleteMutation.mutate(selection)}
         title={t('batchDeleteTagTitle')}
-        message={format('batchDeleteTagMessage', { count: selectedIds.size })}
+        message={format('batchDeleteTagMessage', { count: selection.length })}
         variant="danger"
-        confirmText={format('deleteCountConfirm', { count: selectedIds.size })}
+        confirmText={format('deleteCountConfirm', { count: selection.length })}
       />
 
       {/* 新建/编辑 Modal */}
@@ -392,14 +234,14 @@ export default function Tags() {
       >
         <div style={{ display: 'flex', flexDirection: 'column', gap: '18px' }}>
           <Input
-            label={t('categoryName')}
+            label={lang === 'zh' ? '标签名称' : 'Tag name'} id="taxonomy-name"
             value={name}
             onChange={(e) => setName(e.target.value)}
             placeholder={t('tagNamePlaceholder')}
             autoFocus
           />
           <Input
-            label={t('slugLabel')}
+            label={t('slugLabel')} id="taxonomy-slug"
             value={slug}
             onChange={(e) => setSlug(e.target.value)}
             placeholder={t('tagSlugPlaceholder')}
