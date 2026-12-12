@@ -37,187 +37,54 @@ document.documentElement.setAttribute('data-theme','dark');})();
 <!-- noinspection JsonStandardCompliance -->
 <script nonce="{{ csp_nonce }}" type="application/ld+json">{{ json_ld | safe }}</script>
 <link rel="stylesheet" href="{{ theme_assets_url('css/theme.css') }}">
-<style nonce="{{ csp_nonce }}">
-/* ===== 文章页特有样式 ===== */
-
-body{line-height:1.7}
-a{color:var(--accent);text-decoration:none}
-.wrap{max-width:760px;margin:0 auto;padding:0 32px}
-
-/* Post Footer 覆盖共享样式 */
-.site-footer{padding:32px 0}
-
-/* Article Card */
-.article-card{
-  background:var(--card);border-radius:24px;
-  border:1px solid var(--border);
-  padding:48px 56px;margin-bottom:32px;
-  box-shadow:0 4px 20px rgba(0,0,0,0.04)
-}
-.article-header{margin-bottom:36px;padding-bottom:28px;border-bottom:1px solid var(--border)}
-.article-title{
-  font-family:'Noto Sans SC',serif;
-  font-size:38px;font-weight:700;line-height:1.2;
-  letter-spacing:-0.02em;margin:0 0 16px;
-  color:var(--text)
-}
-.article-meta{
-  display:flex;align-items:center;gap:12px;
-  font-size:14px;color:var(--muted)
-}
-.article-meta-sep{width:3px;height:3px;border-radius:50%;background:var(--muted);opacity:0.5}
-.article-excerpt{
-  margin-top:18px;padding:16px 20px;
-  background:var(--bg);border-radius:12px;
-  font-size:15px;color:var(--muted);line-height:1.7;
-  border-left:3px solid var(--accent)
-}
-
-/* Content */
-.article-cover{display:block;width:100%;max-height:440px;object-fit:cover;border-radius:16px;margin-bottom:28px}
-.article-content{font-size:16px;line-height:1.85;color:var(--text)}
-.article-content h1,.article-content h2,.article-content h3,.article-content h4{
-  font-family:'Noto Sans SC',serif;font-weight:700;margin:1.5em 0 0.75em;line-height:1.3;color:var(--text)
-}
-.article-content h1{font-size:28px}.article-content h2{font-size:24px}.article-content h3{font-size:20px}
-.article-content p{margin:0 0 1.2em}
-.article-content a{color:var(--accent);border-bottom:1px solid var(--accent-light);transition:border-color 0.2s}
-.article-content a:hover{border-color:var(--accent)}
-.article-content img{max-width:100%;border-radius:14px;margin:1.5em 0;box-shadow:0 4px 20px rgba(0,0,0,0.08)}
-.article-content blockquote{
-  margin:1.5em 0;padding:16px 24px;
-  border-left:4px solid var(--accent);background:var(--accent-light);
-  border-radius:0 12px 12px 0;font-style:italic;color:var(--muted)
-}
-.article-content code{
-  font-family:'JetBrains Mono','Fira Code',Consolas,monospace;
-  font-size:14px;background:var(--bg);padding:2px 7px;border-radius:6px;
-  border:1px solid var(--border)
-}
-.article-content pre{
-  background:#1e1e2e;color:#cdd6f4;padding:20px 24px;border-radius:14px;
-  overflow-x:auto;margin:1.5em 0;font-size:14px;line-height:1.7
-}
-.article-content pre code{background:none;border:none;padding:0;color:inherit;font-size:inherit}
-.article-content ul,.article-content ol{margin:1em 0;padding-left:1.5em}
-.article-content li{margin:0.3em 0}
-.article-content table{width:100%;border-collapse:collapse;margin:1.5em 0;font-size:14px}
-.article-content th,.article-content td{padding:10px 16px;border:1px solid var(--border);text-align:left}
-.article-content th{background:var(--bg);font-weight:600}
-
-/* Comments */
-.comments-section{
-  background:var(--card);border-radius:24px;
-  border:1px solid var(--border);padding:40px 48px;margin-bottom:64px;
-  box-shadow:0 4px 20px rgba(0,0,0,0.04)
-}
-.comments-title{
-  font-family:'Noto Sans SC',serif;
-  font-size:22px;font-weight:700;margin:0 0 28px;
-  display:flex;align-items:center;gap:10px
-}
-.comments-title .count{
-  display:inline-flex;align-items:center;justify-content:center;
-  width:28px;height:28px;border-radius:50%;
-  background:var(--accent);color:#fff;font-size:13px;font-weight:700
-}
-.comment{
-  padding:20px 0;border-bottom:1px solid var(--border)
-}
-.comment:last-child{border-bottom:none}
-.comment-header{
-  display:flex;align-items:center;gap:10px;margin-bottom:10px
-}
-.comment-avatar{
-  width:36px;height:36px;border-radius:50%;
-  background:linear-gradient(135deg,var(--accent),#ff8a5c);
-  display:flex;align-items:center;justify-content:center;
-  color:#fff;font-weight:700;font-size:14px;flex-shrink:0
-}
-.comment-author{font-weight:600;font-size:14px}
-.comment-time{font-size:12px;color:var(--muted)}
-.comment-body{font-size:14.5px;color:var(--text);line-height:1.7;margin:0;padding-left:46px}
-.comment-empty{
-  padding:40px;text-align:center;color:var(--muted);
-  font-size:14px;background:var(--bg);border-radius:14px
-}
-
-/* Comment Form */
-.comment-form-wrap{margin-top:28px;padding-top:28px;border-top:1px solid var(--border)}
-.comment-form-title{
-  font-family:'Noto Sans SC',serif;
-  font-size:17px;font-weight:700;margin:0 0 18px;color:var(--text)
-}
-.comment-form{display:flex;flex-direction:column;gap:12px}
-.comment-form-row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
-.comment-form input,.comment-form textarea{
-  width:100%;padding:10px 14px;
-  border:1.5px solid var(--border);border-radius:10px;
-  font-size:14px;font-family:inherit;color:var(--text);
-  background:var(--bg);outline:none;transition:border-color 0.2s,box-shadow 0.2s;
-  box-sizing:border-box
-}
-.comment-form input:focus,.comment-form textarea:focus{
-  border-color:var(--accent);box-shadow:0 0 0 3px rgba(255,107,53,0.1)
-}
-.comment-form textarea{min-height:100px;resize:vertical;line-height:1.6}
-.comment-form textarea::placeholder,.comment-form input::placeholder{color:var(--muted);font-size:13.5px}
-.comment-form-hint{font-size:12px;color:var(--muted);margin-top:-4px}
-.comment-form-submit{
-  align-self:flex-start;
-  padding:10px 24px;border-radius:10px;
-  background:var(--accent);color:#fff;border:none;
-  font-size:14px;font-weight:600;font-family:inherit;
-  cursor:pointer;transition:all 0.2s ease;margin-top:4px
-}
-.comment-form-submit:hover{background:var(--accent-dark)}
-.comment-form-submit:disabled{opacity:0.6;cursor:not-allowed}
-
-/* Animations */
-@keyframes fadeIn{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}
-.article-card{animation:fadeIn 0.5s ease}
-.comments-section{animation:fadeIn 0.5s ease 0.15s backwards}
-
-/* Responsive */
-@media(max-width:640px){
-  .article-card{padding:28px 24px;border-radius:18px}
-  .article-title{font-size:26px}
-  .comments-section{padding:28px 24px;border-radius:18px}
-  .comment-body{padding-left:0}
-  .site-footer{flex-direction:column;gap:10px;align-items:flex-start}
-}
-</style>
+<link rel="stylesheet" href="{{ theme_assets_url('css/home.css') }}">
+<link rel="stylesheet" href="{{ theme_assets_url('css/reader.css') }}">
 {{ plugin_head|safe }}
 </head>
 <body>
 {% include "_header.html" %}
-<div class="wrap">
-
-  <!-- Article -->
-  <article class="article-card">
-    <header class="article-header">
-      <h1 class="article-title">{{ post.title }}</h1>
-      <div class="article-meta">
-        <span>{{ post.author_display_name }}</span>
-        <span class="article-meta-sep"></span>
-        <span>{{ post.published_at or post.created_at }}</span>
+{% set zh = current_lang == 'zh' %}
+<progress id="reading-progress" max="1" value="0" aria-label="{{ '阅读进度' if zh else 'Reading progress' }}"></progress>
+<main class="reader">
+  <header class="mast">
+    <div class="store-line">
+      <a href="/">← {{ '返回首页' if zh else 'Home' }}</a>
+      {% if post.category_name %}<span>/</span>{% for c in get_categories() %}{% if c.name == post.category_name %}<a href="/categories/{{ c.slug }}">{{ c.name }}</a>{% endif %}{% endfor %}{% endif %}
+      <div class="type-controls">
+        <button type="button" id="smaller" aria-label="{{ '缩小字号' if zh else 'Decrease font size' }}">A−</button>
+        <button type="button" id="larger" aria-label="{{ '放大字号' if zh else 'Increase font size' }}">A+</button>
+        <a href="{{ seo_meta.canonical_url }}" data-copy>{{ '分享' if zh else 'Share' }} ↗</a>
       </div>
-      {% if post_excerpt %}
-      <div class="article-excerpt">{{ post_excerpt }}</div>
-      {% endif %}
-    </header>
-    {% if cover_url %}
-    <img class="article-cover" src="{{ cover_url }}" alt="">
-    {% endif %}
-    <div class="article-content">
-      {{ post.content_html | safe }}
     </div>
-  </article>
-
+    <h1 class="article-title">{{ post.title }}</h1>
+    {% if post.excerpt %}<p>{{ post.excerpt }}</p>{% endif %}
+    <div class="byline store-line">
+      <span class="avatar">{{ post.author_display_name[:1] }}</span>
+      <b>{{ post.author_display_name }}</b>
+      <time>{{ (post.published_at or post.created_at)[:10] }}</time>
+      <span id="duration"></span>
+    </div>
+  </header>
+  {% if cover_url %}<img class="article-cover" src="{{ cover_url }}" alt="">{% endif %}
+  <div class="reading-grid">
+    <details class="outline" hidden>
+      <summary>{{ '文章目录' if zh else 'Contents' }}</summary>
+      <nav></nav>
+    </details>
+    <div class="column">
+      <article class="article-content">{{ post.content_html | safe }}</article>
+      <div class="endnotes store-line">
+        {% if post_tags %}{% for tag in post_tags %}<a class="topic" href="/tags/{{ tag.slug }}">#{{ tag.name }}</a>{% endfor %}{% endif %}
+        <a class="pill neutral" href="{{ seo_meta.canonical_url }}" data-copy>{{ '复制文章链接' if zh else 'Copy link' }}</a>
+      </div>
+      <nav class="neighbours">
+        {% if older %}<a href="/posts/{{ older.slug }}"><small>← {{ '上一篇' if zh else 'Previous' }}</small>{{ older.title }}</a>{% endif %}
+        {% if newer %}<a href="/posts/{{ newer.slug }}" rel="next"><small>{{ '下一篇' if zh else 'Next' }} →</small>{{ newer.title }}</a>{% endif %}
+      </nav>
   <!-- Comments -->
   <section class="comments-section">
     <h2 class="comments-title">
-      评论
+      {{ '讨论与评论' if zh else 'Comments' }}
       <span class="count" id="comment-count">{{ comments | length }}</span>
     </h2>
     <div id="comment-list">
@@ -248,16 +115,33 @@ a{color:var(--accent);text-decoration:none}
           <button type="submit" class="comment-form-submit">提交评论</button>
         </form>
       {% else %}
-        <div style="padding: 24px; text-align: center; background: rgba(0,0,0,0.03); border-radius: 12px;">
+        <div>
           <p style="margin-bottom: 16px; color: var(--text);">你需要登录后才能发表评论。</p>
-          <a href="/login?redirect=/posts/{{ post.slug }}" class="comment-form-submit" style="display: inline-block; text-decoration: none;">前往登录</a>
+          <a href="/login?redirect=/{{ 'pages' if post.content_type == 'page' else 'posts' }}/{{ post.slug }}" class="pill">前往登录</a>
         </div>
       {% endif %}
     </div>
   </section>
 
-  {% include "_footer.html" %}
-</div>
+    </div>
+  </div>
+  {% set more = get_recent_posts(5) %}
+  {% if related is defined and more|length > 1 %}
+  <section class="continuation">
+    <div class="store-line"><h2>{{ '继续阅读' if zh else 'Continue reading' }}</h2><a href="/#latest-feed">{{ '查看全部' if zh else 'View all' }} ↗</a></div>
+    <div class="pair">
+    {% for p in more if p.id != post.id %}
+      {% if loop.index <= 2 %}<a href="/{{ 'pages' if p.content_type == 'page' else 'posts' }}/{{ p.slug }}">
+        <div class="plinth"><img loading="lazy" alt="" src="{{ related[p.id].cover or theme_assets_url('images/expressiveShapes.jpg' if loop.first else 'images/editorialFlatlay.jpg') }}"></div>
+        <h3>{{ p.title }}</h3><small>{{ (p.published_at or p.created_at)[:10] }} · {{ p.author_display_name }}</small>
+      </a>{% endif %}
+    {% endfor %}
+    </div>
+  </section>
+  {% endif %}
+</main>
+{% include "_footer.html" %}
+<script defer nonce="{{ csp_nonce }}" src="{{ theme_assets_url('js/reader.js') }}"></script>
 <script nonce="{{ csp_nonce }}" src="{{ theme_assets_url('js/theme.js') }}"></script>
 <script nonce="{{ csp_nonce }}">
   // 注入文章数据供 comments.js 使用

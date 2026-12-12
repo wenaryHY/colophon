@@ -93,14 +93,7 @@ pub async fn render_post(
     let effective_site_url = resolve_effective_site_url(&ctx, &headers, &mut fallback);
     let plugin_extra = collect_post_before_render_extra(&state, &p).await;
 
-    let cover_url = if let Some(id) = &p.cover_media_id {
-        crate::modules::media::repository::get_media(&state.pool, id)
-            .await?
-            .filter(|item| item.kind == "image")
-            .map(|item| item.public_url)
-    } else {
-        None
-    };
+    let cover_url = cover_image(&state.pool, p.cover_media_id.as_deref()).await?;
     let og_image = cover_url
         .as_ref()
         .map(|url| format!("{effective_site_url}{url}"))
@@ -134,12 +127,22 @@ pub async fn render_post(
         .await
         .unwrap_or_default();
 
+    let ReaderData {
+        related,
+        older,
+        newer,
+    } = reader_data(&state.pool, &ctx, &p).await?;
+    let post_tags = related.get(&p.id).and_then(|item| item.get("tags"));
     let env = build_request_template_env(&state, &ctx, &headers, &csp_nonce.0).await?;
     render_template_html(
         &env,
         "post.html",
         minijinja::context! {
             post => p,
+            post_tags => post_tags,
+            related => related,
+            older => older,
+            newer => newer,
             seo_meta => seo_meta,
             json_ld => json_ld,
             image => og_image,
@@ -149,4 +152,75 @@ pub async fn render_post(
             plugins => plugin_extra,
         },
     )
+}
+
+async fn neighbours(
+    pool: &sqlx::SqlitePool,
+    id: &str,
+) -> AppResult<(Option<serde_json::Value>, Option<serde_json::Value>)> {
+    let links = sqlx::query_as::<_, (i64, String, String)>(
+        "WITH current AS (SELECT coalesce(published_at,created_at) AS stamp FROM posts WHERE id = ?1)
+         SELECT * FROM (
+            SELECT 0, slug, title FROM posts
+            WHERE status='published' AND visibility='public' AND deleted_at IS NULL AND content_type='post'
+              AND (coalesce(published_at,created_at),id) < ((SELECT stamp FROM current),?1)
+            ORDER BY coalesce(published_at,created_at) DESC,id DESC LIMIT 1
+         ) UNION ALL SELECT * FROM (
+            SELECT 1, slug, title FROM posts
+            WHERE status='published' AND visibility='public' AND deleted_at IS NULL AND content_type='post'
+              AND (coalesce(published_at,created_at),id) > ((SELECT stamp FROM current),?1)
+            ORDER BY coalesce(published_at,created_at),id LIMIT 1
+         )",
+    )
+    .bind(id)
+    .fetch_all(pool)
+    .await?;
+    let mut result = (None, None);
+    for (direction, slug, title) in links {
+        let link = Some(serde_json::json!({"slug":slug,"title":title}));
+        if direction == 0 {
+            result.0 = link;
+        } else {
+            result.1 = link;
+        }
+    }
+    Ok(result)
+}
+
+async fn cover_image(pool: &sqlx::SqlitePool, id: Option<&str>) -> AppResult<Option<String>> {
+    let Some(id) = id else { return Ok(None) };
+    Ok(crate::modules::media::repository::get_media(pool, id)
+        .await?
+        .filter(|item| item.kind == "image")
+        .map(|item| item.public_url))
+}
+
+#[derive(Default)]
+struct ReaderData {
+    related: std::collections::HashMap<String, serde_json::Value>,
+    older: Option<serde_json::Value>,
+    newer: Option<serde_json::Value>,
+}
+
+async fn reader_data(
+    pool: &sqlx::SqlitePool,
+    ctx: &TemplateContext,
+    post: &crate::modules::post::domain::PublicPostDetail,
+) -> AppResult<ReaderData> {
+    if ctx.active_theme != "default" {
+        return Ok(ReaderData::default());
+    }
+    let mut ids = vec![post.id.as_str()];
+    ids.extend(ctx.recent_posts.iter().take(5).map(|item| item.id.as_str()));
+    let related = super::home::presentation(pool, &ids).await?;
+    let (older, newer) = if post.content_type == ContentType::Post {
+        neighbours(pool, &post.id).await?
+    } else {
+        (None, None)
+    };
+    Ok(ReaderData {
+        related,
+        older,
+        newer,
+    })
 }

@@ -957,4 +957,27 @@ test.describe.serial('Colophon Full Acceptance Flow', () => {
       expect(await page.locator('html').evaluate(el=>el.scrollWidth<=el.clientWidth)).toBe(true);
     } finally {await page.setViewportSize(original);}
   });
+
+  test('Default reader links headings and remembers text size after resizing and reloading', async () => {
+    const original = page.viewportSize()!;
+    const res = await page.request.post('/api/v1/admin/posts', {data:{title:'Reader fixture',slug:'reader-fixture',status:'published',content_md:'## One\n\nExample\n\n## Two\n\nMore text'}});
+    expect(res.ok()).toBe(true);
+    try {
+      await page.goto('/posts/reader-fixture');
+      const toc = page.locator('.outline');
+      await expect(toc.locator('nav a')).toHaveCount(2);
+      const prose = page.locator('.article-content');
+      await page.locator('#larger').click();
+      await expect(prose).toHaveCSS('font-size','17.5px');
+      await page.setViewportSize({width:360,height:800});
+      await page.reload();
+      await expect(prose).toHaveCSS('font-size','17.5px');
+      await toc.locator('summary').click();
+      await toc.locator('nav a').last().click();
+      await expect(page).toHaveURL(/#.+$/);
+      await expect(toc.locator('nav')).toBeHidden();
+      await page.locator('#smaller').click();
+      expect(await page.locator('html').evaluate(el=>el.scrollWidth<=el.clientWidth)).toBe(true);
+    } finally {await page.setViewportSize(original);}
+  });
 });
