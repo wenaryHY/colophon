@@ -14,6 +14,8 @@ colophon.db.bak
 colophon.db.restore
 
 # Uploads & Backups
+/cookies.txt
+.colophon-sync.json
 uploads/*
 !uploads/.gitkeep
 backups/

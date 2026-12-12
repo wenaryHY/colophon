@@ -14,6 +14,8 @@ Colophon 是自托管 CMS，可运行带主题的博客，也可为 Headless 站
 
 ### 从源码构建
 
+Rust 工作区成员位于 `crates/` 和 `src-tauri/`。根目录下的 `src/admin/ui/` 存放管理后台前端源码。`.colophon.lock` 用于 Schema CLI 变更跟踪，`uploads/` 仅跟踪占位文件。[架构图](docs/assets/) · [CLI 与 MCP 设计草案](docs/terminal-headless-design.md)
+
 需要 Rust 1.94 及以上版本和 Node.js 22.12 及以上版本。仓库的 Linux x86-64 Cargo 配置使用 `mold` 链接器。
 
 ```sh
@@ -168,6 +170,8 @@ Colophon 提供两条扩展路径，针对不同技术投入水平设计。
 ## 性能与路线图
 
 在 Linux 最小化部署下，服务进程的空闲常驻内存（RSS）**不超过 64 MB** 即通过验收（1 MB = 1,000,000 字节）。将空闲 RSS 降至 20 MB 以下仍是长期优化目标。实测值受平台、配置和启用功能影响。[基准数据和方法](crates/colophon-server/benches/BASELINE.md)
+
+在 WSL2 Debian x86_64 上，[d2e3ab5 的 Linux 构建](https://github.com/wenaryHY/colophon/actions/runs/49031044925) 以生产模式运行，最小部署四个场景的空闲 RSS 为 24.49～27.33 MB。启用示例 Wasm 插件并使用 18 个逻辑 CPU 时，冷缓存发文后为 70.93 MB，重启并浏览页面后为 33.72 MB。该数据不含工作负载瞬时峰值。
 
 后续计划包括复用 Wasm 实例、支持多语言文章与页面，以及完善桌面打包。
 
