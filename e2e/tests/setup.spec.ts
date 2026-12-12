@@ -859,4 +859,25 @@ test.describe.serial('Colophon Full Acceptance Flow', () => {
       expect(await page.locator('.studio-main').evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
     } finally {await page.setViewportSize(original);}
   });
+
+  test('Trash retention persists across settings groups and reload', async () => {
+    const original = page.viewportSize()!;
+    try {
+      await page.setViewportSize({width:360,height:800});
+      await page.goto('/admin/settings');
+      const cleanup = page.locator('.pref-nav button').filter({hasText:'回收站'});
+      await cleanup.click();
+      const input = page.locator('.pref-field').first().locator('input').first();
+      await input.fill('47');
+      await input.blur();
+      await page.locator('.pref-nav button').first().click();
+      const saved = page.waitForResponse(r=>r.url().endsWith('/admin/settings/batch'));
+      await page.getByRole('button',{name:'保存更改'}).click();
+      expect((await saved).ok()).toBe(true);
+      await page.reload();
+      await cleanup.click();
+      await expect(input).toHaveValue('47');
+      expect(await page.locator('.studio-main').evaluate(el=>el.scrollWidth<=el.clientWidth)).toBe(true);
+    } finally {await page.setViewportSize(original);}
+  });
 });

@@ -30,6 +30,9 @@ const ALLOWED_SETTINGS: &[&str] = &[
     "theme_default_mode",
     "site_timezone",
     "post_revision_max_count",
+    "trash_retention_days",
+    "trash_cleanup_hour",
+    "trash_cleanup_minute",
 ];
 
 pub async fn list_settings(state: Arc<AppState>) -> AppResult<Vec<SettingItem>> {

@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { useQuery, useMutation } from '@tanstack/react-query';
 import {
   apiData,
@@ -16,170 +16,57 @@ import { NumberWheelPicker } from '../components/NumberWheelPicker';
 import { useToast } from '../contexts/ToastContext';
 import { useI18n } from '../i18n';
 import { useAuth } from '../contexts/AuthContext';
-import { useResponsive } from '../hooks/useResponsive';
+import './preferences.css';
 
-const sectionStyle: React.CSSProperties = {
-  background: 'var(--md-surface-container-lowest)',
-  borderRadius: 'var(--radius-lg)',
-  marginBottom: '20px',
-};
-const secHeadStyle: React.CSSProperties = {
-  padding: '18px 24px', background: 'var(--md-surface-container-low)',
-};
-const secTitleStyle: React.CSSProperties = {
-  fontSize: '15px', fontWeight: 700, color: 'var(--md-on-surface)', letterSpacing: '-0.2px',
-};
-const secDescStyle: React.CSSProperties = { fontSize: '12.5px', color: 'var(--md-outline)', marginTop: '3px' };
-const secBodyStyle: React.CSSProperties = { padding: '24px', display: 'flex', flexDirection: 'column' as const, gap: '18px' };
-const formRowStyle: React.CSSProperties = { display: 'grid', gridTemplateColumns: '160px 1fr', gap: '12px', alignItems: 'start' };
-const formRowMobileStyle: React.CSSProperties = { display: 'flex', flexDirection: 'column' as const, gap: '6px' };
-const labelStyle: React.CSSProperties = { fontSize: '13.5px', fontWeight: 600, color: 'var(--md-on-surface-variant)', paddingTop: '10px' };
-const hintStyle: React.CSSProperties = { fontSize: '12px', color: 'var(--md-outline)', opacity: 0.8 };
-const preferenceGridStyle: React.CSSProperties = {
-  display: 'grid',
-  gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))',
-  gap: '16px',
-};
-const preferenceCardStyle: React.CSSProperties = {
-  display: 'flex',
-  flexDirection: 'column',
-  gap: '16px',
-  padding: '18px',
-  borderRadius: 'var(--radius-lg)',
-  background: 'var(--md-surface-container-low)',
-};
-const preferenceTitleStyle: React.CSSProperties = {
-  fontSize: '15px',
-  fontWeight: 700,
-  color: 'var(--md-on-surface)',
-  letterSpacing: '-0.02em',
-};
-const preferenceHintStyle: React.CSSProperties = {
-  fontSize: '12.5px',
-  lineHeight: 1.6,
-  color: 'var(--md-on-surface-variant)',
-};
-
-function SettingSection({ title, description, children, isMobile: mobile }: { title: string; description?: string; children: React.ReactNode; isMobile?: boolean }) {
-  if (mobile) {
-    return (
-      <details open style={sectionStyle}>
-        <summary style={{
-          ...secHeadStyle,
-          cursor: 'pointer',
-          listStyle: 'none',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          userSelect: 'none',
-        }}>
-          <div>
-            <h3 style={secTitleStyle}>{title}</h3>
-            {description && <p style={secDescStyle}>{description}</p>}
-          </div>
-          <span style={{ fontSize: '12px', color: 'var(--md-outline)', transition: 'transform 0.2s ease' }}>▼</span>
-        </summary>
-        <div style={secBodyStyle}>{children}</div>
-      </details>
-    );
-  }
-
-  return (
-    <div style={sectionStyle}>
-      <div style={secHeadStyle}>
-        <h3 style={secTitleStyle}>{title}</h3>
-        {description && <p style={secDescStyle}>{description}</p>}
-      </div>
-      <div style={secBodyStyle}>{children}</div>
-    </div>
-  );
+function FormRow({label, hint, children}: {label:string; hint?:string; children:React.ReactNode}) {
+  return <div className="pref-field" role="group" aria-label={label}>
+    <span>{label}</span>{children}{hint && <small>{hint}</small>}
+  </div>;
 }
 
-function FormRow({ label, children, hint, isMobile: mobile }: { label: string; children: React.ReactNode; hint?: string; isMobile?: boolean }) {
-  return (
-    <div style={mobile ? formRowMobileStyle : formRowStyle}>
-      <span style={labelStyle}>{label}</span>
-      <div style={{ display: 'flex', flexDirection: 'column' as const, gap: '5px' }}>
-        {children}
-        {hint && <span style={hintStyle}>{hint}</span>}
-      </div>
-    </div>
-  );
-}
-
-function PreferenceCard({ label, children, hint }: { label: string; children: React.ReactNode; hint?: string }) {
-  return (
-    <div style={preferenceCardStyle}>
-      <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-        <span style={preferenceTitleStyle}>{label}</span>
-        {hint && <span style={preferenceHintStyle}>{hint}</span>}
-      </div>
-      <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-        {children}
-      </div>
-    </div>
-  );
-}
-
+const groups = ['basicInfo','commentsAndReg','contentRevisions','themeAppearance','trashCleanup','uiSettings'] as const;
+type Group = typeof groups[number];
 export default function Settings() {
   const toast = useToast();
   const { t, lang, setLang } = useI18n();
   const { user, refreshUser } = useAuth();
-  const { isMobile } = useResponsive();
-  const [kv, setKv] = useState<Record<string, string>>({});
-
-  // 加载设置和主题
+  const [group, setGroup] = useState<Group>('basicInfo');
+  const [changes, setChanges] = useState<Record<string,string>>({});
   const { data: themes = [] } = useQuery({
     queryKey: ['settings-themes'],
-    queryFn: () => apiData<ThemeSummary[]>(`${API_PREFIX}/admin/themes`),
-    staleTime: 60_000,
+    queryFn: () => apiData<ThemeSummary[]>(API_PREFIX+'/admin/themes'), staleTime: 0,
   });
-
-  const { data: settings = [] } = useQuery({
+  const { data: settings = [], isLoading, error } = useQuery({
     queryKey: ['settings'],
-    queryFn: () => apiData<Setting[]>(`${API_PREFIX}/admin/settings`),
-    staleTime: 60_000,
+    queryFn: () => apiData<Setting[]>(API_PREFIX+'/admin/settings'), staleTime: 0,
   });
-
-  const [initialized, setInitialized] = useState(false);
-  if (!initialized && settings.length > 0) {
-    setKv(Object.fromEntries(settings.map(({ key, value }) => [key, value])));
-    setInitialized(true);
+  const original = Object.fromEntries(settings.map(({key,value}) => [key,value]));
+  const current = themes.find(theme => theme.active);
+  if (current) original.active_theme = current.manifest.slug;
+  const kv = {...original, ...changes};
+  const dirty = Object.keys(changes).length > 0;
+  function update(key:string,value:string) {
+    setChanges(prev => {
+      const next = {...prev,[key]:value};
+      if(original[key] === value) delete next[key];
+      return next;
+    });
   }
-
-  function update(key: string, value: string) { setKv((prev) => ({ ...prev, [key]: value })); }
-
   const saveSettingsMutation = useMutation({
     mutationFn: async () => {
-      const payload: Record<string, string> = {};
-      if (kv.site_title) payload.site_title = kv.site_title;
-      if (kv.site_description) payload.site_description = kv.site_description;
-      if (kv.site_url) payload.site_url = kv.site_url;
-      payload.allow_register = String(kv.allow_register ?? true);
-      payload.allow_comment = String(kv.allow_comment ?? true);
-      payload.comment_require_login = String(kv.comment_require_login ?? true);
-      payload.comment_moderation_mode = kv.comment_moderation_mode || 'all';
-      payload.comment_max_length = String(kv.comment_max_length || 2000);
-      payload.site_timezone = kv.site_timezone || 'UTC';
-      payload.theme_default_mode = kv.theme_default_mode || 'system';
-      payload.post_revision_max_count = String(kv.post_revision_max_count ?? 10);
-
-      await apiData(`${API_PREFIX}/admin/settings/batch`, {
-        method: 'PATCH',
-        body: JSON.stringify({ settings: payload }),
-      });
-
-      if (kv.active_theme) {
-        await apiData(`${API_PREFIX}/admin/themes/${kv.active_theme}/activate`, { method: 'POST' });
+      const {active_theme, ...payload} = changes;
+      if(Object.keys(payload).length) {
+        await apiData(API_PREFIX+'/admin/settings/batch', {method:'PATCH',body:JSON.stringify({settings:payload})});
       }
+      if(active_theme) await apiData(API_PREFIX+'/admin/themes/'+encodeURIComponent(active_theme)+'/activate',{method:'POST'});
     },
-    retry: 0,
-    onSuccess: () => {
-      toast(t('settingsSaved'), 'success');
-      getQueryClient().invalidateQueries({ queryKey: ['settings'] });
-      getQueryClient().invalidateQueries({ queryKey: ['settings-themes'] });
+    retry:0,
+    onSuccess: async () => {
+      await getQueryClient().invalidateQueries();
+      setChanges({});
+      toast(t('settingsSaved'),'success');
     },
-    onError: (error) => toast(error instanceof Error ? error.message : t('settingsSaveFailed'), 'error'),
+    onError: e => toast(e.message,'error'),
   });
 
   const languageMutation = useMutation({
@@ -196,24 +83,33 @@ export default function Settings() {
     onError: (error) => toast(error instanceof Error ? error.message : t('languageSaveFailed'), 'error'),
   });
 
-  const activeThemeOptions = useMemo(() => themes.map((t) => ({ value: t.manifest.slug, label: t.manifest.name })), [themes]);
+  const activeThemeOptions = themes.map((t) => ({ value: t.manifest.slug, label: t.manifest.name }));
 
+  const zh = lang === 'zh';
+  const busy = saveSettingsMutation.isPending;
   return (
     <>
-      <PageHeader title={t('title')} subtitle={t('subtitle')}
-        actions={<Button onClick={() => saveSettingsMutation.mutate()} disabled={saveSettingsMutation.isPending} loading={saveSettingsMutation.isPending}>{t('saveChanges')}</Button>} />
-
-      <SettingSection title={t('basicInfo')} description={t('basicInfoDesc')} isMobile={isMobile}>
-        <FormRow label={t('siteTitle')} isMobile={isMobile}>
+      <PageHeader title={zh ? '站点设置' : 'Site settings'} subtitle={dirty ? (zh ? '有未保存的修改' : 'Unsaved changes') : t('basicInfoDesc')}
+        actions={<>
+          {dirty && <Button variant="ghost" disabled={busy} onClick={()=>setChanges({})}>{zh?'撤销更改':'Discard changes'}</Button>}
+          <Button disabled={!dirty || busy} onClick={()=>saveSettingsMutation.mutate()} loading={busy}>{t('saveChanges')}</Button>
+        </>} />
+      {error ? <p role="alert">{error.message}</p> : isLoading ? t('loading') :
+      <div className="pref-shell">
+        <div className="pref-nav">{groups.map(key=><button key={key} aria-pressed={group===key} onClick={()=>setGroup(key)}>{t(key)}</button>)}</div>
+        <fieldset className="pref-group" disabled={busy}>
+          <h2>{t(group)}</h2><p>{t(group+'Desc')}</p>
+      {group === 'basicInfo' && <>
+        <FormRow label={t('siteTitle')}>
           <Input value={kv.site_title || ''} onChange={(e) => update('site_title', e.target.value)} placeholder="Colophon" />
         </FormRow>
-        <FormRow label={t('siteDescription')} hint={t('siteDescHint')} isMobile={isMobile}>
+        <FormRow label={t('siteDescription')} hint={t('siteDescHint')}>
           <Input value={kv.site_description || ''} onChange={(e) => update('site_description', e.target.value)} placeholder="A personal blog powered by Colophon" />
         </FormRow>
-        <FormRow label={t('siteUrl')} hint={t('siteUrlHintFull')} isMobile={isMobile}>
+        <FormRow label={t('siteUrl')} hint={t('siteUrlHintFull')}>
           <Input value={kv.site_url || ''} onChange={(e) => update('site_url', e.target.value)} placeholder="https://example.com" />
         </FormRow>
-        <FormRow label={t('siteTimezone')} hint={t('siteTimezoneHint')} isMobile={isMobile}>
+        <FormRow label={t('siteTimezone')} hint={t('siteTimezoneHint')}>
           <Select value={kv.site_timezone || 'UTC'} onChange={(e) => update('site_timezone', e.target.value)}>
             <SelectItem value="UTC">UTC</SelectItem>
             <SelectItem value="Asia/Shanghai">Asia/Shanghai (UTC+8)</SelectItem>
@@ -235,45 +131,45 @@ export default function Settings() {
             <SelectItem value="Pacific/Auckland">Pacific/Auckland (UTC+12/+13)</SelectItem>
           </Select>
         </FormRow>
-        <FormRow label={t('adminUrlLabel')} hint={t('adminUrlHint')} isMobile={isMobile}>
-          <Input value={kv.admin_url || ''} disabled placeholder="https://example.com/admin" />
+        <FormRow label={t('adminUrlLabel')} hint={t('adminUrlHint')}>
+          <Input value={kv.site_url ? kv.site_url.replace(/\/$/, "") + "/admin" : kv.admin_url || ""} disabled placeholder="https://example.com/admin" />
         </FormRow>
-      </SettingSection>
+      </>}
 
-      <SettingSection title={t('commentsAndReg')} description={t('commentsAndRegDesc')} isMobile={isMobile}>
-        <div style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr' : '1fr 1fr', gap: '32px' }}>
+      {group === 'commentsAndReg' && <>
+        <div className="pref-grid">
           <div style={{ display: 'flex', flexDirection: 'column' as const, gap: '18px' }}>
-            <FormRow label={t('allowRegister')} isMobile={isMobile}>
+            <FormRow label={t('allowRegister')}>
               <Select value={kv.allow_register || 'true'} onChange={(e) => update('allow_register', e.target.value)}>
                 <SelectItem value="true">{t('allowRegisterOption1')}</SelectItem><SelectItem value="false">{t('allowRegisterOption2')}</SelectItem>
               </Select>
             </FormRow>
-            <FormRow label={t('allowComment')} isMobile={isMobile}>
+            <FormRow label={t('allowComment')}>
               <Select value={kv.allow_comment || 'true'} onChange={(e) => update('allow_comment', e.target.value)}>
                 <SelectItem value="true">{t('allowCommentOption1')}</SelectItem><SelectItem value="false">{t('allowCommentOption2')}</SelectItem>
               </Select>
             </FormRow>
           </div>
           <div style={{ display: 'flex', flexDirection: 'column' as const, gap: '18px' }}>
-            <FormRow label={t('commentRequireLogin')} isMobile={isMobile}>
+            <FormRow label={t('commentRequireLogin')}>
               <Select value={kv.comment_require_login || 'true'} onChange={(e) => update('comment_require_login', e.target.value)}>
                 <SelectItem value="true">{t('requireLoginOption1')}</SelectItem><SelectItem value="false">{t('requireLoginOption2')}</SelectItem>
               </Select>
             </FormRow>
-            <FormRow label={t('moderationMode')} isMobile={isMobile}>
+            <FormRow label={t('moderationMode')}>
               <Select value={kv.comment_moderation_mode || 'all'} onChange={(e) => update('comment_moderation_mode', e.target.value)}>
                 <SelectItem value="all">{t('moderationAll')}</SelectItem><SelectItem value="first_comment">{t('moderationFirst')}</SelectItem><SelectItem value="none">{t('moderationNone')}</SelectItem>
               </Select>
             </FormRow>
           </div>
         </div>
-        <FormRow label={t('commentMaxLength')} hint={t('maxLengthHint')} isMobile={isMobile}>
+        <FormRow label={t('commentMaxLength')} hint={t('maxLengthHint')}>
           <Input type="number" value={kv.comment_max_length || '2000'} onChange={(e) => update('comment_max_length', e.target.value)} />
         </FormRow>
-      </SettingSection>
+      </>}
 
-      <SettingSection title={t('contentRevisions')} description={t('contentRevisionsDesc')} isMobile={isMobile}>
-        <FormRow label={t('revisionMaxCount')} hint={t('revisionMaxCountHint')} isMobile={isMobile}>
+      {group === 'contentRevisions' && <>
+        <FormRow label={t('revisionMaxCount')} hint={t('revisionMaxCountHint')}>
           <Input
             type="number"
             min={0}
@@ -281,12 +177,12 @@ export default function Settings() {
             onChange={(e) => update('post_revision_max_count', e.target.value)}
           />
         </FormRow>
-      </SettingSection>
+      </>}
 
-      <SettingSection title={t('themeAppearance')} description={t('themeAppearanceDesc')} isMobile={isMobile}>
-        <div style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr' : '1fr 1fr', gap: '32px' }}>
+      {group === 'themeAppearance' && <>
+        <div className="pref-grid">
           <div style={{ display: 'flex', flexDirection: 'column' as const, gap: '18px' }}>
-            <FormRow label={t('currentTheme')} isMobile={isMobile}>
+            <FormRow label={t('currentTheme')}>
               <Select value={kv.active_theme || activeThemeOptions[0]?.value || 'default'}
                 onChange={(e) => update('active_theme', e.target.value)}>
                 {activeThemeOptions.map((o) => <SelectItem key={o.value} value={o.value}>{o.label}</SelectItem>)}
@@ -294,7 +190,7 @@ export default function Settings() {
             </FormRow>
           </div>
           <div style={{ display: 'flex', flexDirection: 'column' as const, gap: '18px' }}>
-            <FormRow label={t('defaultMode')} isMobile={isMobile}>
+            <FormRow label={t('defaultMode')}>
               <Select value={kv.theme_default_mode || 'system'} onChange={(e) => update('theme_default_mode', e.target.value)}>
                 <SelectItem value="system">{t('modeSystem')}</SelectItem><SelectItem value="light">{t('modeLight')}</SelectItem><SelectItem value="dark">{t('modeDark')}</SelectItem>
               </Select>
@@ -302,70 +198,27 @@ export default function Settings() {
           </div>
         </div>
 
-        <div style={{ marginTop: '22px', paddingTop: '18px', background: 'var(--md-surface-container-low)', borderRadius: 'var(--radius-md)', padding: '18px' }}>
-          <div style={{ fontSize: '11.5px', fontWeight: 700, color: 'var(--md-outline)', textTransform: 'uppercase' as const, letterSpacing: '0.08em', marginBottom: '16px' }}>
-            {t('installedThemes')}
-          </div>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))', gap: '14px' }}>
-            {themes.map((theme) => (
-              <div
-                key={theme.manifest.slug}
-                style={{
-                  borderRadius: 'var(--radius-lg)',
-                  padding: '18px', transition: 'transform 0.2s ease',
-                  background: theme.active ? 'var(--md-primary-container)' : 'var(--md-surface-container)',
-                  position: 'relative',
-                }}
-                onMouseEnter={(e) => {
-                  if (!theme.active) { e.currentTarget.style.transform = 'scale(0.97)'; }
-                }}
-                onMouseLeave={(e) => {
-                  if (!theme.active) { e.currentTarget.style.transform = 'scale(1)'; }
-                }}
-              >
-                {theme.active && (
-                  <span style={{
-                    position: 'absolute', top: '-9px', right: '16px',
-                    background: 'var(--md-primary)',
-                    color: 'var(--md-on-primary)', fontSize: '10px', fontWeight: 700,
-                    padding: '3px 10px', borderRadius: 'var(--radius-full)', letterSpacing: '0.06em',
-                    textTransform: 'uppercase',
-                  }}>{t('themeActive')}</span>
-                )}
-                <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '12px' }}>
-                  <div style={{
-                    width: '40px', height: '40px', borderRadius: '11px',
-                    background: theme.active ? 'var(--md-primary-container)' : 'var(--md-surface-container)',
-                    display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '17px',
-                  }}>📄</div>
-                  <div>
-                    <div style={{ fontSize: '15px', fontWeight: 700, color: theme.active ? 'var(--md-primary)' : 'var(--md-on-surface)' }}>{theme.manifest.name}</div>
-                    <div style={{ fontSize: '11px', color: 'var(--md-outline)', fontFamily: 'monospace', marginTop: '1px' }}>v{theme.manifest.version} · {theme.manifest.slug}</div>
-                  </div>
-                </div>
-                <p style={{ fontSize: '13px', color: 'var(--md-on-surface-variant)', lineHeight: 1.6, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical' as const, overflow: 'hidden' }}>{theme.manifest.description}</p>
-                <div style={{ marginTop: '14px', paddingTop: '13px', background: 'var(--md-surface-container-low)', borderRadius: 'var(--radius-sm)', padding: '8px 10px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <span style={{ fontSize: '11.5px', color: 'var(--md-outline)' }}>作者：{theme.manifest.author}</span>
-                </div>
-              </div>
-            ))}
-          </div>
+        <div className="pref-grid">
+          {themes.map(({manifest:m}) => <button key={m.slug} className="pref-theme" aria-pressed={kv.active_theme===m.slug}
+            onClick={()=>update('active_theme',m.slug)}>
+            <strong>{m.name} · v{m.version}</strong><small>{m.slug} · {m.author}</small><span>{m.description}</span>
+          </button>)}
         </div>
-      </SettingSection>
+      </>}
 
-      <SettingSection title={t('trashCleanup')} description={t('trashCleanupDesc')} isMobile={isMobile}>
-        <div style={preferenceGridStyle}>
-          <PreferenceCard label={t('retentionDays')} hint={t('retentionDaysHint')}>
+      {group === 'trashCleanup' && <>
+        <div className="pref-grid">
+          <FormRow label={t('retentionDays')} hint={t('retentionDaysHint')}>
             <NumberWheelPicker
               value={parseInt(kv.trash_retention_days || '30')}
               min={1}
               max={90}
-              suffix="天"
+              suffix={zh ? "天" : "days"}
               onChange={(val) => update('trash_retention_days', val.toString())}
             />
-          </PreferenceCard>
+          </FormRow>
 
-          <PreferenceCard label={t('cleanupTime')} hint={t('cleanupTimeHint')}>
+          <FormRow label={t('cleanupTime')} hint={t('cleanupTimeHint') + (zh ? ' 修改清理时刻或时区后需重启服务生效。' : ' Restart the server to apply scheduling changes.')}>
             <TimePicker
               hour={parseInt(kv.trash_cleanup_hour || '3')}
               minute={parseInt(kv.trash_cleanup_minute || '0')}
@@ -374,19 +227,21 @@ export default function Settings() {
                 update('trash_cleanup_minute', m.toString());
               }}
             />
-          </PreferenceCard>
+          </FormRow>
         </div>
-      </SettingSection>
+      </>}
 
-      <SettingSection title={t('uiSettings')} description={t('uiSettingsDesc')} isMobile={isMobile}>
-        <FormRow label={t('interfaceLanguage')} isMobile={isMobile}>
+      {group === 'uiSettings' && <>
+        <FormRow label={t('interfaceLanguage')}>
           <Select value={lang} onChange={(e) => languageMutation.mutate(e.target.value as 'zh' | 'en')}>
             <SelectItem value="zh">{t('languageZh')}</SelectItem>
             <SelectItem value="en">{t('languageEn')}</SelectItem>
           </Select>
         </FormRow>
-      </SettingSection>
+      </>}
 
+        </fieldset>
+      </div>}
       <SlotRenderer target="settings.sub_section" />
     </>
   );
