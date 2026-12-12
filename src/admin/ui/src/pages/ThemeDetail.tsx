@@ -1,3 +1,4 @@
+import { ThemeSample } from './ThemeSample';
 import { useState, useEffect, useRef } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useQuery, useMutation } from '@tanstack/react-query';
@@ -14,21 +15,19 @@ import { usePreview } from '../preview';
 
 const emptyConfig: Record<string, unknown> = {};
 
-const sectionStyle: React.CSSProperties = {
-  background: 'var(--md-surface-container-lowest)',
-  borderRadius: 'var(--radius-lg)',
-  overflow: 'hidden',
-};
-
 export default function ThemeDetail() {
   const { slug } = useParams<{ slug: string }>();
+  return <ThemeEditor key={slug} slug={slug} />;
+}
+
+function ThemeEditor({ slug }: { slug?: string }) {
   const navigate = useNavigate();
   const toast = useToast();
   const { t, format } = useI18n();
 
   const [saving, setSaving] = useState(false);
   const [activating, setActivating] = useState(false);
-  const [formData, setFormData] = useState<Record<string, unknown>>({});
+  const [formData, setFormData] = useState<Record<string, unknown> | null>(null);
 
   // 预览上下文
   const { registerScene, unregisterScene, refresh } = usePreview();
@@ -40,8 +39,7 @@ export default function ThemeDetail() {
     staleTime: 0,
   });
 
-  // 当 detail 变化时初始化 formData
-  const currentFormData = detail ? detail.config ?? emptyConfig : formData;
+  const currentFormData = formData ?? detail?.config ?? emptyConfig;
 
   // 用 ref 保持最新数据，避免频繁重新注册场景
   const currentFormDataRef = useRef(currentFormData);
@@ -77,8 +75,11 @@ export default function ThemeDetail() {
     mutationFn: async () => {
       if (!slug) return;
       await saveThemeConfig(slug, currentFormData);
+      return currentFormData;
     },
-    onSuccess: () => {
+    onSuccess: saved => {
+      if (saved && detail) getQueryClient().setQueryData(['theme-detail', slug], { ...detail, config: saved });
+      setFormData(current => current === saved ? null : current);
       toast(t('saveThemeConfigSuccess'), 'success');
       setSaving(false);
     },
@@ -96,6 +97,7 @@ export default function ThemeDetail() {
     onSuccess: () => {
       toast(t('activateThemeSuccess'), 'success');
       setActivating(false);
+      getQueryClient().invalidateQueries({ queryKey: ['section-layout'] });
       getQueryClient().invalidateQueries({ queryKey: ['theme-detail', slug] });
       getQueryClient().invalidateQueries({ queryKey: ['themes'] });
     },
@@ -126,87 +128,35 @@ export default function ThemeDetail() {
   const { manifest, schema } = detail;
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '20px', height: '100%' }}>
-      <PageHeader
-        title={manifest.name}
-        subtitle={manifest.description}
-        actions={
-          <div style={{ display: 'flex', gap: '12px' }}>
-            <Button
-              onClick={() => void handleActivate()}
-              loading={activating}
-              variant="primary"
-            >
-              {t('activateTheme')}
-            </Button>
-            <Button onClick={() => navigate('/themes')} variant="ghost">
-              {t('backToList')}
-            </Button>
-          </div>
-        }
-      />
-
-      <div style={{ flex: 1, display: 'flex', gap: '20px', minHeight: 0 }}>
-        {/* 左侧：主题信息 + 配置 */}
-        <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: '20px', overflowY: 'auto' }}>
-          <section style={sectionStyle}>
-            <div style={{ padding: '20px 24px', background: 'var(--md-surface-container-low)' }}>
-              <div style={{ fontSize: '15px', fontWeight: 700, color: 'var(--md-on-surface)' }}>{t('themeInfo')}</div>
+    <div className="theme-page">
+      <PageHeader title={manifest.name} subtitle={manifest.description}
+        actions={<>
+          <Button variant="ghost" onClick={() => navigate('/themes')}>{t('backToList')}</Button>
+          <Button onClick={handleActivate} loading={activating}>{t('activateTheme')}</Button>
+        </>} />
+      <div className="theme-workspace">
+        <section className="theme-settings">
+          <h2>{t('themeInfo')}</h2>
+          <dl>
+            {[[t('identifierLabel'), manifest.slug], [t('versionLabel'), 'v' + manifest.version],
+              [t('authorText'), manifest.author || t('unknown')], [t('minVersionText'), manifest.min_colophon_version || t('undeclared')]]
+              .map(([key, value]) => <div key={key}><dt>{key}</dt><dd>{value}</dd></div>)}
+          </dl>
+          {Object.keys(schema).length > 0 && <>
+            <h2>{t('themeConfig')}</h2>
+            <p>{t('themeConfigDesc')}</p>
+            {Object.entries(schema).map(([key, field]) => (
+              <ThemeConfigFieldInput key={key} field={field} value={currentFormData[key]}
+                onChange={val => setFormData({ ...currentFormData, [key]: val })} t={t} format={format} />
+            ))}
+            <div className="theme-buttons">
+              <Button onClick={handleSave} loading={saving}>{t('saveConfig')}</Button>
+              <Button onClick={() => setFormData(null)} variant="ghost" disabled={saving}>{t('resetConfig')}</Button>
             </div>
-            <div style={{ padding: '20px 24px', display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '16px' }}>
-              <div>
-                <div style={{ fontSize: '12px', color: 'var(--md-outline)', marginBottom: '6px' }}>{t('identifierLabel')}</div>
-                <div style={{ fontSize: '14px', fontFamily: 'monospace', color: 'var(--md-on-surface)' }}>{manifest.slug}</div>
-              </div>
-              <div>
-                <div style={{ fontSize: '12px', color: 'var(--md-outline)', marginBottom: '6px' }}>{t('versionLabel')}</div>
-                <div style={{ fontSize: '14px', color: 'var(--md-on-surface)' }}>v{manifest.version}</div>
-              </div>
-              <div>
-                <div style={{ fontSize: '12px', color: 'var(--md-outline)', marginBottom: '6px' }}>{t('authorText')}</div>
-                <div style={{ fontSize: '14px', color: 'var(--md-on-surface)' }}>{manifest.author || t('unknown')}</div>
-              </div>
-              <div>
-                <div style={{ fontSize: '12px', color: 'var(--md-outline)', marginBottom: '6px' }}>{t('minVersionText')}</div>
-                <div style={{ fontSize: '14px', color: 'var(--md-on-surface)' }}>{manifest.min_colophon_version || t('undeclared')}</div>
-              </div>
-            </div>
-          </section>
-
-          {Object.keys(schema).length > 0 && (
-            <section style={sectionStyle}>
-              <div style={{ padding: '20px 24px', background: 'var(--md-surface-container-low)' }}>
-                <div style={{ fontSize: '15px', fontWeight: 700, color: 'var(--md-on-surface)' }}>{t('themeConfig')}</div>
-                <div style={{ fontSize: '12.5px', color: 'var(--md-outline)', marginTop: '4px' }}>
-                  {t('themeConfigDesc')}
-                </div>
-              </div>
-              <div style={{ padding: '20px 24px', display: 'flex', flexDirection: 'column', gap: '16px' }}>
-                {Object.entries(schema).map(([key, field]) => (
-                  <ThemeConfigFieldInput
-                    key={key}
-                    field={field}
-                    value={currentFormData[key]}
-                    onChange={(val) => setFormData({ ...currentFormData, [key]: val })}
-                    t={t}
-                    format={format}
-                  />
-                ))}
-                <div style={{ display: 'flex', gap: '12px', marginTop: '12px' }}>
-                  <Button onClick={() => void handleSave()} loading={saving}>
-                    {t('saveConfig')}
-                  </Button>
-                  <Button onClick={() => setFormData(detail.config)} variant="ghost">
-                    {t('resetConfig')}
-                  </Button>
-                </div>
-              </div>
-            </section>
-          )}
-        </div>
-
+          </>}
+        </section>
+        <ThemeSample slug={manifest.slug} config={currentFormData} />
       </div>
-
     </div>
   );
 }
@@ -224,7 +174,7 @@ function ThemeConfigFieldInput({ field, value, onChange, t, format }: ThemeConfi
     return (
       <Input
         label={field.label}
-        value={(value as string) || field.default || ''}
+        value={(value as string) ?? field.default ?? ''}
         onChange={(e) => onChange(e.target.value)}
         placeholder={field.default ? format('defaultValuePrefix', { value: field.default }) : ''}
       />
@@ -240,7 +190,7 @@ function ThemeConfigFieldInput({ field, value, onChange, t, format }: ThemeConfi
         <div style={{ display: 'flex', gap: '12px', alignItems: 'center' }}>
           <input
             type="color"
-            value={(value as string) || field.default || '#000000'}
+            value={(value as string) ?? field.default ?? '#000000'}
             onChange={(e) => onChange(e.target.value)}
             style={{
               width: '60px',
@@ -252,7 +202,7 @@ function ThemeConfigFieldInput({ field, value, onChange, t, format }: ThemeConfi
             }}
           />
           <span style={{ fontSize: '13px', color: 'var(--md-on-surface-variant)', fontFamily: 'monospace' }}>
-            {(value as string) || field.default || '#000000'}
+            {(value as string) ?? field.default ?? '#000000'}
           </span>
         </div>
       </div>
@@ -264,8 +214,8 @@ function ThemeConfigFieldInput({ field, value, onChange, t, format }: ThemeConfi
       <Input
         label={field.label}
         type="number"
-        value={(value as number) || field.default || 0}
-        onChange={(e) => onChange(parseInt(e.target.value, 10))}
+        value={(value as number) ?? field.default ?? 0}
+        onChange={(e) => onChange(e.target.valueAsNumber || 0)}
         placeholder={field.default ? format('defaultValuePrefix', { value: field.default }) : ''}
       />
     );
@@ -275,7 +225,7 @@ function ThemeConfigFieldInput({ field, value, onChange, t, format }: ThemeConfi
     return (
       <Select
         label={field.label}
-        value={(value as string) || field.default || ''}
+        value={(value as string) ?? field.default ?? ''}
         onChange={(e) => onChange(e.target.value)}
       >
         <SelectItem value="__none__">{t('pleaseSelectOption')}</SelectItem>

@@ -723,4 +723,21 @@ test.describe.serial('Colophon Full Acceptance Flow', () => {
       expect((await page.request.patch(path, { data: { slug: 'image' } })).ok()).toBe(true);
     }
   });
+
+  test('Theme details and live layout controls fit a phone', async () => {
+    const original = page.viewportSize()!;
+    try {
+      await page.setViewportSize({ width: 390, height: 844 });
+      await page.goto('/admin/themes');
+      const active = page.locator('.theme-gallery article[data-active=true]');
+      await expect(active.locator('iframe')).toHaveAttribute('srcdoc', /<html/i);
+      await active.getByRole('button', { name: '详情' }).click();
+      await expect(page.locator('.theme-settings')).toBeVisible();
+      await expect(page.locator('.theme-workspace iframe')).toHaveAttribute('srcdoc', /<html/i);
+      await page.goto('/admin/themes/home-layout');
+      await expect(page.getByLabel('添加区块')).toBeVisible();
+      await expect(page.locator('.section-preview iframe')).toBeVisible();
+      expect(await page.locator('.studio-main').evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+    } finally { await page.setViewportSize(original); }
+  });
 });

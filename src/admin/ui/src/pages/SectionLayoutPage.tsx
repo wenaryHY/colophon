@@ -1,9 +1,10 @@
+import './themes.css';
 import { useEffect, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiClient } from '../lib/api';
 import { unwrapApiData } from '../api/client';
 import type { components } from '../api/schema';
-import { useParams } from 'react-router-dom';
+import { Link, useParams } from 'react-router-dom';
 import { Button } from '../components/Button';
 import { PageHeader } from '../components/PageHeader';
 import { useToast } from '../contexts/ToastContext';
@@ -99,14 +100,14 @@ function LayoutForm({ layout, schema, pageId }: LayoutData & { pageId?: string }
     <>
       <PageHeader
         title={pageId ? t('pageLayout') : t('homeLayout')}
-        actions={<Button onClick={() => save.mutate()} loading={save.isPending}>{t('save')}</Button>}
+        actions={<><Link className="collection-quiet" to={pageId ? '/posts/' + pageId + '/edit' : '/themes'}>{zh ? '返回' : 'Back'}</Link><Button onClick={() => save.mutate()} loading={save.isPending}>{t('save')}</Button></>}
       />
-      <label>
+      <label className="collection-check">
         <input type="checkbox" checked={enabled} onChange={event => setEnabled(event.target.checked)} />
         {pageId ? t('usePageLayout') : zh ? '启用首页区块布局' : 'Use sections on the homepage'}
       </label>
-      <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'start', gap: 16, marginTop: 16 }}>
-        <div style={{ flex: '1 1 320px', minWidth: 0 }}>
+      <div className="theme-workspace">
+        <div className="section-edit">
           {Object.keys(schema).length === 0 && <p>{zh ? '当前主题没有可用区块。' : 'The active theme provides no sections.'}</p>}
           <label>
             {zh ? '添加区块' : 'Add section'}
@@ -130,7 +131,6 @@ function LayoutForm({ layout, schema, pageId }: LayoutData & { pageId?: string }
                   if (dragId.current !== null) moveBlock(dragId.current, position);
                   dragId.current = null;
                 }}
-                style={{ marginBlock: 12, padding: 12, border: '1px solid var(--md-outline-variant)' }}
               >
                 <legend>{definition?.label ?? block.type}</legend>
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
@@ -184,13 +184,13 @@ function LayoutForm({ layout, schema, pageId }: LayoutData & { pageId?: string }
             );
           })}
         </div>
-        <div style={{ flex: '1 1 320px', minWidth: 0 }}>
+        <div className="section-preview">
+          <h2>{zh ? '实时预览' : 'Live preview'}</h2>
           {previewError && <p role="alert">{previewError}</p>}
           <iframe
             sandbox=""
             title={pageId ? t('pageLayoutPreview') : zh ? '首页区块实时预览' : 'Live homepage section preview'}
-            srcDoc={`<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data: https:; style-src 'unsafe-inline'"><body>${preview}</body>`}
-            style={{ width: '100%', minHeight: 420, border: '1px solid var(--md-outline-variant)', background: 'white' }}
+            srcDoc={`<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data: https:; style-src 'unsafe-inline'"><style>body{font:16px/1.7 system-ui;color:#202124;margin:0}section{padding:24px;border-bottom:1px solid #eee}a{color:#1967d2}img{max-width:100%}</style><body>${preview}</body>`}
           />
         </div>
       </div>
