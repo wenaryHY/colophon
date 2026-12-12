@@ -3303,6 +3303,7 @@
               "name",
               "slug",
               "sort_order",
+              "media_count",
               "created_at",
               "updated_at"
             ],
@@ -3336,6 +3337,10 @@
               },
               "id": {
                 "type": "string"
+              },
+              "media_count": {
+                "type": "integer",
+                "format": "int64"
               },
               "name": {
                 "type": "string"
@@ -4416,6 +4421,7 @@
                 "name",
                 "slug",
                 "sort_order",
+                "media_count",
                 "created_at",
                 "updated_at"
               ],
@@ -4449,6 +4455,10 @@
                 },
                 "id": {
                   "type": "string"
+                },
+                "media_count": {
+                  "type": "integer",
+                  "format": "int64"
                 },
                 "name": {
                   "type": "string"
@@ -5883,6 +5893,7 @@
           "name",
           "slug",
           "sort_order",
+          "media_count",
           "created_at",
           "updated_at"
         ],
@@ -5916,6 +5927,10 @@
           },
           "id": {
             "type": "string"
+          },
+          "media_count": {
+            "type": "integer",
+            "format": "int64"
           },
           "name": {
             "type": "string"

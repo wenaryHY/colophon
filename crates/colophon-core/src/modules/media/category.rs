@@ -72,7 +72,8 @@ pub async fn update_category(
         ));
     }
 
-    let slug = body.slug.unwrap_or(current.slug).trim().to_string();
+    let old_slug = current.slug;
+    let slug = body.slug.as_deref().unwrap_or(&old_slug).trim().to_owned();
     if slug.is_empty() {
         return Err(AppError::BadRequest(
             "media category slug is required".into(),
@@ -94,9 +95,20 @@ pub async fn update_category(
         sort_order: body.sort_order.unwrap_or(current.sort_order),
         ..current
     };
-    update_category_repo(&state.pool, &updated).await?;
+    let mut tx = state.pool.begin().await?;
+    update_category_repo(&mut *tx, &updated).await?;
+    if updated.slug != old_slug {
+        sqlx::query(
+            "UPDATE media SET category = ?, updated_at = datetime('now') WHERE category = ?",
+        )
+        .bind(&updated.slug)
+        .bind(&old_slug)
+        .execute(&mut *tx)
+        .await?;
+    }
+    tx.commit().await?;
 
-    get_category(&state.pool, id)
+    get_category(&state.pool, &updated.id)
         .await?
         .ok_or(AppError::NotFound(format!("媒体分类 '{id}' 未找到")))
 }
@@ -105,16 +117,25 @@ pub async fn delete_category(state: Arc<AppState>, id: &str) -> AppResult<serde_
     let category = get_category(&state.pool, id)
         .await?
         .ok_or(AppError::NotFound(format!("媒体分类 '{id}' 未找到")))?;
-    if ["image", "audio", "video", "document", "archive", "other"].contains(&category.slug.as_str())
+    if [
+        "cat_image",
+        "cat_audio",
+        "cat_video",
+        "cat_document",
+        "cat_archive",
+        "cat_other",
+    ]
+    .contains(&category.id.as_str())
     {
         return Err(AppError::BadRequest(
             "default media categories cannot be deleted".into(),
         ));
     }
 
-    sqlx::query("UPDATE media SET category = 'other' WHERE category = ?")
+    let mut tx = state.pool.begin().await?;
+    sqlx::query("UPDATE media SET category = (SELECT slug FROM media_categories WHERE id = 'cat_other') WHERE category = ?")
         .bind(&category.slug)
-        .execute(&state.pool)
+        .execute(&mut *tx)
         .await?;
 
     sqlx::query(
@@ -122,10 +143,11 @@ pub async fn delete_category(state: Arc<AppState>, id: &str) -> AppResult<serde_
          SET deleted_at = datetime('now'), updated_at = datetime('now')
          WHERE id = ?",
     )
-    .bind(id)
-    .execute(&state.pool)
+    .bind(&category.id)
+    .execute(&mut *tx)
     .await?;
 
+    tx.commit().await?;
     deleted_json()
 }
 
@@ -149,7 +171,15 @@ pub async fn ensure_category_exists_or_resolve(
         return Ok(resolve_category_slug(&state.pool, category).await?);
     }
 
-    Ok(infer_category_by_extension(ext))
+    let inferred = infer_category_by_extension(ext);
+    // The built-in category ID remains stable when an administrator edits its slug.
+    let slug = sqlx::query_scalar::<_, String>(
+        "SELECT slug FROM media_categories WHERE id = ? AND deleted_at IS NULL",
+    )
+    .bind(format!("cat_{inferred}"))
+    .fetch_optional(&state.pool)
+    .await?;
+    Ok(slug.unwrap_or(inferred))
 }
 
 fn infer_category_by_extension(ext: &str) -> String {
@@ -214,24 +244,10 @@ async fn list_categories_repo<'e, E>(executor: E) -> Result<Vec<MediaCategory>, 
 where
     E: sqlx::Executor<'e, Database = sqlx::Sqlite>,
 {
-    sqlx::query_as!(
-        MediaCategory,
-        r#"
-        SELECT
-            id,
-            name,
-            slug,
-            description,
-            icon,
-            color,
-            sort_order,
-            created_at,
-            updated_at,
-            deleted_at
-        FROM media_categories
-        WHERE deleted_at IS NULL
-        ORDER BY sort_order ASC, name ASC
-        "#
+    sqlx::query_as::<_, MediaCategory>(
+        "SELECT c.*, (SELECT COUNT(*) FROM media WHERE category = c.slug AND deleted_at IS NULL) AS media_count
+         FROM media_categories c WHERE c.deleted_at IS NULL
+         ORDER BY c.sort_order, c.name",
     )
     .fetch_all(executor)
     .await
@@ -241,27 +257,11 @@ async fn get_category<'e, E>(executor: E, id: &str) -> Result<Option<MediaCatego
 where
     E: sqlx::Executor<'e, Database = sqlx::Sqlite>,
 {
-    sqlx::query_as!(
-        MediaCategory,
-        r#"
-        SELECT
-            id,
-            name,
-            slug,
-            description,
-            icon,
-            color,
-            sort_order,
-            created_at,
-            updated_at,
-            deleted_at
-        FROM media_categories
-        WHERE (id = ? OR slug = ?) AND deleted_at IS NULL
-        LIMIT 1
-        "#,
-        id,
-        id
-    )
+    sqlx::query_as::<_, MediaCategory>(
+        "SELECT c.*, (SELECT COUNT(*) FROM media WHERE category = c.slug AND deleted_at IS NULL) AS media_count
+         FROM media_categories c WHERE c.deleted_at IS NULL
+         AND (c.id = ?1 OR c.slug = ?1) LIMIT 1",
+    ).bind(id)
     .fetch_optional(executor)
     .await
 }

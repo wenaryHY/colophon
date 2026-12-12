@@ -10,6 +10,7 @@ pub struct MediaCategory {
     pub icon: Option<String>,
     pub color: Option<String>,
     pub sort_order: i64,
+    pub media_count: i64,
     pub created_at: String,
     pub updated_at: String,
     pub deleted_at: Option<String>,

@@ -1190,6 +1190,8 @@ export interface components {
                 description?: string | null;
                 icon?: string | null;
                 id: string;
+                /** Format: int64 */
+                media_count: number;
                 name: string;
                 slug: string;
                 /** Format: int64 */
@@ -1589,6 +1591,8 @@ export interface components {
                 description?: string | null;
                 icon?: string | null;
                 id: string;
+                /** Format: int64 */
+                media_count: number;
                 name: string;
                 slug: string;
                 /** Format: int64 */
@@ -2013,6 +2017,8 @@ export interface components {
             description?: string | null;
             icon?: string | null;
             id: string;
+            /** Format: int64 */
+            media_count: number;
             name: string;
             slug: string;
             /** Format: int64 */

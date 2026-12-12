@@ -15,6 +15,7 @@ export function useMediaCategories() {
     mutationFn: (data: CreateMediaCategoryRequest) => createMediaCategory(data),
     onSuccess: () => {
       getQueryClient().invalidateQueries({ queryKey: QUERY_KEY });
+      getQueryClient().invalidateQueries({ queryKey: ['media'] });
     },
   });
 
@@ -23,6 +24,7 @@ export function useMediaCategories() {
       updateMediaCategory(id, data),
     onSuccess: () => {
       getQueryClient().invalidateQueries({ queryKey: QUERY_KEY });
+      getQueryClient().invalidateQueries({ queryKey: ['media'] });
     },
   });
 
@@ -30,6 +32,7 @@ export function useMediaCategories() {
     mutationFn: (id: string) => deleteMediaCategory(id),
     onSuccess: () => {
       getQueryClient().invalidateQueries({ queryKey: QUERY_KEY });
+      getQueryClient().invalidateQueries({ queryKey: ['media'] });
     },
   });
 
