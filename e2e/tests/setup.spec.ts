@@ -740,4 +740,20 @@ test.describe.serial('Colophon Full Acceptance Flow', () => {
       expect(await page.locator('.studio-main').evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
     } finally { await page.setViewportSize(original); }
   });
+
+  test('Plugin installation help and runtime refresh fit a phone', async () => {
+    const original = page.viewportSize()!;
+    try {
+      await page.setViewportSize({width: 360, height: 800});
+      await page.goto('/admin/plugins');
+      await page.getByRole('button', {name:'安装指南'}).click();
+      await expect(page.getByRole('dialog')).toContainText('plugin.wasm');
+      await page.keyboard.press('Escape');
+      const refresh = page.waitForResponse(r => r.url().endsWith('/admin/plugins') && r.ok());
+      await page.getByRole('button', {name:'刷新列表'}).click();
+      await refresh;
+      await expect(page.locator('.integration-list')).toContainText('已安装');
+      expect(await page.locator('.studio-main').evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+    } finally { await page.setViewportSize(original); }
+  });
 });

@@ -1,4 +1,6 @@
-import { lazy, Suspense, useState, useEffect } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { apiData, API_PREFIX } from './lib/api';
+import { lazy, Suspense, useState } from 'react';
 import { BrowserRouter, Navigate, Outlet, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from './contexts/AuthContext';
 import { useResponsive } from './hooks/useResponsive';
@@ -154,13 +156,13 @@ function AdminGate() {
 }
 
 function SlotsProvider({ children }: { children: React.ReactNode }) {
-  const [slots, setSlots] = useState<SlotInfo[]>([]);
-  useEffect(() => {
-    fetch('/api/v1/admin/plugins/slots', { credentials: 'include' })
-      .then(r => r.json())
-      .then(d => setSlots(d.data?.slots || []))
-      .catch(() => {});
-  }, []);
+  const { user } = useAuth();
+  const { data } = useQuery({
+    queryKey: ['plugins', 'slots'],
+    queryFn: () => apiData<{slots: SlotInfo[]}>(API_PREFIX + '/admin/plugins/slots'),
+    enabled: !!user,
+  });
+  const slots = user ? data?.slots ?? [] : [];
   return <SlotsContext.Provider value={{ slots }}>{children}</SlotsContext.Provider>;
 }
 
