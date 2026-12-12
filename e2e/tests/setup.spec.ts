@@ -847,7 +847,7 @@ test.describe.serial('Colophon Full Acceptance Flow', () => {
     try {
       await page.setViewportSize({width:360,height:800});
       await page.goto('/admin/backups');
-      const row = page.locator('article').filter({hasText:'completed'}).first();
+      const row = page.locator('article').filter({hasText:'已完成'}).first();
       await row.getByRole('button',{name:'合并恢复'}).click();
       await expect(page.getByRole('dialog')).toBeVisible();
       await page.keyboard.press('Escape');
@@ -906,6 +906,31 @@ test.describe.serial('Colophon Full Acceptance Flow', () => {
       await page.reload();
       await expect(page.locator('article').first()).toContainText('Posts shortcut');
       expect(await page.locator('.studio-main').evaluate(el=>el.scrollWidth<=el.clientWidth)).toBe(true);
+    } finally {await page.setViewportSize(original);}
+  });
+
+  test('Dark mobile navigation and short dialogs keep controls accessible', async () => {
+    const original = page.viewportSize()!;
+    try {
+      await page.setViewportSize({width: 360, height: 720});
+      await page.goto('/admin/api-keys');
+      const menu = page.getByRole('button',{name:'打开导航'});
+      await menu.click();
+      const drawer = page.getByRole('dialog',{name:'后台导航'});
+      await drawer.getByRole('button',{name:'深色'}).click();
+      await expect(page.locator('html')).toHaveAttribute('data-theme','dark');
+      await page.keyboard.press('Escape');
+      await expect(menu).toBeFocused();
+      await page.setViewportSize({width: 568,height:320});
+      const create = page.getByRole('button',{name:'新建密钥'});
+      await create.click();
+      const modal = page.getByRole('dialog');
+      await modal.getByRole('button',{name:'取消'}).click();
+      await expect(create).toBeFocused();
+      await menu.click();
+      await drawer.getByRole('button',{name:'浅色'}).click();
+      await page.keyboard.press('Escape');
+      await expect(page.locator('html')).toHaveAttribute('data-theme','light');
     } finally {await page.setViewportSize(original);}
   });
 });

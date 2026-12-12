@@ -127,7 +127,7 @@ function AdminLayout() {
       <div className="studio-workspace">
         {(!isEditorRoute || !isMobile) && <AdminHeader mobile={isMobile} drawerOpen={mobileOpen} openDrawer={() => setMobileOpen(true)} />}
         <main className={`studio-main${isEditorRoute ? ' studio-main-editor' : ''}`}>
-          <Suspense fallback={<PostsSkeleton />}>
+          <Suspense fallback={<div className="studio-route-loading" role="status"><progress />{lang === "zh" ? "正在加载页面…" : "Loading page…"}</div>}>
             <Outlet />
           </Suspense>
         </main>

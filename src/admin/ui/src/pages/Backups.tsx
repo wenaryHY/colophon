@@ -202,8 +202,8 @@ export default function Backups() {
       <div className="integration-mark"><Archive /></div>
       <div className="integration-copy">
         <div className="integration-line"><h2>{formatDateTime(b.created_at)}</h2>
-          <span className="integration-chip" data-tone={b.status === 'completed' ? 'success' : b.status === 'failed' ? 'error' : undefined}>{b.status}</span></div>
-        <p>{b.provider} · {formatBytes(b.size)} · <code>{b.id.slice(0,8)}</code></p>
+          <span className="integration-chip" data-tone={b.status === 'completed' ? 'success' : b.status === 'failed' ? 'error' : undefined}>{zh ? ({completed:'已完成',failed:'失败',pending:'等待中',running:'备份中',in_progress:'备份中'} as Record<string,string>)[b.status] ?? b.status : b.status}</span></div>
+        <p>{b.provider === 'local' ? t('providerLocal') : b.provider} · {formatBytes(b.size)} · <code>{b.id.slice(0,8)}</code></p>
         {b.error_message && <p className="integration-error">{b.error_message}</p>}
       </div>
       <div className="integration-actions">
