@@ -337,10 +337,7 @@ export default function Login() {
             display: 'flex', alignItems: 'center', justifyContent: 'center',
             margin: '0 auto 12px',
           }}>
-            <svg width="28" height="28" viewBox="0 0 24 24" fill="none">
-              <path d="M12 2L2 7l10 5 10-5-10-5z" fill="white" opacity="0.95"/>
-              <path d="M2 17l10 5 10-5M2 12l10 5 10-5" stroke="white" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" opacity="0.6"/>
-            </svg>
+            <img width="44" height="44" src="/static/logo-icon.svg?v=1a73e8" alt="" />
           </div>
           {/* 标题 — Manrope 字体 */}
           <h1 style={{ color: '#ffffff', fontSize: '22px', fontWeight: 800, margin: 0, letterSpacing: '-0.5px', lineHeight: 1.15, fontFamily: "'Manrope', sans-serif" }}>{t('title')}</h1>

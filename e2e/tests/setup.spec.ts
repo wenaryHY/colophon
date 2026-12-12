@@ -40,6 +40,9 @@ test.describe.serial('Colophon Full Acceptance Flow', () => {
 
   test('1. Complete setup wizard and enter admin', async () => {
     await page.goto('/setup');
+    const mark = await page.request.get('/static/logo-icon.svg');
+    expect(mark.ok()).toBe(true);
+    expect(await mark.text()).toContain('40,4 40,20 56,20');
     await expect(page.getByText('完成首次安装')).toBeVisible();
 
     await page.fill('input[placeholder="Colophon"]', 'E2E Test Site');

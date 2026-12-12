@@ -33,10 +33,7 @@
   min-height: 64px; flex-shrink: 0;
 }
 .studio-brand { display: inline-flex; align-items: center; gap: 10px; min-height: 44px; color: var(--foreground); cursor: pointer; }
-.studio-monogram {
-  width: 32px; height: 32px; display: grid; place-items: center; flex-shrink: 0;
-  border-radius: 11px; font-weight: 800; background: var(--primary); color: var(--primary-foreground);
-}
+.studio-monogram { width: 32px; height: 32px; flex-shrink: 0; }
 .studio-nav { flex: 1; min-height: 0; overflow: auto; padding: 6px 10px 12px; }
 .studio-drawer, .studio-modal {
   border: 0; padding: 0; color: var(--foreground);

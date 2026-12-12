@@ -163,11 +163,11 @@ export function Sidebar({
         if (isTablet) setIsExpanded(false);
       }}
     >
-      {/* ── 顶部品牌区 —— 设计稿 "C" logo + Colophon ── */}
+      {/* ── 顶部品牌区 ── */}
       <div className="studio-brand-row">
         <button type="button" className="studio-brand" aria-label="Colophon"
           onClick={() => { onNavigate('dashboard'); if (isMobile) setMobileOpen(false); }}>
-          <span className="studio-monogram" aria-hidden="true">C</span>
+          <img className="studio-monogram" src="/static/logo-icon.svg?v=1a73e8" alt="" />
         {showText && (
           <span style={{
             fontSize: '15px',

@@ -404,7 +404,7 @@ export default function Setup() {
             <div className="md3-header-top">
               <div>
                 <div className="md3-badge">
-                  {t('setupBadge')}
+                  <img width="24" height="24" src="/static/logo-icon.svg?v=1a73e8" alt="" /> {t('setupBadge')}
                 </div>
                 <h1 className="md3-header-title font-headline">{t('setupTitle')}</h1>
                 <p className="md3-header-desc">
