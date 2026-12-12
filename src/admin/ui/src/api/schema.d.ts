@@ -216,6 +216,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/insights/counts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Article counts by taxonomy ID. Unused categories and tags have no entry. */
+        get: operations["counts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/insights/overview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** All active articles, with up to 90 UTC days of publication counts. */
+        get: operations["overview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/insights/runtime": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Sample the current process and probe the database and full-text index. */
+        get: operations["runtime"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/layouts/home": {
         parameters: {
             query?: never;
@@ -925,8 +976,8 @@ export interface components {
             visibility: components["schemas"]["Visibility"];
         };
         AdminPostResponse: components["schemas"]["AdminPost"] & {
-            custom_html_source?: string | null;
             content_document?: null | components["schemas"]["ArticleDocument"];
+            custom_html_source?: string | null;
             tags: components["schemas"]["Tag"][];
         };
         ApiKeyListItem: {
@@ -949,6 +1000,7 @@ export interface components {
             code: number;
             data?: components["schemas"]["AdminPost"] & {
                 content_document?: null | components["schemas"]["ArticleDocument"];
+                custom_html_source?: string | null;
                 tags: components["schemas"]["Tag"][];
             };
             message: string;
@@ -1234,6 +1286,7 @@ export interface components {
             data?: {
                 items: (components["schemas"]["AdminPost"] & {
                     content_document?: null | components["schemas"]["ArticleDocument"];
+                    custom_html_source?: string | null;
                     tags: components["schemas"]["Tag"][];
                 })[];
                 pagination: components["schemas"]["PaginationMeta"];
@@ -1295,6 +1348,49 @@ export interface components {
          *     utoipa 5 移除了 `#[aliases]` 支持，泛型 `ApiResponse<T>` 通过 `schemas()` 直接注册
          *     具体实例（如 `ApiResponse<LoginResponseData>`）来生成具名 schema。
          */
+        ApiResponse_PostCounts: {
+            /** Format: int32 */
+            code: number;
+            data?: {
+                counts: {
+                    [key: string]: number;
+                };
+            };
+            message: string;
+            request_id: string;
+        };
+        /**
+         * @description 通用 API 响应包装。
+         *
+         *     utoipa 5 移除了 `#[aliases]` 支持，泛型 `ApiResponse<T>` 通过 `schemas()` 直接注册
+         *     具体实例（如 `ApiResponse<LoginResponseData>`）来生成具名 schema。
+         */
+        ApiResponse_PostOverview: {
+            /** Format: int32 */
+            code: number;
+            data?: {
+                draft?: null | components["schemas"]["PostLink"];
+                /** Format: int64 */
+                drafts: number;
+                /** Format: int64 */
+                published: number;
+                recent: components["schemas"]["PostLink"][];
+                today: string;
+                /** Format: int64 */
+                total: number;
+                trend: {
+                    [key: string]: number;
+                };
+            };
+            message: string;
+            request_id: string;
+        };
+        /**
+         * @description 通用 API 响应包装。
+         *
+         *     utoipa 5 移除了 `#[aliases]` 支持，泛型 `ApiResponse<T>` 通过 `schemas()` 直接注册
+         *     具体实例（如 `ApiResponse<LoginResponseData>`）来生成具名 schema。
+         */
         ApiResponse_Revision: {
             /** Format: int32 */
             code: number;
@@ -1310,6 +1406,26 @@ export interface components {
                 /** Format: int64 */
                 revision_number: number;
                 title: string;
+            };
+            message: string;
+            request_id: string;
+        };
+        /**
+         * @description 通用 API 响应包装。
+         *
+         *     utoipa 5 移除了 `#[aliases]` 支持，泛型 `ApiResponse<T>` 通过 `schemas()` 直接注册
+         *     具体实例（如 `ApiResponse<LoginResponseData>`）来生成具名 schema。
+         */
+        ApiResponse_RuntimeSample: {
+            /** Format: int32 */
+            code: number;
+            data?: {
+                database: boolean;
+                /** Format: int64 */
+                rss_bytes?: number | null;
+                search: boolean;
+                /** Format: int64 */
+                uptime_seconds?: number | null;
             };
             message: string;
             request_id: string;
@@ -1835,6 +1951,8 @@ export interface components {
             text?: string | null;
             type: string;
         };
+        /** @enum {string} */
+        GroupBy: "category" | "tag";
         HashMap: {
             [key: string]: {
                 default?: string | null;
@@ -1955,6 +2073,7 @@ export interface components {
         PaginatedResponse_AdminPostResponse: {
             items: (components["schemas"]["AdminPost"] & {
                 content_document?: null | components["schemas"]["ArticleDocument"];
+                custom_html_source?: string | null;
                 tags: components["schemas"]["Tag"][];
             })[];
             pagination: components["schemas"]["PaginationMeta"];
@@ -2002,6 +2121,30 @@ export interface components {
             page_size: number;
             /** Format: int64 */
             total: number;
+        };
+        PostCounts: {
+            counts: {
+                [key: string]: number;
+            };
+        };
+        PostLink: {
+            id: string;
+            published_at?: string | null;
+            title: string;
+        };
+        PostOverview: {
+            draft?: null | components["schemas"]["PostLink"];
+            /** Format: int64 */
+            drafts: number;
+            /** Format: int64 */
+            published: number;
+            recent: components["schemas"]["PostLink"][];
+            today: string;
+            /** Format: int64 */
+            total: number;
+            trend: {
+                [key: string]: number;
+            };
         };
         /**
          * @description 文章发布状态。
@@ -2097,6 +2240,14 @@ export interface components {
          * @enum {string}
          */
         Role: "Admin" | "Member";
+        RuntimeSample: {
+            database: boolean;
+            /** Format: int64 */
+            rss_bytes?: number | null;
+            search: boolean;
+            /** Format: int64 */
+            uptime_seconds?: number | null;
+        };
         /** @description 保存主题配置请求 */
         SaveThemeConfigRequest: {
             config: {
@@ -2715,6 +2866,65 @@ export interface operations {
             };
         };
     };
+    counts: {
+        parameters: {
+            query: {
+                group: components["schemas"]["GroupBy"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponse_PostCounts"];
+                };
+            };
+        };
+    };
+    overview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponse_PostOverview"];
+                };
+            };
+        };
+    };
+    runtime: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponse_RuntimeSample"];
+                };
+            };
+        };
+    };
     get_home_layout: {
         parameters: {
             query?: never;
@@ -3051,6 +3261,7 @@ export interface operations {
             query?: {
                 page?: number | null;
                 page_size?: number | null;
+                category_id?: string | null;
                 keyword?: string | null;
                 status?: null | components["schemas"]["PostStatus"];
                 content_type?: null | components["schemas"]["ContentType"];

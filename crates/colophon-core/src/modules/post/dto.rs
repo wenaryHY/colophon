@@ -11,6 +11,7 @@ pub struct PostQuery {
     pub page: Option<i64>,
     #[serde(default)]
     pub page_size: Option<i64>,
+    pub category_id: Option<String>,
     pub keyword: Option<String>,
     pub status: Option<PostStatus>,
     pub content_type: Option<ContentType>,

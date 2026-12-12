@@ -567,4 +567,60 @@ test.describe.serial('Colophon Full Acceptance Flow', () => {
       await page.setViewportSize(viewport);
     }
   });
+
+  test('Full-site counts, runtime checks and category-scoped draft publishing', async () => {
+    const create = async (resource: string, data: Record<string, unknown>) => {
+      const response = await page.request.post('/api/v1/admin/' + resource, { data });
+      expect(response.ok()).toBe(true);
+      return (await response.json()).data.id as string;
+    };
+    const category = await create('categories', { name: 'Batch category', slug: 'batch-category' });
+    const tag = await create('tags', { name: 'Batch tag', slug: 'batch-tag' });
+    const ids: string[] = [];
+    for (const [index, status] of ['draft', 'published', 'draft'].entries()) {
+      ids.push(await create('posts', { title: 'Batch article ' + index, slug: 'batch-article-' + index,
+        category_id: category, tag_ids: [tag], content_md: 'Batch publication fixture', status }));
+    }
+    const viewport = page.viewportSize()!;
+    try {
+      await page.goto('/admin/dashboard');
+      await expect(page.locator('.runtime-status')).toContainText('MiB');
+      await expect(page.locator('.runtime-summary')).toContainText('服务正常');
+      const before = (await (await page.request.get('/api/v1/admin/insights/overview')).json()).data;
+      await page.goto('/admin/categories');
+      await expect(page.locator('.collection-row').filter({ hasText: 'Batch category' }).locator('.taxonomy-total')).toContainText('3');
+      await page.goto('/admin/tags');
+      await expect(page.locator('.collection-tag').filter({ hasText: 'Batch tag' }).locator('.taxonomy-total')).toContainText('3');
+      await page.goto('/admin/posts');
+      await page.getByRole('combobox', { name: '按分类筛选' }).selectOption(category);
+      await expect(page.locator('.collection-row')).toHaveCount(3);
+      await page.getByRole('combobox', { name: '状态' }).selectOption('draft');
+      await expect(page.locator('.collection-row')).toHaveCount(2);
+      await page.getByRole('combobox', { name: '状态' }).selectOption('');
+      await expect(page.locator('.collection-row')).toHaveCount(3);
+      await page.setViewportSize({ width: 360, height: 800 });
+      await page.getByRole('checkbox', { name: '全选' }).check();
+      const publish = page.getByRole('button', { name: '批量发布' });
+      await publish.click();
+      await expect(page.getByRole('dialog')).toContainText('2 篇草稿');
+      await page.keyboard.press('Escape');
+      await page.route('**/admin/posts/' + ids[2], route => route.fulfill({
+        status: 409, json: { code: 409, message: 'Fixture conflict' },
+      }), { times: 1 });
+      await publish.click();
+      await page.getByRole('button', { name: '确认发布' }).click();
+      await expect(page.locator('.collection-row input:checked')).toHaveCount(1);
+      await expect(page.getByRole('checkbox', { name: 'Batch article 2' })).toBeChecked();
+      await publish.click();
+      await expect(page.getByRole('dialog')).toContainText('1 篇草稿');
+      await page.getByRole('button', { name: '确认发布' }).click();
+      await expect(page.locator('.collection-row').filter({ hasText: '已发布' })).toHaveCount(3);
+      await expect(publish).toBeHidden();
+      await page.goto('/admin/dashboard');
+      await expect(page.locator('a[href="/admin/posts?status=published"] .stat-number')).toHaveText(String(before.published + 2));
+      expect(await page.locator('.studio-main').evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+    } finally {
+      await page.setViewportSize(viewport);
+    }
+  });
 });

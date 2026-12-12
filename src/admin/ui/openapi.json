@@ -584,6 +584,94 @@
         ]
       }
     },
+    "/api/v1/admin/insights/counts": {
+      "get": {
+        "tags": [
+          "admin.posts"
+        ],
+        "summary": "Article counts by taxonomy ID. Unused categories and tags have no entry.",
+        "operationId": "counts",
+        "parameters": [
+          {
+            "name": "group",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/GroupBy"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_PostCounts"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "jwt": []
+          }
+        ]
+      }
+    },
+    "/api/v1/admin/insights/overview": {
+      "get": {
+        "tags": [
+          "admin.posts"
+        ],
+        "summary": "All active articles, with up to 90 UTC days of publication counts.",
+        "operationId": "overview",
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_PostOverview"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "jwt": []
+          }
+        ]
+      }
+    },
+    "/api/v1/admin/insights/runtime": {
+      "get": {
+        "tags": [
+          "admin.posts"
+        ],
+        "summary": "Sample the current process and probe the database and full-text index.",
+        "operationId": "runtime",
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_RuntimeSample"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "jwt": []
+          }
+        ]
+      }
+    },
     "/api/v1/admin/layouts/home": {
       "get": {
         "tags": [
@@ -1169,6 +1257,17 @@
                 "null"
               ],
               "format": "int64"
+            }
+          },
+          {
+            "name": "category_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
             }
           },
           {
@@ -2636,9 +2735,6 @@
               "tags"
             ],
             "properties": {
-              "custom_html_source": {
-                "type": ["string", "null"]
-              },
               "content_document": {
                 "oneOf": [
                   {
@@ -2647,6 +2743,12 @@
                   {
                     "$ref": "#/components/schemas/ArticleDocument"
                   }
+                ]
+              },
+              "custom_html_source": {
+                "type": [
+                  "string",
+                  "null"
                 ]
               },
               "tags": {
@@ -2730,6 +2832,12 @@
                       {
                         "$ref": "#/components/schemas/ArticleDocument"
                       }
+                    ]
+                  },
+                  "custom_html_source": {
+                    "type": [
+                      "string",
+                      "null"
                     ]
                   },
                   "tags": {
@@ -3523,6 +3631,12 @@
                             }
                           ]
                         },
+                        "custom_html_source": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
                         "tags": {
                           "type": "array",
                           "items": {
@@ -3693,6 +3807,120 @@
           }
         }
       },
+      "ApiResponse_PostCounts": {
+        "type": "object",
+        "description": "通用 API 响应包装。\n\nutoipa 5 移除了 `#[aliases]` 支持，泛型 `ApiResponse<T>` 通过 `schemas()` 直接注册\n具体实例（如 `ApiResponse<LoginResponseData>`）来生成具名 schema。",
+        "required": [
+          "code",
+          "message",
+          "request_id"
+        ],
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "data": {
+            "type": "object",
+            "required": [
+              "counts"
+            ],
+            "properties": {
+              "counts": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "integer",
+                  "format": "int64"
+                },
+                "propertyNames": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "message": {
+            "type": "string"
+          },
+          "request_id": {
+            "type": "string"
+          }
+        }
+      },
+      "ApiResponse_PostOverview": {
+        "type": "object",
+        "description": "通用 API 响应包装。\n\nutoipa 5 移除了 `#[aliases]` 支持，泛型 `ApiResponse<T>` 通过 `schemas()` 直接注册\n具体实例（如 `ApiResponse<LoginResponseData>`）来生成具名 schema。",
+        "required": [
+          "code",
+          "message",
+          "request_id"
+        ],
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "data": {
+            "type": "object",
+            "required": [
+              "total",
+              "published",
+              "drafts",
+              "today",
+              "trend",
+              "recent"
+            ],
+            "properties": {
+              "draft": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/components/schemas/PostLink"
+                  }
+                ]
+              },
+              "drafts": {
+                "type": "integer",
+                "format": "int64"
+              },
+              "published": {
+                "type": "integer",
+                "format": "int64"
+              },
+              "recent": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/PostLink"
+                }
+              },
+              "today": {
+                "type": "string"
+              },
+              "total": {
+                "type": "integer",
+                "format": "int64"
+              },
+              "trend": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "integer",
+                  "format": "int64"
+                },
+                "propertyNames": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "message": {
+            "type": "string"
+          },
+          "request_id": {
+            "type": "string"
+          }
+        }
+      },
       "ApiResponse_Revision": {
         "type": "object",
         "description": "通用 API 响应包装。\n\nutoipa 5 移除了 `#[aliases]` 支持，泛型 `ApiResponse<T>` 通过 `schemas()` 直接注册\n具体实例（如 `ApiResponse<LoginResponseData>`）来生成具名 schema。",
@@ -3750,6 +3978,58 @@
               },
               "title": {
                 "type": "string"
+              }
+            }
+          },
+          "message": {
+            "type": "string"
+          },
+          "request_id": {
+            "type": "string"
+          }
+        }
+      },
+      "ApiResponse_RuntimeSample": {
+        "type": "object",
+        "description": "通用 API 响应包装。\n\nutoipa 5 移除了 `#[aliases]` 支持，泛型 `ApiResponse<T>` 通过 `schemas()` 直接注册\n具体实例（如 `ApiResponse<LoginResponseData>`）来生成具名 schema。",
+        "required": [
+          "code",
+          "message",
+          "request_id"
+        ],
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "data": {
+            "type": "object",
+            "required": [
+              "database",
+              "search"
+            ],
+            "properties": {
+              "database": {
+                "type": "boolean"
+              },
+              "rss_bytes": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "format": "int64",
+                "minimum": 0
+              },
+              "search": {
+                "type": "boolean"
+              },
+              "uptime_seconds": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "format": "int64",
+                "minimum": 0
               }
             }
           },
@@ -5397,6 +5677,13 @@
           }
         }
       },
+      "GroupBy": {
+        "type": "string",
+        "enum": [
+          "category",
+          "tag"
+        ]
+      },
       "HashMap": {
         "type": "object",
         "additionalProperties": {
@@ -5861,6 +6148,12 @@
                         }
                       ]
                     },
+                    "custom_html_source": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
                     "tags": {
                       "type": "array",
                       "items": {
@@ -6021,6 +6314,99 @@
           "total": {
             "type": "integer",
             "format": "int64"
+          }
+        }
+      },
+      "PostCounts": {
+        "type": "object",
+        "required": [
+          "counts"
+        ],
+        "properties": {
+          "counts": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "integer",
+              "format": "int64"
+            },
+            "propertyNames": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "PostLink": {
+        "type": "object",
+        "required": [
+          "id",
+          "title"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "published_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "title": {
+            "type": "string"
+          }
+        }
+      },
+      "PostOverview": {
+        "type": "object",
+        "required": [
+          "total",
+          "published",
+          "drafts",
+          "today",
+          "trend",
+          "recent"
+        ],
+        "properties": {
+          "draft": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/PostLink"
+              }
+            ]
+          },
+          "drafts": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "published": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "recent": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PostLink"
+            }
+          },
+          "today": {
+            "type": "string"
+          },
+          "total": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "trend": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "integer",
+              "format": "int64"
+            },
+            "propertyNames": {
+              "type": "string"
+            }
           }
         }
       },
@@ -6336,6 +6722,37 @@
           "Admin",
           "Member"
         ]
+      },
+      "RuntimeSample": {
+        "type": "object",
+        "required": [
+          "database",
+          "search"
+        ],
+        "properties": {
+          "database": {
+            "type": "boolean"
+          },
+          "rss_bytes": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "minimum": 0
+          },
+          "search": {
+            "type": "boolean"
+          },
+          "uptime_seconds": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "minimum": 0
+          }
+        }
       },
       "SaveThemeConfigRequest": {
         "type": "object",

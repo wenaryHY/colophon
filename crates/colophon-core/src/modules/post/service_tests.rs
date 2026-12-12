@@ -610,17 +610,24 @@ mod crud_tests {
         .await;
 
         let drafts =
-            repository::list_admin_posts(&pool, Some(PostStatus::Draft), None, None, 10, 0)
+            repository::list_admin_posts(&pool, Some(PostStatus::Draft), None, None, None, 10, 0)
                 .await
                 .unwrap();
 
         assert_eq!(drafts.len(), 1);
         assert_eq!(drafts[0].status, PostStatus::Draft);
 
-        let published =
-            repository::list_admin_posts(&pool, Some(PostStatus::Published), None, None, 10, 0)
-                .await
-                .unwrap();
+        let published = repository::list_admin_posts(
+            &pool,
+            Some(PostStatus::Published),
+            None,
+            None,
+            None,
+            10,
+            0,
+        )
+        .await
+        .unwrap();
 
         assert_eq!(published.len(), 1);
         assert_eq!(published[0].status, PostStatus::Published);
@@ -1135,9 +1142,10 @@ mod page_tests {
         .await;
 
         // 查询只返回 page
-        let pages = repository::list_admin_posts(&pool, None, None, Some(ContentType::Page), 10, 0)
-            .await
-            .unwrap();
+        let pages =
+            repository::list_admin_posts(&pool, None, None, Some(ContentType::Page), None, 10, 0)
+                .await
+                .unwrap();
 
         assert_eq!(pages.len(), 1);
         assert_eq!(pages[0].slug, "about-page");
@@ -1172,9 +1180,10 @@ mod page_tests {
         .await;
 
         // 查询只返回 post
-        let posts = repository::list_admin_posts(&pool, None, None, Some(ContentType::Post), 10, 0)
-            .await
-            .unwrap();
+        let posts =
+            repository::list_admin_posts(&pool, None, None, Some(ContentType::Post), None, 10, 0)
+                .await
+                .unwrap();
 
         assert_eq!(posts.len(), 1);
         assert_eq!(posts[0].slug, "blog-post-2");
@@ -1686,10 +1695,17 @@ mod scheduled_publishing_tests {
         )
         .await;
 
-        let scheduled =
-            repository::list_admin_posts(&pool, Some(PostStatus::Scheduled), None, None, 10, 0)
-                .await
-                .unwrap();
+        let scheduled = repository::list_admin_posts(
+            &pool,
+            Some(PostStatus::Scheduled),
+            None,
+            None,
+            None,
+            10,
+            0,
+        )
+        .await
+        .unwrap();
 
         assert_eq!(scheduled.len(), 1);
         assert_eq!(scheduled[0].status, PostStatus::Scheduled);
