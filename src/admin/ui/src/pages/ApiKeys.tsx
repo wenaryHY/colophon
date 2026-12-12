@@ -1,29 +1,25 @@
+import { Copy, Pencil, Plus, KeyRound } from 'lucide-react';
+import './integrations.css';
 import { useState } from 'react';
 import { useQuery, useMutation } from '@tanstack/react-query';
 import { apiData, API_PREFIX, getQueryClient } from '../lib/api';
-import { esc } from '../lib/utils';
 import type { ApiKeyListItem, CreateApiKeyResponse } from '../types';
 import { PageHeader } from '../components/PageHeader';
-import { Card } from '../components/Card';
 import { Button } from '../components/Button';
 import { Modal } from '../components/Modal';
 import { ConfirmDialog } from '../components/ConfirmDialog';
-import { Input } from '../components/Input';
-import { Select, SelectItem } from '../components/Select';
-import { EmptyState } from '../components/EmptyState';
-import { Skeleton } from '../components/Skeleton';
-import { IconKey, IconPlus, IconTrash2, IconCopy, IconPencil } from '../components/Icons';
 import { useToast } from '../contexts/ToastContext';
 import { useI18n } from '../i18n';
 
 export default function ApiKeys() {
   const toast = useToast();
-  const { t, format } = useI18n();
+  const { t, format, lang } = useI18n();
+  const zh = lang === 'zh';
 
-  const { data: items = [], isLoading } = useQuery({
+  const { data: items = [], isLoading, error } = useQuery({
     queryKey: ['api-keys'],
     queryFn: () => apiData<ApiKeyListItem[]>(`${API_PREFIX}/admin/api-keys`),
-    staleTime: 5 * 60 * 1000, // 5 分钟内不重新请求
+    staleTime: 0,
   });
 
   // 创建弹窗
@@ -96,7 +92,9 @@ export default function ApiKeys() {
   }
 
   function closeCreate() {
+    if (createMutation.isPending) return;
     setCreateOpen(false);
+    createMutation.reset();
     setCreatedKey(null);
   }
 
@@ -105,15 +103,20 @@ export default function ApiKeys() {
       toast(t('apiKeyNameRequired'), 'error');
       return;
     }
+    if (newKeyExpiresAt && new Date(newKeyExpiresAt) <= new Date()) {
+      toast(zh ? '请选择未来的过期时间' : 'Choose a future expiration date', 'error');
+      return;
+    }
     createMutation.mutate({
       name: newKeyName.trim(),
       permissions,
-      expires_at: newKeyExpiresAt || undefined,
+      expires_at: newKeyExpiresAt ? new Date(newKeyExpiresAt).toISOString() : undefined,
     });
   }
 
   function copyKeyToClipboard() {
     if (!createdKey?.api_key) return;
+    if (!navigator.clipboard) return toast(t('copyFailed'), 'error');
     navigator.clipboard.writeText(createdKey.api_key).then(
       () => toast(t('copySuccess'), 'success'),
       () => toast(t('copyFailed'), 'error'),
@@ -142,294 +145,67 @@ export default function ApiKeys() {
     revokeMutation.mutate(revokeTarget.id);
   }
 
-  const maskFullKey = (prefix: string) => `${prefix}${'*'.repeat(24)}`;
-
+  const date = (value: string) => new Date(value.replace(/^(\d{4}-\d\d-\d\d) (\d\d:\d\d:\d\d)$/, '$1T$2Z')).toLocaleString(zh ? 'zh-CN' : 'en-US', {dateStyle:'medium', timeStyle:'short'});
   return (
     <>
-      <PageHeader
-        title={t('apiKeysTitle')}
-        subtitle={format('apiKeysCount', { count: items.length })}
-        actions={
-          <Button onClick={openCreate}><IconPlus size={14} /> {t('newApiKey')}</Button>
-        }
-      />
-
-      <Card>
-        <div style={{ padding: '22px' }}>
-          {isLoading ? (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-              {[...Array(3)].map((_, i) => (
-                <Skeleton key={i} width="100%" height={60} className="rounded-lg" />
-              ))}
-            </div>
-          ) : items.length > 0 ? (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-              {/* 表头 */}
-              <div style={{
-                display: 'grid',
-                gridTemplateColumns: '2fr 1.2fr 1fr 0.8fr 0.8fr 0.6fr',
-                gap: '12px',
-                padding: '8px 14px',
-                fontSize: '12px',
-                fontWeight: 700,
-                color: 'var(--md-on-surface-variant)',
-                textTransform: 'uppercase',
-                letterSpacing: '0.05em',
-              }}>
-                <span>{t('apiKeyName')}</span>
-                <span>{t('apiKeyPrefix')}</span>
-                <span>{t('apiKeyLastUsed')}</span>
-                <span>{t('apiKeyExpires')}</span>
-                <span>{t('apiKeyCreated')}</span>
-                <span>{t('actionsLabel')}</span>
+      <PageHeader title={t('apiKeysTitle')} subtitle={format('apiKeysCount', { count: items.length })}
+        actions={<Button onClick={openCreate}><Plus size={17} />{t('newApiKey')}</Button>} />
+      <div className="integration-list">
+        {error ? <p role="alert">{error.message}</p> : isLoading ? t('loading') : !items.length && <p className="integration-note">{t('noApiKeys')}</p>}
+        {items.map(key => {
+          const expired = key.expires_at && new Date(key.expires_at) <= new Date();
+          return <article className="integration-row" key={key.id}>
+            <div className="integration-mark"><KeyRound /></div>
+            <div className="integration-copy">
+              <div className="integration-line">
+                <h2>{key.name}</h2>
+                <span className="integration-chip" data-tone={key.permissions === 'read_write' ? 'iris' : undefined}>{key.permissions}</span>
+                {expired && <span className="integration-chip" data-tone="error">{zh ? '已过期' : 'Expired'}</span>}
               </div>
-
-              {items.map((key) => (
-                <div
-                  key={key.id}
-                  style={{
-                    display: 'grid',
-                    gridTemplateColumns: '2fr 1.2fr 1fr 0.8fr 0.8fr 0.6fr',
-                    gap: '12px',
-                    padding: '14px 14px',
-                    borderRadius: '12px',
-                    background: 'var(--md-surface-container)',
-                    alignItems: 'center',
-                    fontSize: '13px',
-                    transition: 'background 0.15s ease',
-                  }}
-                  onMouseEnter={(e) => {
-                    e.currentTarget.style.background = 'var(--md-surface-container-highest)';
-                  }}
-                  onMouseLeave={(e) => {
-                    e.currentTarget.style.background = 'var(--md-surface-container)';
-                  }}
-                >
-                  <span style={{ fontWeight: 600, color: 'var(--md-on-surface)' }}>
-                    {esc(key.name)}
-                  </span>
-
-                  <code style={{
-                    fontSize: '12px',
-                    fontFamily: 'monospace',
-                    color: 'var(--md-outline)',
-                    background: 'var(--md-surface-container-low)',
-                    padding: '2px 8px',
-                    borderRadius: '5px',
-                    whiteSpace: 'nowrap',
-                    overflow: 'hidden',
-                    textOverflow: 'ellipsis',
-                  }}>
-                    {maskFullKey(key.key_prefix)}
-                  </code>
-
-                  <span style={{ color: 'var(--md-on-surface-variant)', fontSize: '12px' }}>
-                    {key.last_used_at
-                      ? new Date(key.last_used_at).toLocaleDateString()
-                      : t('apiKeyNeverUsed')}
-                  </span>
-
-                  <span style={{
-                    color: key.expires_at
-                      ? new Date(key.expires_at) < new Date()
-                        ? 'var(--md-error)'
-                        : 'var(--md-on-surface-variant)'
-                      : 'var(--md-on-surface-variant)',
-                    fontSize: '12px',
-                  }}>
-                    {key.expires_at
-                      ? new Date(key.expires_at).toLocaleDateString()
-                      : t('apiKeyNoExpiry')}
-                  </span>
-
-                  <span style={{ color: 'var(--md-on-surface-variant)', fontSize: '12px' }}>
-                    {new Date(key.created_at).toLocaleDateString()}
-                  </span>
-
-                  <div style={{ display: 'flex', gap: '4px' }}>
-                    <button
-                      onClick={() => openEdit(key)}
-                      title={t('edit')}
-                      style={{
-                        display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
-                        width: '28px', height: '28px',
-                        borderRadius: 'var(--radius-full)',
-                        border: 'none',
-                        background: 'var(--md-surface-container-low)',
-                        color: 'var(--md-on-surface-variant)',
-                        cursor: 'pointer',
-                        transition: 'all 0.15s ease',
-                      }}
-                      onMouseEnter={e => {
-                        e.currentTarget.style.background = 'var(--md-surface-container)';
-                        e.currentTarget.style.color = '#10b981';
-                      }}
-                      onMouseLeave={e => {
-                        e.currentTarget.style.background = 'var(--md-surface-container-low)';
-                        e.currentTarget.style.color = 'var(--md-on-surface-variant)';
-                      }}
-                    >
-                      <IconPencil size={13} />
-                    </button>
-                    <button
-                      onClick={() => setRevokeTarget(key)}
-                      title={t('revoke')}
-                      style={{
-                        display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
-                        width: '28px', height: '28px',
-                        borderRadius: 'var(--radius-full)',
-                        border: 'none',
-                        background: 'var(--md-surface-container-low)',
-                        color: 'var(--md-on-surface-variant)',
-                        cursor: 'pointer',
-                        transition: 'all 0.15s ease',
-                      }}
-                      onMouseEnter={e => {
-                        e.currentTarget.style.background = 'var(--md-surface-container)';
-                        e.currentTarget.style.color = '#ef4444';
-                      }}
-                      onMouseLeave={e => {
-                        e.currentTarget.style.background = 'var(--md-surface-container-low)';
-                        e.currentTarget.style.color = 'var(--md-on-surface-variant)';
-                      }}
-                    >
-                      <IconTrash2 size={13} />
-                    </button>
-                  </div>
-                </div>
-              ))}
+              <p><code>{key.key_prefix}••••••••</code></p>
+              <div className="integration-line integration-note">
+                <span>{t('apiKeyCreated')} · {date(key.created_at)}</span>
+                <span>{t('apiKeyLastUsed')} · {key.last_used_at ? date(key.last_used_at) : t('apiKeyNeverUsed')}</span>
+                <span>{t('apiKeyExpires')} · {key.expires_at ? date(key.expires_at) : t('apiKeyNoExpiry')}</span>
+              </div>
             </div>
-          ) : (
-            <EmptyState
-              icon={<IconKey size={28} />}
-              message={t('noApiKeys')}
-              action={
-                <Button size="sm" onClick={openCreate}>
-                  <IconPlus size={14} /> {t('createFirstApiKey')}
-                </Button>
-              }
-            />
-          )}
-        </div>
-      </Card>
-
-      {/* 创建 Modal */}
-      <Modal
-        open={createOpen}
-        onClose={closeCreate}
-        title={t('createApiKeyTitle')}
-        width="460px"
-        actions={
-          !createdKey ? (
-            <>
-              <Button variant="ghost" onClick={closeCreate}>{t('cancel')}</Button>
-              <Button onClick={handleCreate} disabled={createMutation.isPending} loading={createMutation.isPending}>
-                {t('create')}
-              </Button>
-            </>
-          ) : (
-            <Button variant="ghost" onClick={closeCreate}>{t('close')}</Button>
-          )
-        }
-      >
-        {!createdKey ? (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '18px' }}>
-            <Input
-              label={t('apiKeyName')}
-              value={newKeyName}
-              onChange={(e) => setNewKeyName(e.target.value)}
-              placeholder={t('apiKeyNamePlaceholder')}
-              autoFocus
-            />
-            <Select
-              label={t('permissionLabel')}
-              value={permissions}
-              onChange={(e) => setPermissions(e.target.value)}
-            >
-              <SelectItem value="read_only">{t('readOnly')} (read_only)</SelectItem>
-              <SelectItem value="read_write">{t('readWrite')} (read_write)</SelectItem>
-            </Select>
-            <Input
-              label={t('apiKeyExpires')}
-              type="datetime-local"
-              value={newKeyExpiresAt}
-              onChange={(e) => setNewKeyExpiresAt(e.target.value)}
-            />
+            <div className="integration-actions">
+              <button className="collection-quiet" onClick={() => openEdit(key)}><Pencil size={15}/>{t('edit')}</button>
+              <button className="collection-quiet integration-chip" data-tone="error" disabled={revokeMutation.isPending} onClick={() => setRevokeTarget(key)}>{t('revoke')}</button>
+            </div>
+          </article>;
+        })}
+      </div>
+      <Modal open={createOpen} onClose={closeCreate} title={t('createApiKeyTitle')}
+        actions={createdKey ? <Button onClick={closeCreate}>{t('close')}</Button> : <>
+          <Button variant="ghost" disabled={createMutation.isPending} onClick={closeCreate}>{t('cancel')}</Button>
+          <Button form="create-key" type="submit" disabled={!newKeyName.trim()} loading={createMutation.isPending}>{t('create')}</Button>
+        </>}>
+        {createdKey ? <div className="integration-form">
+          <p className="integration-error">{t('apiKeyShowOnceWarning')}</p>
+          <label>{createdKey.name}<textarea readOnly rows={3} value={createdKey.api_key} onFocus={e => e.currentTarget.select()} /></label>
+          <div className="integration-line">
+            <Button variant="ghost" onClick={copyKeyToClipboard}><Copy size={16}/>{zh ? '复制密钥' : 'Copy key'}</Button>
+            <small>{createdKey.expires_at ? date(createdKey.expires_at) : t('apiKeyNoExpiry')}</small>
           </div>
-        ) : (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-            <div style={{
-              padding: '12px 16px',
-              borderRadius: '8px',
-              background: 'var(--md-error-container)',
-              color: 'var(--md-on-error-container)',
-              fontSize: '13px',
-              fontWeight: 600,
-              lineHeight: 1.5,
-            }}>
-              {t('apiKeyShowOnceWarning')}
-            </div>
-            <div style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: '8px',
-              padding: '12px 16px',
-              borderRadius: '8px',
-              background: 'var(--md-surface-container)',
-              fontFamily: 'monospace',
-              fontSize: '14px',
-              wordBreak: 'break-all',
-              color: 'var(--md-on-surface)',
-            }}>
-              <span style={{ flex: 1 }}>{createdKey.api_key}</span>
-              <button
-                onClick={copyKeyToClipboard}
-                style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  width: '32px', height: '32px',
-                  borderRadius: 'var(--radius-full)',
-                  border: 'none',
-                  background: 'var(--md-primary-container)',
-                  color: 'var(--md-on-primary-container)',
-                  cursor: 'pointer',
-                  flexShrink: 0,
-                }}
-              >
-                <IconCopy size={14} />
-              </button>
-            </div>
-            <div style={{ fontSize: '12px', color: 'var(--md-on-surface-variant)' }}>
-              {t('apiKeyName')}: {esc(createdKey.name)}<br />
-              {t('apiKeyExpires')}: {createdKey.expires_at ? new Date(createdKey.expires_at).toLocaleString() : t('apiKeyNoExpiry')}
-            </div>
-          </div>
-        )}
+        </div> : <form id="create-key" className="integration-form" onSubmit={e => {e.preventDefault(); if (!createMutation.isPending) handleCreate();}}>
+          <label>{t('apiKeyName')}<input required value={newKeyName} onChange={e => setNewKeyName(e.target.value)} placeholder={t('apiKeyNamePlaceholder')} /></label>
+          <label>{t('permissionLabel')}<select value={permissions} onChange={e => setPermissions(e.target.value)}>
+            <option value="read_only">{t('readOnly')} (read_only)</option>
+            <option value="read_write">{t('readWrite')} (read_write)</option>
+          </select></label>
+          <label>{t('apiKeyExpires')}<input type="datetime-local" value={newKeyExpiresAt} onChange={e => setNewKeyExpiresAt(e.target.value)} />
+            <small>{zh ? '按本地时间设置，留空表示永不过期。' : 'Local time. Leave empty for no expiration.'}</small></label>
+        </form>}
       </Modal>
-
-      {/* 编辑 Modal */}
-      <Modal
-        open={editOpen}
-        onClose={closeEditDialog}
-        title={t('editApiKeyTitle')}
-        width="400px"
-        actions={
-          <>
-            <Button variant="ghost" onClick={closeEditDialog}>{t('cancel')}</Button>
-            <Button onClick={handleSaveEdit} disabled={updateMutation.isPending} loading={updateMutation.isPending}>
-              {t('save')}
-            </Button>
-          </>
-        }
-      >
-        <Input
-          label={t('apiKeyName')}
-          value={editKeyName}
-          onChange={(e) => setEditKeyName(e.target.value)}
-          placeholder={t('apiKeyNamePlaceholder')}
-          autoFocus
-        />
+      <Modal open={editOpen} onClose={closeEditDialog} title={t('editApiKeyTitle')}
+        actions={<>
+          <Button variant="ghost" onClick={closeEditDialog} disabled={updateMutation.isPending}>{t('cancel')}</Button>
+          <Button type="submit" form="edit-key" disabled={!editKeyName.trim()} loading={updateMutation.isPending}>{t('save')}</Button>
+        </>}>
+        <form className="integration-form" id="edit-key" onSubmit={e => {e.preventDefault(); if (!updateMutation.isPending) handleSaveEdit();}}>
+          <label>{t('apiKeyName')}<input required value={editKeyName} onChange={e => setEditKeyName(e.target.value)} /></label>
+        </form>
       </Modal>
 
       {/* 撤销确认 */}

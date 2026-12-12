@@ -776,4 +776,35 @@ test.describe.serial('Colophon Full Acceptance Flow', () => {
       expect(await page.locator('.studio-main').evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
     } finally { await page.setViewportSize(original); }
   });
+
+  test('API keys can be issued, renamed and revoked on a phone without exposing full keys in the list', async () => {
+    const original = page.viewportSize()!;
+    try {
+      await page.setViewportSize({width: 360, height: 800});
+      await page.goto('/admin/api-keys');
+      await page.getByRole('button', {name:'新建密钥'}).click();
+      await page.locator('#create-key input[required]').fill('Reader & Blog');
+      const expiry = '2099-01-01T12:00';
+      await page.locator('input[type=datetime-local]').fill(expiry);
+      const created = page.waitForResponse(r => r.url().endsWith('/admin/api-keys') && r.request().method() === 'POST');
+      await page.locator('button[form=create-key]').click();
+      const { data } = await (await created).json();
+      expect(data.expires_at).toBe(await page.evaluate(time => new Date(time).toISOString(), expiry));
+      const dialog = page.getByRole('dialog');
+      await expect(dialog.locator('textarea')).toBeVisible();
+      expect((await dialog.locator('textarea').inputValue()).length).toBeGreaterThan(12);
+      await page.keyboard.press('Escape');
+      const row = page.locator('article').filter({hasText:'Reader & Blog'});
+      await expect(row).toContainText('read_only');
+      expect((await row.innerText()).includes(data.api_key)).toBe(false);
+      expect(await page.locator('.studio-main').evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+      await row.getByRole('button',{name:'编辑'}).click();
+      await page.locator('#edit-key input').fill('Renamed reader');
+      await page.locator('button[form=edit-key]').click();
+      const renamed = page.locator('article').filter({hasText:'Renamed reader'});
+      await renamed.getByRole('button',{name:'撤销'}).click();
+      await dialog.getByRole('button',{name:'撤销'}).click();
+      await expect(renamed).toHaveCount(0);
+    } finally { await page.setViewportSize(original); }
+  });
 });
