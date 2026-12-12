@@ -106,7 +106,7 @@ test.describe.serial('Colophon Full Acceptance Flow', () => {
       await drawer.getByRole('button', { name: '仪表盘', exact: true }).click();
       await expect(page).toHaveURL(/\/admin\/dashboard$/);
       await expect(drawer).toBeHidden();
-      await expect(page.getByRole('link', { name: '新建文章' })).toBeVisible();
+      await expect(page.getByRole('banner').getByRole('link', { name: '新建文章' })).toBeVisible();
     } finally {
       if (original) await page.setViewportSize(original);
     }
@@ -520,5 +520,51 @@ test.describe.serial('Colophon Full Acceptance Flow', () => {
     await expect(page).toHaveURL(/posts$/);
     await page.goto(`/pages/${custom.slug}`);
     await expect(page.getByRole('heading', { name: 'Updated HTML fixture' })).toBeVisible();
+  });
+  test('Content management stays usable on mobile and selections follow filters', async () => {
+    const category = await page.request.post('/api/v1/admin/categories', { data: { name: 'Editorial fixture', slug: 'editorial-fixture' } });
+    expect(category.ok()).toBe(true);
+    const tag = await page.request.post('/api/v1/admin/tags', { data: { name: 'Studio fixture', slug: 'studio-fixture' } });
+    expect(tag.ok()).toBe(true);
+    const viewport = page.viewportSize()!;
+    try {
+      await page.setViewportSize({ width: 390, height: 844 });
+      await page.goto('/admin/dashboard');
+      await page.getByRole('button', { name: '近 30 天' }).click();
+      await expect(page.getByRole('button', { name: '近 30 天' })).toHaveAttribute('aria-pressed', 'true');
+      await page.getByRole('button', { name: '近 90 天' }).click();
+      await expect(page.locator('.dashboard-trend .bar')).toHaveCount(90);
+      expect(await page.locator('.dashboard-trend').evaluate(chart => chart.scrollWidth <= chart.clientWidth)).toBe(true);
+      await page.locator('a[href="/admin/posts?status=published"]').click();
+      await expect(page.getByRole('combobox', { name: '状态' })).toHaveValue('published');
+      const list = page.locator('.collection-rows');
+      await list.getByRole('checkbox').first().check();
+      await expect(page.getByRole('button', { name: '批量删除' })).toBeVisible();
+      await page.getByRole('combobox', { name: '状态' }).selectOption('draft');
+      await expect(page.getByRole('button', { name: '批量删除' })).toBeHidden();
+
+      await page.goto('/admin/categories');
+      const search = page.getByRole('searchbox', { name: '搜索分类' });
+      await search.pressSequentially('Editorial');
+      await expect(search).toBeFocused();
+      const categoryRow = page.getByRole('listitem').filter({ hasText: 'Editorial fixture' });
+      await categoryRow.getByRole('button', { name: '编辑分类' }).click();
+      await expect(page.getByRole('dialog').locator('#taxonomy-name')).toHaveValue('Editorial fixture');
+      await page.keyboard.press('Escape');
+      await categoryRow.getByRole('checkbox').check();
+      await search.fill('no-match');
+      await expect(page.getByRole('button', { name: '批量删除' })).toBeHidden();
+
+      await page.goto('/admin/tags');
+      await page.getByRole('searchbox', { name: '搜索标签' }).fill('Studio fixture');
+      await page.getByRole('checkbox', { name: 'Studio fixture' }).check();
+      await page.getByRole('button', { name: '批量删除' }).click();
+      await expect(page.getByRole('dialog')).toBeVisible();
+      await page.keyboard.press('Escape');
+      await expect(page.getByRole('checkbox', { name: 'Studio fixture' })).toBeChecked();
+      expect(await page.locator('.studio-main').evaluate(main => main.scrollWidth <= main.clientWidth)).toBe(true);
+    } finally {
+      await page.setViewportSize(viewport);
+    }
   });
 });

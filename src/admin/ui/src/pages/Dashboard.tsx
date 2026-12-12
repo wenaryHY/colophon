@@ -1,5 +1,6 @@
-import { useEffect, useMemo } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useEffect, useMemo, useState } from 'react';
+import studioCover from '../assets/studio-desk.jpg';
+import { Link, useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { apiData, API_PREFIX, getQueryClient } from '../lib/api';
 import { esc } from '../lib/utils';
@@ -8,10 +9,9 @@ import { Button } from '../components/Button';
 import { StatusBadge } from '../components/StatusBadge';
 import { PostsSkeleton } from '../components/Skeleton';
 import { useI18n } from '../i18n';
-import { useResponsive } from '../hooks/useResponsive';
 import {
   IconFileText, IconCheckCircle, IconEdit, IconMessageSquare,
-  IconPlus, IconEye,
+  IconPlus, IconExternalLink,
 } from '../components/Icons';
 
 /* ═════════════ 工具函数 ═════════════ */
@@ -60,7 +60,7 @@ function buildCategoryDistribution(posts: AdminPost[], categories: Category[]) {
 export default function Dashboard() {
   const { t, lang } = useI18n();
   const navigate = useNavigate();
-  const { isMobile } = useResponsive();
+  const [days, setDays] = useState<7 | 30 | 90>(7);
 
   // 文章数据（用于统计 + 趋势 + 分类分布 + 最近文章）
   const { data: postsPayload, isLoading } = useQuery({
@@ -111,7 +111,7 @@ export default function Dashboard() {
   // 活跃文章总数（排除需在回收站处理的已删除/回收项）
   const total = publishedCount + draftCount;
 
-  const trend = useMemo(() => buildTrendBuckets(posts), [posts]);
+  const trend = useMemo(() => buildTrendBuckets(posts, days), [days, posts]);
   const maxTrend = useMemo(() => Math.max(1, ...trend.map((b) => b.count)), [trend]);
   const distribution = useMemo(
     () => buildCategoryDistribution(posts, catList),
@@ -137,7 +137,6 @@ export default function Dashboard() {
     <>
       <section className="studio-dashboard-intro" aria-labelledby="studio-dashboard-title">
         <div>
-          <p className="studio-dashboard-kicker">Colophon Studio</p>
           <h1 id="studio-dashboard-title">{t('dashboard')}</h1>
           <p>{t('subtitle')}</p>
           <div className="studio-page-actions">
@@ -148,68 +147,61 @@ export default function Dashboard() {
           </div>
         </div>
         <div className="studio-dashboard-draft">
-          <IconEdit size={22} />
-          <div>
-            <p>{lang === 'zh' ? '接着写' : 'Continue writing'}</p>
-            {latestDraft ? (
-              <button type="button" onClick={() => navigate(`/posts/${latestDraft.id}/edit`)}>{latestDraft.title}</button>
-            ) : <span>{lang === 'zh' ? '暂无草稿' : 'No drafts yet'}</span>}
+          <img src={studioCover} alt="" width="960" height="480" />
+          <div className="dashboard-draft-caption">
+            <IconEdit size={18} />
+            <div>
+              <p>{lang === 'zh' ? '接着写' : 'Continue writing'}</p>
+              {latestDraft ? (
+                <Link to={`/posts/${latestDraft.id}/edit`}>{latestDraft.title}</Link>
+              ) : (
+                <Link to="/posts/new">{t('newPost')}</Link>
+              )}
+            </div>
+            <IconExternalLink size={16} />
           </div>
         </div>
       </section>
 
       {/* 统计卡片 */}
       <div className="stats-grid">
-        <div className="stat-card">
-          <div className="stat-label">{t('statPosts')}</div>
-          <div className="stat-number">{total}</div>
-          <div className="stat-meta">
-            <IconFileText size={14} style={{ color: 'var(--muted-foreground)' }} />
-            <span className="trend-label">{t('trendLabel')}</span>
-          </div>
-        </div>
-        <div className="stat-card">
-          <div className="stat-label">{t('statPublished')}</div>
-          <div className="stat-number">{publishedCount}</div>
-          <div className="stat-meta">
-            <IconCheckCircle size={14} style={{ color: 'var(--success)' }} />
-            <span className="trend-label">{t('trendLabel')}</span>
-          </div>
-        </div>
-        <div className="stat-card">
-          <div className="stat-label">{t('statDrafts')}</div>
-          <div className="stat-number">{draftCount}</div>
-          <div className="stat-meta">
-            <IconEdit size={14} style={{ color: 'var(--warning)' }} />
-            <span className="trend-label">{t('draftCount')}</span>
-          </div>
-        </div>
-        <div className="stat-card">
-          <div className="stat-label">{t('statComments')}</div>
-          <div className="stat-number">{commentsTotal}</div>
-          <div className="stat-meta">
-            <IconMessageSquare size={14} style={{ color: 'var(--info)' }} />
-            <span className="trend-label">{t('commentsTotal')}</span>
-          </div>
-        </div>
+        {[
+          { label: t('statPosts'), value: postsPayload?.pagination.total ?? total, icon: IconFileText, path: '/posts' },
+          { label: t('statPublished'), value: publishedCount, icon: IconCheckCircle, path: '/posts?status=published' },
+          { label: t('statDrafts'), value: draftCount, icon: IconEdit, path: '/posts?status=draft' },
+          { label: t('statComments'), value: commentsTotal, icon: IconMessageSquare, path: '/comments' },
+        ].map(item => (
+          <Link key={item.path} to={item.path} className="stat-card">
+            <div className="dashboard-stat-label"><span>{item.label}</span><item.icon size={15} /></div>
+            <div className="stat-number">{item.value.toLocaleString(lang)}</div>
+          </Link>
+        ))}
       </div>
+      {(postsPayload?.pagination.total ?? 0) > posts.length && (
+        <p className="dashboard-data-note">{lang === 'zh' ? '发布状态、趋势与分类分布基于最近 100 篇文章。' : 'Status counts, trends and categories use the latest 100 posts.'}</p>
+      )}
 
       {/* 图表区：发布趋势 + 分类分布 */}
       <div className="charts-row">
         <div className="chart-card">
           <div className="card-header">
             <h4>{t('postingTrend')}</h4>
-            <span className="text-muted text-xs">{lang === 'zh' ? '近 7 天 · 篇' : 'Last 7 days · posts'}</span>
+            <div className="collection-segments dashboard-ranges" aria-label={lang === 'zh' ? '统计时段' : 'Date range'} role="group">
+              {([7, 30, 90] as const).map(range => (
+                <button type="button" key={range} aria-pressed={days === range}
+                  onClick={() => setDays(range)}>{lang === 'zh' ? `近 ${range} 天` : `${range} days`}</button>
+              ))}
+            </div>
           </div>
-          <div className="bar-chart">
-            {trend.map((b) => (
+          <div className="bar-chart dashboard-trend" aria-label={t('postingTrend')} role="img">
+            {trend.map((b, index) => (
               <div key={b.label} className="bar-col">
                 <div
                   className="bar"
                   style={{ height: `${(b.count / maxTrend) * 100}%` }}
                   title={`${b.label}: ${b.count}`}
                 />
-                <div className="bar-label">{b.label.slice(5)}</div>
+                {(days === 7 || index === 0 || index === trend.length - 1) && <div className="bar-label">{b.label.slice(5)}</div>}
               </div>
             ))}
           </div>
@@ -249,13 +241,11 @@ export default function Dashboard() {
       </div>
 
       {/* 底部：最近文章 + 最近动态 */}
-      <div className={isMobile ? '' : 'bottom-row'}>
+      <div className="bottom-row dashboard-activity">
         <div className="table-card">
           <div className="table-card-header">
             <h4>{t('recentPosts')}</h4>
-            <a href="#" onClick={(e) => { e.preventDefault(); navigate('/posts'); }}>
-              {t('viewAll')}
-            </a>
+            <Link to="/posts">{t('viewAll')}</Link>
           </div>
           <div className="table-wrap">
             <table className="posts-table">
@@ -328,11 +318,6 @@ export default function Dashboard() {
         </div>
       </div>
 
-      {/* 浏览量占位提示 */}
-      <div style={{ marginTop: '16px', display: 'flex', alignItems: 'center', gap: '6px', color: 'var(--muted-foreground)', fontSize: '12px' }}>
-        <IconEye size={14} />
-        <span>{t('placeholderViews')}</span>
-      </div>
     </>
   );
 }

@@ -2,10 +2,9 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQuery, useMutation } from '@tanstack/react-query';
 import { apiData, API_PREFIX, getQueryClient } from '../lib/api';
-import { esc } from '../lib/utils';
 import type { Category } from '../types';
 import { PageHeader } from '../components/PageHeader';
-import { Card } from '../components/Card';
+import { CollectionBar } from '../components/CollectionBar';
 import { Button } from '../components/Button';
 import { Modal } from '../components/Modal';
 import { ConfirmDialog } from '../components/ConfirmDialog';
@@ -13,30 +12,13 @@ import { Input } from '../components/Input';
 import { Textarea } from '../components/Textarea';
 import { EmptyState } from '../components/EmptyState';
 import { CardTableSkeleton } from '../components/Skeleton';
-import { IconFolderOpen, IconPlus, IconPencil, IconTrash2, IconCheck } from '../components/Icons';
+import { IconFolderOpen, IconPlus, IconPencil, IconTrash2, IconSearch } from '../components/Icons';
 import { useToast } from '../contexts/ToastContext';
 import { useI18n } from '../i18n';
 
-/* MD3 样式 */
-const TH = {
-  padding: '14px 16px', textAlign: 'left' as const, fontSize: '11.5px',
-  fontWeight: 700, color: 'var(--md-on-surface-variant)', textTransform: 'uppercase' as const,
-  letterSpacing: '0.06em', background: 'var(--md-surface-container-low)',
-};
-const TD = {
-  padding: '15px 16px', fontSize: '13.5px', color: 'var(--md-on-surface)',
-  verticalAlign: 'middle',
-};
-const iconBtn: React.CSSProperties = {
-  display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
-  width: '32px', height: '32px', borderRadius: 'var(--radius-full)',
-  border: 'none', cursor: 'pointer', transition: 'all 0.15s ease',
-  background: 'var(--md-surface-container-low)',
-};
-
 export default function Categories() {
   const toast = useToast();
-  const { t, format } = useI18n();
+  const { t, format, lang } = useI18n();
   const [editorOpen, setEditorOpen] = useState(false);
   const [editing, setEditing] = useState<Category | null>(null);
   const [name, setName] = useState('');
@@ -44,6 +26,7 @@ export default function Categories() {
   const [desc, setDesc] = useState('');
   const [deleteTarget, setDeleteTarget] = useState<{ id: string; name: string } | null>(null);
   const navigate = useNavigate();
+  const [filter, setFilter] = useState('');
 
   // 批量选择
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
@@ -103,6 +86,7 @@ export default function Categories() {
       getQueryClient().invalidateQueries({ queryKey: ['categories'] });
     },
     onError: (error) => {
+      void getQueryClient().invalidateQueries({ queryKey: ['categories'] });
       toast(error instanceof Error ? error.message : t('batchDeleteFailed'), 'error');
       setBatchDeleteOpen(false);
     },
@@ -141,155 +125,72 @@ export default function Categories() {
     });
   }
 
-  function toggleSelectAll() {
-    if (selectedIds.size === items.length) setSelectedIds(new Set());
-    else setSelectedIds(new Set(items.map(c => c.id)));
-  }
+  const matching = items.filter(item => `${item.name} ${item.slug}`.toLocaleLowerCase().includes(filter.trim().toLocaleLowerCase()));
+  const selection = matching.filter(item => selectedIds.has(item.id)).map(item => item.id);
+  const searchLabel = lang === 'zh' ? '搜索分类' : 'Search categories';
 
-  if (isLoading) return <CardTableSkeleton cols={4} rows={4} />;
+  function toggleSelectAll() {
+    setSelectedIds(selection.length === matching.length ? new Set() : new Set(matching.map(item => item.id)));
+  }
 
   return (
     <>
       <PageHeader
         title={t('categoriesTitle')}
         subtitle={format('categoriesCount', { count: items.length })}
-        actions={
-          <div style={{ display: 'flex', gap: '8px' }}>
-            {selectedIds.size > 0 && (
-              <Button variant="danger" onClick={() => setBatchDeleteOpen(true)}>
-                <IconTrash2 size={14} /> {format('batchDeleteCategories', { count: selectedIds.size })}
-              </Button>
-            )}
-            <Button onClick={() => openEditor()}><IconPlus size={14} /> {t('newCategory')}</Button>
-          </div>
-        }
+        actions={<Button onClick={() => openEditor()}><IconPlus size={16} /> {t('newCategory')}</Button>}
       />
-
-      <div style={{ display: 'flex', gap: '8px', marginBottom: '20px', background: 'var(--md-surface-container)', borderRadius: 'var(--radius-full)', padding: '4px' }}>
-        <button
-          style={{
-            padding: '8px 18px', fontSize: '13px', fontWeight: 600, color: 'var(--md-on-primary-container)',
-            background: 'var(--md-primary-container)', border: 'none', cursor: 'pointer',
-            borderRadius: 'var(--radius-full)', transition: 'all 0.2s ease',
-          }}
-        >
-          {t('activeCategories')}
-        </button>
-        <button
-          onClick={() => navigate('/trash?tab=category')}
-          style={{
-            padding: '8px 18px', fontSize: '13px', fontWeight: 600, color: 'var(--md-on-surface-variant)',
-            background: 'transparent', border: 'none', cursor: 'pointer',
-            borderRadius: 'var(--radius-full)', transition: 'all 0.2s ease',
-          }}
-          onMouseEnter={e => { e.currentTarget.style.background = 'var(--md-surface-container-high)'; e.currentTarget.style.color = 'var(--md-on-surface)'; }}
-          onMouseLeave={e => { e.currentTarget.style.background = 'transparent'; e.currentTarget.style.color = 'var(--md-on-surface-variant)'; }}
-        >
-          {t('deletedItems')}
+      <div className="collection-filters">
+        <label className="collection-search">
+          <IconSearch aria-hidden="true" />
+          <input type="search" aria-label={searchLabel} placeholder={searchLabel} value={filter}
+            onChange={event => { setFilter(event.target.value); setSelectedIds(new Set()); }} />
+        </label>
+        <button type="button" className="collection-quiet" onClick={() => navigate('/trash?tab=category')}>
+          <IconTrash2 size={16} /> {t('deletedItems')}
         </button>
       </div>
-
-      <Card>
-        <div style={{ overflowX: 'auto' }}>
-          <table style={{ width: '100%', borderCollapse: 'collapse' }}>
-            <thead>
-              <tr>
-                <th style={{ ...TH, width: '44px', textAlign: 'center' as const }}>
-                  <button
-                    onClick={toggleSelectAll}
-                    style={{
-                      width: '18px', height: '18px', borderRadius: '4px',
-                      border: `1.5px solid ${selectedIds.size === items.length && items.length > 0 ? 'var(--md-primary)' : 'var(--md-outline)'}`,
-                      background: selectedIds.size === items.length && items.length > 0 ? 'var(--md-primary)' : 'transparent',
-                      cursor: 'pointer', display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
-                      transition: 'all 0.15s ease',
-                    }}
-                  >
-                    {selectedIds.size === items.length && items.length > 0 && <IconCheck size={12} color="var(--primary-foreground)" />}
-                  </button>
-                </th>
-                <th style={TH}>{t('categoryName')}</th>
-                <th style={TH}>{t('slugLabel')}</th>
-                <th style={TH}>{t('descriptionLabel')}</th>
-                <th style={{ ...TH, width: '100px', textAlign: 'right' as const }}>{t('actionsLabel')}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {items.length > 0 ? items.map((cat) => {
-                const isSelected = selectedIds.has(cat.id);
-                return (
-                  <tr key={cat.id}
-                    onMouseEnter={e => { if (!isSelected) e.currentTarget.style.background = 'var(--md-surface-container)'; }}
-                    onMouseLeave={e => { if (!isSelected) e.currentTarget.style.background = 'transparent'; }}
-                    style={{ transition: 'background 0.12s ease', background: isSelected ? 'var(--md-primary-container)' : 'transparent' }}
-                  >
-                    <td style={{ ...TD, textAlign: 'center' }}>
-                      <button
-                        onClick={() => toggleSelect(cat.id)}
-                        style={{
-                          width: '18px', height: '18px', borderRadius: '4px',
-                          border: `1.5px solid ${isSelected ? 'var(--md-primary)' : 'var(--md-outline)'}`,
-                          background: isSelected ? 'var(--md-primary)' : 'transparent',
-                          cursor: 'pointer', display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
-                          transition: 'all 0.15s ease',
-                        }}
-                      >
-                        {isSelected && <IconCheck size={12} color="var(--primary-foreground)" />}
-                      </button>
-                    </td>
-                    <td style={{ ...TD, fontWeight: 600 }}>{esc(cat.name)}</td>
-                    <td style={TD}>
-                      <span style={{
-                        background: 'var(--md-surface-container)', padding: '3px 8px', borderRadius: '6px',
-                        fontSize: '12px', fontFamily: 'monospace', color: 'var(--md-outline)',
-                      }}>{esc(cat.slug)}</span>
-                    </td>
-                    <td style={{ ...TD, color: 'var(--md-on-surface-variant)' }}>{esc(cat.description || '-')}</td>
-                    <td style={TD}>
-                      <div style={{ display: 'flex', gap: '4px', justifyContent: 'flex-end', alignItems: 'center' }}>
-                        <button
-                          onClick={() => openEditor(cat)}
-                          title={t('editCategory')}
-                          style={{ ...iconBtn, color: '#10b981' }}
-                          onMouseEnter={e => { e.currentTarget.style.background = 'var(--md-surface-container)'; e.currentTarget.style.transform = 'scale(0.95)'; }}
-                          onMouseLeave={e => { e.currentTarget.style.background = 'var(--md-surface-container-low)'; e.currentTarget.style.transform = 'scale(1)'; }}
-                        ><IconPencil size={16} /></button>
-                        <button
-                          onClick={() => setDeleteTarget({ id: cat.id, name: cat.name })}
-                          title={t('deleteCategory')}
-                          style={{ ...iconBtn, color: '#ef4444' }}
-                          onMouseEnter={e => { e.currentTarget.style.background = 'var(--md-surface-container)'; e.currentTarget.style.transform = 'scale(0.95)'; }}
-                          onMouseLeave={e => { e.currentTarget.style.background = 'var(--md-surface-container-low)'; e.currentTarget.style.transform = 'scale(1)'; }}
-                        ><IconTrash2 size={16} /></button>
-                      </div>
-                    </td>
-                  </tr>
-                );
-              }) : (
-                <tr>
-                  <td colSpan={5}>
-                    <EmptyState icon={<IconFolderOpen size={28} />} message={t('noCategories')} />
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
-        </div>
-      </Card>
-
+      <CollectionBar count={selection.length} total={matching.length} busy={batchDeleteMutation.isPending}
+        onToggleAll={toggleSelectAll} onClear={() => setSelectedIds(new Set())} onDelete={() => setBatchDeleteOpen(true)} />
+      {isLoading ? <CardTableSkeleton cols={3} rows={4} /> : matching.length > 0 ? (
+        <ul className="collection-rows">
+          {matching.map(item => (
+            <li key={item.id} className="collection-row" data-selected={selectedIds.has(item.id)}>
+              <label className="collection-check collection-row-check">
+                <input type="checkbox" aria-label={item.name} checked={selectedIds.has(item.id)}
+                  onChange={() => toggleSelect(item.id)} />
+              </label>
+              <div className="collection-row-copy">
+                <h2>{item.name}</h2>
+                <code>/categories/{item.slug}</code>
+                {item.description && <p className="collection-description">{item.description}</p>}
+              </div>
+              <div className="collection-row-actions">
+                <button type="button" className="collection-icon" aria-label={t('editCategory')}
+                  onClick={() => openEditor(item)}><IconPencil /></button>
+                <button type="button" className="collection-icon collection-danger" aria-label={t('deleteCategory')}
+                  onClick={() => setDeleteTarget({ id: item.id, name: item.name })}><IconTrash2 /></button>
+              </div>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <EmptyState icon={<IconFolderOpen size={28} />}
+          message={filter.trim() ? (lang === 'zh' ? '没有匹配的结果' : 'No matching results') : t('noCategories')} />
+      )}
       <ConfirmDialog open={!!deleteTarget} onClose={() => setDeleteTarget(null)} onConfirm={confirmDelete}
         title={t('deleteCategoryTitle')} message={format('deleteCategoryMessage', { name: deleteTarget?.name || '' })} variant="danger" confirmText={t('delete')} />
 
-      <ConfirmDialog open={batchDeleteOpen} onClose={() => setBatchDeleteOpen(false)} onConfirm={() => batchDeleteMutation.mutate([...selectedIds])}
-        title={t('batchDeleteCategoryTitle')} message={format('batchDeleteCategoryMessage', { count: selectedIds.size })}
-        variant="danger" confirmText={format('deleteCountConfirm', { count: selectedIds.size })} />
+      <ConfirmDialog open={batchDeleteOpen} onClose={() => setBatchDeleteOpen(false)} onConfirm={() => batchDeleteMutation.mutate(selection)}
+        title={t('batchDeleteCategoryTitle')} message={format('batchDeleteCategoryMessage', { count: selection.length })}
+        variant="danger" confirmText={format('deleteCountConfirm', { count: selection.length })} />
 
       <Modal open={editorOpen} onClose={closeEditor} title={editing ? t('editCategoryTitle') : t('createCategoryTitle')}
         actions={<><Button variant="ghost" onClick={closeEditor}>{t('cancel')}</Button><Button onClick={handleSave} disabled={saveMutation.isPending} loading={saveMutation.isPending}>{t('save')}</Button></>}>
         <div style={{ display: 'flex', flexDirection: 'column', gap: '18px' }}>
-          <Input label={t('categoryName')} value={name} onChange={(e) => setName(e.target.value)} placeholder={t('categoryNamePlaceholder')} />
-          <Input label={t('slugLabel')} value={slug} onChange={(e) => setSlug(e.target.value)} placeholder={t('categorySlugPlaceholder')} />
-          <Textarea label={t('descriptionLabel')} value={desc} onChange={(e) => setDesc(e.target.value)} placeholder={t('categoryDescPlaceholder')} minRows={3} />
+          <Input label={t('categoryName')} id="taxonomy-name" value={name} onChange={(e) => setName(e.target.value)} placeholder={t('categoryNamePlaceholder')} />
+          <Input label={t('slugLabel')} id="taxonomy-slug" value={slug} onChange={(e) => setSlug(e.target.value)} placeholder={t('categorySlugPlaceholder')} />
+          <Textarea label={t('descriptionLabel')} id="taxonomy-description" value={desc} onChange={(e) => setDesc(e.target.value)} placeholder={t('categoryDescPlaceholder')} minRows={3} />
         </div>
       </Modal>
     </>
