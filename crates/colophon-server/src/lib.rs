@@ -142,6 +142,10 @@ async fn run_http_server(state: Arc<AppState>, app: axum::Router) -> anyhow::Res
 }
 
 pub async fn serve() -> anyhow::Result<()> {
+    // Both ring and AWS-LC can be enabled through transitive dependencies.
+    // Keep any provider already selected by an embedding application.
+    let _ = rustls_acme::rustls::crypto::aws_lc_rs::default_provider().install_default();
+
     let config = tokio::task::spawn_blocking(AppConfig::load)
         .await
         .map_err(|e| anyhow::anyhow!("config load join error: {e}"))??;

@@ -8,16 +8,43 @@ from pathlib import Path
 import re
 import shutil
 import socket
+import ssl
 import subprocess
 import tarfile
 import tempfile
 import time
 from urllib.error import URLError
-from urllib.request import ProxyHandler, Request, build_opener
+from urllib.request import HTTPSHandler, ProxyHandler, Request, build_opener
 from zipfile import ZIP_DEFLATED, ZipFile
 
 
-def smoke_test(binary: Path) -> None:
+def manual_https(directory: Path, env: dict[str, str], port: int) -> HTTPSHandler:
+    """Use an ephemeral, locally trusted certificate. No external CA or host changes."""
+    cert = directory / "test.crt"
+    key = directory / "test.key"
+    config = directory / "openssl.cnf"
+    config.write_text(
+        "[req]\ndistinguished_name=dn\nprompt=no\nx509_extensions=ext\n"
+        "[dn]\nCN=localhost\n[ext]\nsubjectAltName=IP:127.0.0.1\n"
+        "basicConstraints=critical,CA:FALSE\nsubjectKeyIdentifier=hash\n",
+        encoding="ascii",
+    )
+    subprocess.run(
+        ["openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "1",
+         "-config", str(config), "-keyout", str(key), "-out", str(cert)],
+        check=True, capture_output=True,
+    )
+    env.update(
+        COLOPHON__TLS__MODE="manual",
+        COLOPHON__TLS__HTTPS_PORT=str(port),
+        COLOPHON__TLS__HTTP_PORT="0",
+        COLOPHON__TLS__CERT_PATH=str(cert),
+        COLOPHON__TLS__KEY_PATH=str(key),
+    )
+    return HTTPSHandler(context=ssl.create_default_context(cafile=str(cert)))
+
+
+def smoke_test(binary: Path, *, https: bool = False) -> None:
     with tempfile.TemporaryDirectory(prefix="colophon-smoke-") as folder:
         directory = Path(folder)
         executable = directory / binary.name
@@ -25,10 +52,12 @@ def smoke_test(binary: Path) -> None:
         with socket.socket() as listener:
             listener.bind(("127.0.0.1", 0))
             port = listener.getsockname()[1]
-        origin = f"http://127.0.0.1:{port}"
+        scheme = "https" if https else "http"
+        origin = f"{scheme}://127.0.0.1:{port}"
         env = {key: value for key, value in os.environ.items() if not key.startswith("COLOPHON__")}
         env.update(COLOPHON__SERVER__HOST="127.0.0.1", COLOPHON__SERVER__PORT=str(port))
-        opener = build_opener(ProxyHandler({}))
+        handlers = [manual_https(directory, env, port)] if https else []
+        opener = build_opener(ProxyHandler({}), *handlers)
 
         def fetch(path: str, data: dict | None = None) -> bytes:
             request = Request(
@@ -114,6 +143,7 @@ def main() -> None:
     parser.add_argument("output", type=Path)
     args = parser.parse_args()
     smoke_test(args.binary.resolve(strict=True))
+    smoke_test(args.binary.resolve(strict=True), https=True)
     print(package(args.binary, args.label, args.platform, args.arch, args.output))
 
 
