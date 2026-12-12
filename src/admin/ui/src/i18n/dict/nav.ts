@@ -11,7 +11,7 @@ export const navDict = {
 
     // 系统
     system: '系统',
-    upload: '上传',
+    upload: '媒体库',
     mediaCategories: '媒体分类',
     themes: '主题管理',
     trash: '回收站',
@@ -43,7 +43,7 @@ export const navDict = {
 
     // System
     system: 'System',
-    upload: 'Upload',
+    upload: 'Media library',
     mediaCategories: 'Media Categories',
     themes: 'Themes',
     trash: 'Trash',

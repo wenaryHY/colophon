@@ -1,100 +1,113 @@
 import { useRef, useState } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
 import { useQuery, useMutation } from '@tanstack/react-query';
 import { apiData, paginationPages, API, API_PREFIX, getQueryClient, getAccessToken } from '../lib/api';
-
-import { esc } from '../lib/utils';
 import type { MediaItem, PaginatedResponse } from '../types';
 import { PageHeader } from '../components/PageHeader';
-import { Card } from '../components/Card';
+import { Button } from '../components/Button';
+import { Modal } from '../components/Modal';
 import { Pagination } from '../components/Pagination';
-import { Select as IfSelect, SelectItem } from '../components/Select';
 import { useToast } from '../contexts/ToastContext';
 import { useMediaCategories } from '../hooks/useMediaCategories';
 import { useI18n } from '../i18n';
-import { MediaCategorySelect } from '../components/media/MediaCategorySelect';
-import { IconUpload, IconCheckCircle, IconAlertCircle, IconTrash2, IconSearch, IconEdit2, IconFolder } from '../components/Icons';
+import { IconUpload, IconCopy, IconTrash2, IconSearch, IconEdit2, IconFolder } from '../components/Icons';
 import { ConfirmDialog } from '../components/ConfirmDialog';
+import './library.css';
 
-const dropZoneBase: React.CSSProperties = {
-  border: '2px dashed var(--md-outline-variant)', borderRadius: '14px',
-  padding: '52px 24px', textAlign: 'center', cursor: 'pointer',
-  transition: 'all 0.2s ease',
-};
-const dropZoneActive: React.CSSProperties = {
-  ...dropZoneBase,
-  borderColor: 'var(--md-primary)',
-  background: 'var(--md-primary-container)',
-};
+type Asset = MediaItem & { conversion_status?: string };
+
+function formatFileSize(bytes: number) {
+  if (bytes < 1024) return `${bytes} B`;
+  return bytes < 1048576 ? `${(bytes / 1024).toFixed(1)} KB` : `${(bytes / 1048576).toFixed(1)} MB`;
+}
 
 export default function Upload() {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
+  const zh = lang === 'zh';
   const toast = useToast();
   const { categories } = useMediaCategories();
+  const [params, setParams] = useSearchParams();
+  const category = params.get('category') || '';
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [result, setResult] = useState<{ success: boolean; message: string } | null>(null);
   const [dragOver, setDragOver] = useState(false);
   const [page, setPage] = useState(1);
-  const [kind, setKind] = useState('__all__');
-  const [category, setCategory] = useState('__all__');
+  const [kind, setKind] = useState('');
   const [keyword, setKeyword] = useState('');
-  const [renamingId, setRenamingId] = useState<string | null>(null);
+  const [previewId, setPreviewId] = useState('');
   const [renameValue, setRenameValue] = useState('');
   const [uploading, setUploading] = useState(false);
   const [progress, setProgress] = useState(0);
   const [uploadingFileName, setUploadingFileName] = useState('');
   const [uploadingFileSize, setUploadingFileSize] = useState(0);
-  const [deleteTarget, setDeleteTarget] = useState<string | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<Asset[]>([]);
+  const [selected, setSelected] = useState<string[]>([]);
 
-  const { data: payload, isLoading } = useQuery({
+  const { data: payload, isLoading, isError, refetch } = useQuery({
     queryKey: ['media', { page, kind, category, keyword }],
     queryFn: () => {
-      const query = new URLSearchParams({ page: String(page), page_size: '16' });
-      if (kind && kind !== '__all__') query.set('kind', kind);
-      if (category && category !== '__all__') query.set('category', category);
+      const query = new URLSearchParams({ page: String(page), page_size: '15' });
+      if (kind) query.set('kind', kind);
+      if (category) query.set('category', category);
       if (keyword.trim()) query.set('keyword', keyword.trim());
-      return apiData<PaginatedResponse<MediaItem>>(`${API_PREFIX}/admin/media?${query.toString()}`);
+      return apiData<PaginatedResponse<Asset>>(`/admin/media?${query}`);
     },
+    refetchInterval: query => query.state.dataUpdateCount < 12 && query.state.data?.items.some(item => item.conversion_status === 'pending') ? 3000 : false,
   });
 
   const items = payload?.items ?? [];
   const pages = payload ? paginationPages(payload) : 1;
+  const checked = items.filter(item => selected.includes(item.id));
+  const preview = items.find(item => item.id === previewId);
+  const invalidateMedia = () => Promise.all(['media', 'mediaCategories'].map(key =>
+    getQueryClient().invalidateQueries({ queryKey: [key] })));
+  function changePage(next: number) {
+    setPage(next);
+    setSelected([]);
+  }
 
-  const invalidateMedia = () => getQueryClient().invalidateQueries({ queryKey: ['media'] });
-
-  const deleteMutation = useMutation({
-    mutationFn: (id: string) =>
-      apiData(`${API_PREFIX}/admin/media/${id}`, { method: 'DELETE' }),
-    onSuccess: () => { toast(t('deleteMediaSuccess'), 'success'); invalidateMedia(); },
-    onError: (error) => toast(error instanceof Error ? error.message : t('deleteMediaFailed'), 'error'),
+  const manage = useMutation({
+    mutationFn: async ({ targets, moveTo }: { targets: Asset[]; moveTo?: string }) => {
+      const failed: string[] = [];
+      for (const item of targets) {
+        const path = '/admin/media/' + item.id;
+        try {
+          if (moveTo === undefined) await apiData(path, { method: 'DELETE' });
+          else await apiData(path + '/category', { method: 'PATCH', body: JSON.stringify({ category: moveTo || null }) });
+        } catch { failed.push(item.id); }
+      }
+      return failed;
+    },
+    onSuccess: async (failed, { targets, moveTo }) => {
+      setSelected(current => current.filter(id => !targets.some(item => item.id === id) || failed.includes(id)));
+      const done = targets.length - failed.length;
+      if (failed.length) toast(zh ? `${failed.length} 项操作失败` : `${failed.length} failed`, 'error');
+      else toast(moveTo === undefined ? t('deleteMediaSuccess') : zh ? '分类已更新' : 'Category updated', 'success');
+      if (page > 1 && done === items.length && (moveTo === undefined || (category && moveTo !== category))) changePage(page - 1);
+      await invalidateMedia();
+    },
+  });
+  const rename = useMutation({
+    mutationFn: (id: string) => apiData('/admin/media/' + id, {
+      method: 'PATCH', body: JSON.stringify({ name: renameValue.trim() }),
+    }),
+    onSuccess: () => { setPreviewId(''); toast(t('renameSuccess'), 'success'); void invalidateMedia(); },
+    onError: (error) => toast(error.message || t('renameFailed'), 'error'),
   });
 
-  const renameMutation = useMutation({
-    mutationFn: ({ id, name }: { id: string; name: string }) =>
-      apiData(`${API_PREFIX}/admin/media/${id}`, {
-        method: 'PATCH',
-        body: JSON.stringify({ name }),
-      }),
-    onSuccess: () => { toast(t('renameSuccess'), 'success'); setRenamingId(null); invalidateMedia(); },
-    onError: (error) => toast(error instanceof Error ? error.message : t('renameFailed'), 'error'),
-  });
-
-  const setCategoryMutation = useMutation({
-    mutationFn: ({ id, cat }: { id: string; cat: string }) =>
-      apiData(`${API_PREFIX}/admin/media/${id}/category`, {
-        method: 'PATCH',
-        body: JSON.stringify({ category: cat || null }),
-      }),
-    onSuccess: () => invalidateMedia(),
-    onError: (error) => toast(error instanceof Error ? error.message : t('updateCategoryFailed'), 'error'),
-  });
+  async function copy(url: string) {
+    try {
+      await navigator.clipboard.writeText(new URL(url, window.location.origin).href);
+      toast(t('copySuccess'), 'success');
+    } catch { toast(t('copyFailed'), 'error'); }
+  }
 
   function doUpload(file: File) {
     return new Promise<void>((resolve) => {
       const xhr = new XMLHttpRequest();
       const fd = new FormData();
       fd.append('file', file);
-      // 只上传有效的分类值（排除筛选用的 __all__）
-      if (category && category !== '__all__') {
+      if (category) {
         fd.append('category', category);
       }
       setResult(null);
@@ -125,43 +138,6 @@ export default function Upload() {
               const newItem: MediaItem = json.data;
               setResult({ success: true, message: newItem.public_url });
               toast(t('uploadSuccess'), 'success');
-              // 乐观更新：将新媒体项插入当前列表缓存头部
-              const queryClient = getQueryClient();
-              queryClient.setQueryData(
-                ['media', { page, kind, category, keyword }],
-                (old: { items?: MediaItem[]; pagination?: { total: number; page: number; page_size: number } } | undefined) => {
-                  if (!old) return old;
-                  return {
-                    ...old,
-                    items: [newItem, ...(old.items || [])],
-                    pagination: {
-                      ...old.pagination!,
-                      total: (old.pagination?.total || 0) + 1,
-                    },
-                  };
-                }
-              );
-              // 乐观更新完成后，轮询转换状态直到 worker 完成
-              const mediaId = newItem.id;
-              const pollInterval = setInterval(async () => {
-                try {
-                  const updated = await apiData<MediaItem & { conversion_status?: string }>(
-                    `${API_PREFIX}/admin/media/${mediaId}`
-                  );
-                  if (updated?.conversion_status === 'converted' || updated?.conversion_status === 'failed') {
-                    clearInterval(pollInterval);
-                    queryClient.invalidateQueries({ queryKey: ['media'] });
-                  }
-                } catch {
-                  // 获取失败静默忽略，继续轮询
-                }
-              }, 1000);
-
-              // 30 秒超时兜底
-              setTimeout(() => clearInterval(pollInterval), 30000);
-              // 后台静默刷新其他页面的缓存
-              queryClient.invalidateQueries({ queryKey: ['media'] });
-              setPage(1);
             }
           } catch {
             setResult({ success: false, message: t('uploadFailed') });
@@ -197,27 +173,10 @@ export default function Upload() {
       };
 
       xhr.open('POST', `${API}${API_PREFIX}/admin/media`);
-      xhr.setRequestHeader('Authorization', `Bearer ${getAccessToken() || ''}`);
+      const token = getAccessToken();
+      if (token) xhr.setRequestHeader('Authorization', 'Bearer ' + token);
       xhr.send(fd);
     });
-  }
-
-  function deleteMedia(id: string) {
-    setDeleteTarget(id);
-  }
-
-  function startRename(item: MediaItem) {
-    setRenamingId(item.id);
-    setRenameValue(item.original_name);
-  }
-
-  function commitRename(id: string) {
-    if (!renameValue.trim()) { setRenamingId(null); return; }
-    renameMutation.mutate({ id, name: renameValue.trim() });
-  }
-
-  function setItemCategory(id: string, cat: string) {
-    setCategoryMutation.mutate({ id, cat });
   }
 
   function insertIntoEditor(url: string) {
@@ -229,317 +188,132 @@ export default function Upload() {
     toast(t('insertedToEditor'), 'success');
   }
 
-  function handleFileSelect(e: React.ChangeEvent<HTMLInputElement>) {
-    if (e.target.files?.[0]) void doUpload(e.target.files[0]);
+  async function upload(files: FileList | null) {
+    if (!files || uploading) return;
+    for (const file of Array.from(files)) await doUpload(file);
+    changePage(1);
+    await invalidateMedia();
   }
 
-  function handleDrop(e: React.DragEvent) {
-    e.preventDefault();
-    setDragOver(false);
-    if (e.dataTransfer.files[0]) void doUpload(e.dataTransfer.files[0]);
-  }
-
-  function formatFileSize(bytes: number): string {
-    if (bytes < 1024) return `${bytes} B`;
-    if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-    return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+  function categoryOptions() {
+    return categories.map(c => <option key={c.id} value={c.slug}>{c.name}</option>);
   }
 
   return (
     <>
-      <style>{`@keyframes if-spin { to { transform: rotate(360deg); } }`}</style>
-      <PageHeader title={t('mediaTitle')} subtitle={t('mediaSubtitle')} />
-
-      <Card>
-        <div style={{ padding: '22px' }}
-          onClick={() => fileInputRef.current?.click()}
-          onDragOver={(e) => { e.preventDefault(); setDragOver(true); }}
-          onDragLeave={() => setDragOver(false)}
-          onDrop={handleDrop}
-        >
-          <div style={dragOver ? dropZoneActive : dropZoneBase}
-            onMouseEnter={(e: React.MouseEvent<HTMLDivElement>) => {
-              if (!dragOver) {
-                e.currentTarget.style.borderColor = 'var(--md-primary)';
-                e.currentTarget.style.background = 'var(--md-primary-container)';
-              }
-            }}
-            onMouseLeave={(e: React.MouseEvent<HTMLDivElement>) => {
-              if (!dragOver) {
-                e.currentTarget.style.borderColor = 'var(--md-outline-variant)';
-                e.currentTarget.style.background = 'transparent';
-              }
-            }}
-          >
-            <div style={{
-              width: '56px', height: '56px', margin: '0 auto 16px',
-              borderRadius: '14px', display: 'flex', alignItems: 'center',
-              justifyContent: 'center',
-              background: dragOver ? 'var(--md-primary-container)' : 'var(--md-surface-container)',
-              transition: 'all 0.2s',
-            }}>
-              <IconUpload size={28} style={{ color: dragOver ? 'var(--md-primary)' : 'var(--md-outline)' }} />
-            </div>
-            <p style={{ fontSize: '15px', fontWeight: 600, color: 'var(--md-on-surface)', marginBottom: '4px' }}>
-              {t('uploadAreaTitle')}
-            </p>
-            <p style={{ fontSize: '12.5px', color: 'var(--md-outline)' }}>
-              {t('uploadSupportedFormats')}
-            </p>
-          </div>
-          <input ref={fileInputRef} type="file" hidden onChange={handleFileSelect} />
-
-          {uploading && (
-            <div style={{ marginTop: '20px' }}>
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '8px' }}>
-                <span style={{ fontSize: '13px', fontWeight: 600, color: 'var(--md-on-surface)' }}>
-                  {t('uploading')} {progress}%
-                </span>
-                <span style={{ fontSize: '12px', color: 'var(--md-outline)' }}>
-                  {esc(uploadingFileName)} · {formatFileSize(uploadingFileSize)}
-                </span>
-              </div>
-              <div style={{
-                width: '100%', height: '6px', borderRadius: '3px',
-                background: 'var(--md-surface-container-highest)',
-                overflow: 'hidden',
-              }}>
-                <div style={{
-                  width: `${progress}%`, height: '100%',
-                  borderRadius: '3px',
-                  background: 'var(--md-primary)',
-                  transition: 'width 0.2s ease',
-                }} />
-              </div>
-            </div>
-          )}
-
-          {result && (
-            <div className="if-slide-up" style={{ marginTop: '20px' }}>
-              {result.success ? (
-                <div style={{
-                  background: 'var(--md-primary-container)', padding: '18px 20px', borderRadius: '14px',
-                  display: 'flex', alignItems: 'flex-start', gap: '12px',
-                }}>
-                  <IconCheckCircle size={22} style={{ color: 'var(--md-primary)', flexShrink: 0, marginTop: '2px' }} />
-                  <div style={{ flex: 1 }}>
-                    <p style={{ fontWeight: 700, fontSize: '14px', color: 'var(--md-on-primary-container)', marginBottom: '4px' }}>{t('uploadSuccess')}</p>
-                    <a href={result.message} target="_blank" rel="noreferrer"
-                      style={{ color: 'var(--md-on-primary-container)', fontFamily: 'monospace', fontSize: '12px', wordBreak: 'break-all', textDecoration: 'none', opacity: 0.8 }}
-                      onMouseEnter={(e: React.MouseEvent<HTMLAnchorElement>) => e.currentTarget.style.textDecoration = 'underline'}
-                      onMouseLeave={(e: React.MouseEvent<HTMLAnchorElement>) => e.currentTarget.style.textDecoration = 'none'}
-                    >{esc(result.message)}</a>
-                    <div style={{ display: 'flex', gap: '8px', marginTop: '12px', flexWrap: 'wrap' }}>
-                      <button type="button"
-                        onClick={(e: React.MouseEvent<HTMLButtonElement>) => { e.stopPropagation(); navigator.clipboard.writeText(result.message).then(() => toast(t('copySuccess'), 'success')).catch(() => toast(t('copyFailed'), 'error')); }}
-                        style={{ padding: '6px 14px', borderRadius: '8px', border: 'none', background: 'var(--md-surface-container)', color: 'var(--md-on-primary-container)', fontSize: '12.5px', fontWeight: 600, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '5px', transition: 'all 0.15s' }}
-                        onMouseEnter={e => { e.currentTarget.style.background = 'var(--md-surface-container-high)'; }}
-                        onMouseLeave={e => { e.currentTarget.style.background = 'var(--md-surface-container)'; }}
-                      >
-                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" /><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" /></svg>
-                        {t('copyLink')}
-                      </button>
-                      <button type="button"
-                        onClick={(e: React.MouseEvent<HTMLButtonElement>) => { e.stopPropagation(); insertIntoEditor(result.message); }}
-                        style={{ padding: '6px 14px', borderRadius: '8px', border: 'none', background: 'var(--md-primary)', color: 'var(--md-on-primary)', fontSize: '12.5px', fontWeight: 600, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '5px', transition: 'all 0.15s' }}
-                        onMouseEnter={e => { e.currentTarget.style.opacity = '0.9'; }}
-                        onMouseLeave={e => { e.currentTarget.style.opacity = '1'; }}
-                      >
-                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M12 20h9" /><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z" /></svg>
-                        {t('insertToEditor')}
-                      </button>
-                    </div>
-                  </div>
-                </div>
-              ) : (
-                <div style={{ background: 'var(--md-error-container)', padding: '18px 20px', borderRadius: '14px', display: 'flex', alignItems: 'center', gap: '12px' }}>
-                  <IconAlertCircle size={22} style={{ color: 'var(--md-error)', flexShrink: 0 }} />
-                  <div>
-                    <p style={{ fontWeight: 700, fontSize: '14px', color: 'var(--md-on-error-container)' }}>{t('uploadFailed')}</p>
-                    <p style={{ fontSize: '12.5px', color: 'var(--md-on-error-container)', opacity: 0.85, marginTop: '3px' }}>{esc(result.message)}</p>
-                  </div>
-                </div>
-              )}
-            </div>
-          )}
+      <PageHeader title={zh ? '媒体库' : 'Media library'}
+        subtitle={payload && (zh ? `共 ${payload.pagination.total} 项资源` : `${payload.pagination.total} assets`)}
+        actions={<Button disabled={uploading} onClick={() => fileInputRef.current?.click()}>
+          <IconUpload size={16} />{zh ? '上传媒体' : 'Upload'}
+        </Button>} />
+      <input ref={fileInputRef} type="file" multiple hidden onChange={e => void upload(e.target.files)} />
+      <button className="library-drop" data-drag={dragOver} disabled={uploading}
+        onDragOver={e => { e.preventDefault(); setDragOver(true); }} onDragLeave={() => setDragOver(false)}
+        onDrop={e => { e.preventDefault(); setDragOver(false); void upload(e.dataTransfer.files); }}
+        onClick={() => fileInputRef.current?.click()}>
+        <IconUpload size={22} />
+        {uploading ? <>
+          <span>{uploadingFileName} · {formatFileSize(uploadingFileSize)} · {progress}%</span>
+          <progress value={progress} max={100} />
+        </> : <span>{t('uploadAreaTitle')}<small>{t('uploadSupportedFormats')}</small></span>}
+      </button>
+      {result && !uploading && <div className="library-result" role="status">
+        {result.success ? <>
+          <a target="_blank" rel="noreferrer" href={result.message}>{result.message}</a>
+          <button className="collection-quiet" onClick={() => void copy(result.message)}>{t('copyLink')}</button>
+          <button className="collection-quiet" onClick={() => insertIntoEditor(result.message)}>{t('insertToEditor')}</button>
+        </> : result.message}
+      </div>}
+      <div className="collection-filters library-filters">
+        <label className="collection-search">
+          <IconSearch /><input type="search" placeholder={t('searchFilePlaceholder')} aria-label={t('searchFilePlaceholder')}
+            value={keyword} onChange={e => { setKeyword(e.target.value); changePage(1); }} />
+        </label>
+        <select className="collection-filter-select" aria-label={t('allTypes')} value={kind}
+          onChange={e => { setKind(e.target.value); changePage(1); }}>
+          <option value="">{t('allTypes')}</option>
+          <option value="image">{t('imageType')}</option>
+          <option value="audio">{t('audioType')}</option>
+        </select>
+        <Link className="collection-quiet" to="/media-categories"><IconFolder />{t('mediaCategoriesTitle')}</Link>
+      </div>
+      <div className="library-tabs" role="group" aria-label={t('allCategories')}>
+        {[{ slug: '', name: zh ? '全部' : 'All' }, ...categories].map(c => (
+          <button key={c.slug} className="collection-quiet" aria-pressed={category === c.slug}
+            onClick={() => { setParams(c.slug ? { category: c.slug } : {}); changePage(1); }}>{c.name}</button>
+        ))}
+      </div>
+      {!!checked.length && <div className="collection-selection" data-selected="true">
+        <label className="collection-check"><input type="checkbox" disabled={manage.isPending} checked={checked.length === items.length}
+          onChange={e => setSelected(e.target.checked ? items.map(i => i.id) : [])} />{t('selectAll')}</label>
+        <span role="status">{zh ? `已选 ${checked.length} 项` : `${checked.length} selected`}</span>
+        <select className="collection-filter-select" value="" disabled={manage.isPending} aria-label={zh ? '批量归类' : 'Move selected'}
+          onChange={e => manage.mutate({ targets: checked, moveTo: e.target.value })}>
+          <option value="" disabled>{zh ? '批量归类' : 'Move selected'}</option>{categoryOptions()}
+        </select>
+        <div className="collection-selection-actions">
+          <Button variant="ghost" size="sm" disabled={manage.isPending} onClick={() => setSelected([])}>{t('cancel')}</Button>
+          <Button variant="danger" size="sm" disabled={manage.isPending} onClick={() => setDeleteTarget(checked)}>{t('batchDelete')}</Button>
         </div>
-      </Card>
-
-      <Card>
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '16px', padding: '20px 22px', flexWrap: 'wrap' }}>
-          <span style={{ fontSize: '15px', fontWeight: 700, color: 'var(--md-on-surface)' }}>{t('mediaListTitle')}</span>
-          <div style={{ display: 'flex', gap: '10px', alignItems: 'center', flexWrap: 'wrap' }}>
-            <div style={{ position: 'relative' }}>
-              <IconSearch size={15} style={{ position: 'absolute', left: '10px', top: '50%', transform: 'translateY(-50%)', color: 'var(--md-outline)', pointerEvents: 'none' }} />
-              <input type="text" placeholder={t('searchFilePlaceholder')} value={keyword}
-                onChange={(e: React.ChangeEvent<HTMLInputElement>) => { setKeyword(e.target.value); setPage(1); }}
-                style={{ paddingLeft: '32px', paddingRight: '10px', height: '34px', borderRadius: 'var(--radius-sm)', border: 'none', fontSize: '13px', outline: 'none', width: '180px', background: 'var(--md-surface-container-low)', color: 'var(--md-on-surface)' }}
-                onFocus={(e: React.FocusEvent<HTMLInputElement>) => { e.currentTarget.style.outline = '2px solid var(--md-primary)'; e.currentTarget.style.outlineOffset = '-2px'; }}
-                onBlur={(e: React.FocusEvent<HTMLInputElement>) => { e.currentTarget.style.outline = 'none'; }}
-              />
-            </div>
-            <div style={{ width: '130px' }}>
-              <IfSelect value={kind} onChange={(e) => { setKind(e.target.value); setPage(1); }}>
-                <SelectItem value="__all__">{t('allTypes')}</SelectItem>
-                <SelectItem value="image">{t('imageType')}</SelectItem>
-                <SelectItem value="audio">{t('audioType')}</SelectItem>
-              </IfSelect>
-            </div>
-            <div style={{ width: '130px' }}>
-              <MediaCategorySelect
-                categories={categories}
-                value={category}
-                onChange={(val: string) => { setCategory(val); setPage(1); }}
-                placeholder={t('allCategories')}
-                includeEmpty
-              />
-            </div>
-          </div>
-        </div>
-
-        <div style={{ padding: '0 22px 22px' }}>
-          {isLoading ? (
-            <div style={{ fontSize: '13.5px', color: 'var(--md-outline)', textAlign: 'center', padding: '40px' }}>{t('loading')}</div>
-          ) : items.length > 0 ? (
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))', gap: '14px' }}>
-              {items.map((item) => (
-                <div key={item.id} style={{
-                  borderRadius: '14px',
-                  background: 'var(--md-surface-container-low)',
-                  padding: '16px',
-                  display: 'flex', flexDirection: 'column', gap: '10px',
-                  transition: 'all 0.15s ease',
-                }}
-                  onMouseEnter={(e: React.MouseEvent<HTMLDivElement>) => (e.currentTarget as HTMLDivElement).style.background = 'var(--md-surface-container)'}
-                  onMouseLeave={(e: React.MouseEvent<HTMLDivElement>) => (e.currentTarget as HTMLDivElement).style.background = 'var(--md-surface-container-low)'}
-                >
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                    {item.kind === 'image' ? (
-                      <img src={`${API === '' ? '' : API}${item.public_url}`} alt={item.original_name}
-                        style={{ height: '60px', width: '60px', objectFit: 'cover', borderRadius: 'var(--radius-sm)', flexShrink: 0 }}
-                      />
-                    ) : (
-                      <div style={{ width: '60px', height: '60px', borderRadius: 'var(--radius-sm)', background: 'var(--md-surface-container)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-                        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="var(--md-outline)" strokeWidth="1.8"><path d="M9 18V5l12-2v13" /><circle cx="6" cy="18" r="3" /><circle cx="18" cy="16" r="3" /></svg>
-                      </div>
-                    )}
-                    <div style={{ flex: 1, minWidth: 0 }}>
-                      {renamingId === item.id ? (
-                        <div style={{ display: 'flex', gap: '4px' }}>
-                          <input
-                            value={renameValue}
-                            onChange={(e: React.ChangeEvent<HTMLInputElement>) => setRenameValue(e.target.value)}
-                            onKeyDown={(e: React.KeyboardEvent<HTMLInputElement>) => {
-                              if (e.key === 'Enter') void commitRename(item.id);
-                              if (e.key === 'Escape') setRenamingId(null);
-                            }}
-                            autoFocus
-                            style={{ flex: 1, fontSize: '12.5px', fontWeight: 600, color: 'var(--md-on-surface)', border: '1px solid var(--md-primary)', borderRadius: '6px', padding: '2px 6px', outline: 'none', background: 'var(--md-surface-container-lowest)', minWidth: 0 }}
-                          />
-                          <button type="button" onClick={() => void commitRename(item.id)}
-                            style={{ padding: '2px 6px', borderRadius: '6px', border: 'none', background: 'var(--md-primary)', color: 'var(--md-on-primary)', fontSize: '11px', cursor: 'pointer', flexShrink: 0 }}>
-                            <IconCheckCircle size={13} />
-                          </button>
-                        </div>
-                      ) : (
-                        <div style={{ fontWeight: 600, fontSize: '12.5px', color: 'var(--md-on-surface)', wordBreak: 'break-all', lineHeight: 1.4 }} title={esc(item.original_name)}>
-                          {esc(item.original_name)}
-                        </div>
-                      )}
-                      <div style={{ fontSize: '11.5px', color: 'var(--md-outline)', marginTop: '2px' }}>
-                        {item.kind === 'image' ? t('imageLabel') : t('audioLabel')} · {Math.ceil(item.size_bytes / 1024)} KB
-                      </div>
-                      {(item as MediaItem & { conversion_status?: string }).conversion_status === 'converted' && (
-                        <span style={{
-                          background: 'var(--md-primary-container)', color: 'var(--md-on-primary-container)',
-                          fontSize: '11px', padding: '2px 6px', borderRadius: '4px', marginTop: '4px',
-                          display: 'inline-block', alignSelf: 'flex-start', fontWeight: 600,
-                        }}>
-                          WebP
-                        </span>
-                      )}
-                      {(item as MediaItem & { conversion_status?: string }).conversion_status === 'pending' && (
-                        <span style={{
-                          opacity: 0.6, fontSize: '11px', marginTop: '4px',
-                          display: 'inline-flex', alignItems: 'center', gap: '4px',
-                        }}>
-                          <span style={{
-                            display: 'inline-block', width: '12px', height: '12px',
-                            border: '2px solid var(--md-outline)', borderTopColor: 'transparent',
-                            borderRadius: '50%', animation: 'if-spin 0.8s linear infinite',
-                          }} />
-                          {t('processing')}
-                        </span>
-                      )}
-                    </div>
+      </div>}
+      {isLoading ? <p role="status">{t('loading')}</p> : isError ? <Button onClick={() => void refetch()}>{t('loadMediaFailed')}</Button>
+        : !items.length ? <p className="collection-empty">{t('noMediaFiles')}</p> : (
+          <ul className="library-grid">
+            {items.map(item => (
+              <li className="media-tile" key={item.id} data-selected={selected.includes(item.id)}>
+                <button className="media-preview" aria-label={item.original_name}
+                  onClick={() => { setPreviewId(item.id); setRenameValue(item.original_name); }}>
+                  {item.kind === 'image' ? <img src={item.public_url} loading="lazy" alt="" /> : <span aria-hidden="true">♫</span>}
+                </button>
+                <label className="media-check">
+                  <input type="checkbox" checked={selected.includes(item.id)} disabled={manage.isPending} aria-label={item.original_name}
+                    onChange={e => setSelected(e.target.checked ? [...selected, item.id] : selected.filter(id => id !== item.id))} />
+                </label>
+                <div className="library-info">
+                  <div><strong title={item.original_name}>{item.original_name}</strong>
+                    <small>{item.kind === 'image' ? t('imageLabel') : t('audioLabel')} · {formatFileSize(item.size_bytes)}
+                      {item.conversion_status === 'converted' && ' · WebP'}
+                      {item.conversion_status === 'pending' && ' · ' + t('processing')}
+                    </small>
                   </div>
-
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                    <IconFolder size={12} style={{ color: 'var(--md-outline)', flexShrink: 0 }} />
-                    <select
-                      value={item.category || ''}
-                      onChange={(e: React.ChangeEvent<HTMLSelectElement>) => void setItemCategory(item.id, e.target.value)}
-                      style={{ flex: 1, fontSize: '11.5px', color: 'var(--md-on-surface-variant)', border: 'none', borderRadius: 'var(--radius-sm)', padding: '3px 6px', background: 'var(--md-surface-container)', cursor: 'pointer', outline: 'none', minWidth: 0 }}
-                    >
-                      <option value="">{t('noCategory')}</option>
-                      {categories.map(c => (
-                        <option key={c.id} value={c.slug}>{c.name}</option>
-                      ))}
-                    </select>
-                  </div>
-
-                  <div style={{ display: 'flex', gap: '6px', justifyContent: 'flex-end' }}>
-                    <button type="button" onClick={() => insertIntoEditor(item.public_url)}
-                      title={t('insertToEditor')}
-                      style={{ padding: '5px 10px', borderRadius: '7px', border: 'none', background: 'var(--md-surface-container)', color: 'var(--md-on-surface-variant)', fontSize: '11.5px', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '4px', transition: 'all 0.15s' }}
-                      onMouseEnter={(e: React.MouseEvent<HTMLButtonElement>) => { (e.currentTarget as HTMLButtonElement).style.background = 'var(--md-primary-container)'; (e.currentTarget as HTMLButtonElement).style.color = 'var(--md-on-primary-container)'; }}
-                      onMouseLeave={(e: React.MouseEvent<HTMLButtonElement>) => { (e.currentTarget as HTMLButtonElement).style.background = 'var(--md-surface-container)'; (e.currentTarget as HTMLButtonElement).style.color = 'var(--md-on-surface-variant)'; }}
-                    >
-                      <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2"><path d="M12 20h9" /><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z" /></svg>
-                      {t('insertAction')}
-                    </button>
-                    <button type="button" onClick={() => startRename(item)}
-                      title={t('renameAction')}
-                      style={{ padding: '5px 7px', borderRadius: '7px', border: 'none', background: 'var(--md-surface-container)', color: 'var(--md-on-surface-variant)', fontSize: '11.5px', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '4px', transition: 'all 0.15s' }}
-                      onMouseEnter={(e: React.MouseEvent<HTMLButtonElement>) => { (e.currentTarget as HTMLButtonElement).style.background = 'var(--md-primary-container)'; (e.currentTarget as HTMLButtonElement).style.color = 'var(--md-on-primary-container)'; }}
-                      onMouseLeave={(e: React.MouseEvent<HTMLButtonElement>) => { (e.currentTarget as HTMLButtonElement).style.background = 'var(--md-surface-container)'; (e.currentTarget as HTMLButtonElement).style.color = 'var(--md-on-surface-variant)'; }}
-                    >
-                      <IconEdit2 size={11} />
-                    </button>
-                    <button type="button" onClick={() => void deleteMedia(item.id)}
-                      title={t('deletePost')}
-                      style={{ padding: '5px 7px', borderRadius: '7px', border: 'none', background: 'var(--md-surface-container)', color: 'var(--md-error)', fontSize: '11.5px', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '4px', transition: 'all 0.15s' }}
-                      onMouseEnter={e => { (e.currentTarget as HTMLButtonElement).style.background = 'var(--md-error-container)'; (e.currentTarget as HTMLButtonElement).style.color = 'var(--md-on-error-container)'; }}
-                      onMouseLeave={e => { (e.currentTarget as HTMLButtonElement).style.background = 'var(--md-surface-container)'; (e.currentTarget as HTMLButtonElement).style.color = 'var(--md-error)'; }}
-                    >
-                      <IconTrash2 size={11} />
-                    </button>
-                  </div>
+                  <button className="collection-icon" title={t('copyLink')} onClick={() => void copy(item.public_url)}><IconCopy size={17} /></button>
+                  <button className="collection-icon collection-danger" title={zh ? '删除媒体' : 'Delete media'} disabled={manage.isPending}
+                    onClick={() => setDeleteTarget([item])}><IconTrash2 /></button>
                 </div>
-              ))}
-            </div>
-          ) : (
-            <div style={{ textAlign: 'center', padding: '48px 0', fontSize: '13.5px', color: 'var(--md-outline)' }}>
-              {t('noMediaFiles')}
-            </div>
-          )}
-          <Pagination page={page} pages={pages} onPageChange={setPage} />
+                <div className="library-tools">
+                  <select aria-label={t('mediaCategoriesTitle') + ' · ' + item.original_name} value={item.category || ''}
+                    disabled={manage.isPending} onChange={e => manage.mutate({ targets: [item], moveTo: e.target.value })}>
+                    <option value="">{t('noCategory')}</option>{categoryOptions()}
+                  </select>
+                  <button className="collection-icon" title={t('renameAction')}
+                    onClick={() => { setPreviewId(item.id); setRenameValue(item.original_name); }}><IconEdit2 /></button>
+                  <button className="collection-quiet" onClick={() => insertIntoEditor(item.public_url)}>{t('insertAction')}</button>
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+      <Pagination page={page} pages={pages} onPageChange={changePage} />
+      {preview && <Modal open title={preview.original_name} width="740px" onClose={() => setPreviewId('')}
+        actions={<>
+          <Button variant="ghost" onClick={() => void copy(preview.public_url)}>{t('copyLink')}</Button>
+          <Button disabled={!renameValue.trim() || preview.original_name === renameValue.trim()} loading={rename.isPending}
+            onClick={() => rename.mutate(preview.id)}>{t('save')}</Button>
+        </>}>
+        <div className="asset-detail">
+          {preview.kind === 'image' ? <img src={preview.public_url} alt={preview.original_name} /> : <audio controls src={preview.public_url} />}
+          <a href={preview.public_url} target="_blank" rel="noreferrer">{preview.mime_type} · {formatFileSize(preview.size_bytes)} ↗</a>
+          <label>{t('renameAction')}<input value={renameValue} onChange={e => setRenameValue(e.target.value)}
+            onKeyDown={e => {
+              if (e.key === 'Enter' && !e.nativeEvent.isComposing && renameValue.trim() && !rename.isPending) rename.mutate(preview.id);
+            }} /></label>
         </div>
-      </Card>
-
-      <ConfirmDialog
-        open={!!deleteTarget}
-        onClose={() => setDeleteTarget(null)}
-        onConfirm={() => {
-          if (deleteTarget) {
-            deleteMutation.mutate(deleteTarget);
-            setDeleteTarget(null);
-          }
-        }}
-        title={t('deleteMedia')}
-        message={t('deleteMediaConfirm')}
-        variant="danger"
-      />
+      </Modal>}
+      <ConfirmDialog open={!!deleteTarget.length} onClose={() => setDeleteTarget([])}
+        onConfirm={() => manage.mutate({ targets: deleteTarget })} title={zh ? '删除媒体' : 'Delete media'}
+        message={deleteTarget.length === 1 ? deleteTarget[0].original_name + ' · ' + t('deleteMediaConfirm')
+          : zh ? `确定删除选中的 ${deleteTarget.length} 个文件？` : `Delete ${deleteTarget.length} files?`}
+        confirmText={t('delete')} />
     </>
   );
 }

@@ -219,7 +219,7 @@ test.describe.serial('Colophon Full Acceptance Flow', () => {
     await body.press('Home');
     await body.press('ArrowRight');
     await body.press('ArrowRight');
-    await page.getByRole('button', { name: '媒体库', exact: true }).click();
+    await page.locator('.studio-main').getByRole('button', { name: '媒体库', exact: true }).click();
     const media = page.getByRole('dialog');
     await media.getByRole('button', { name: 'e2e-pixel.png', exact: true }).click();
     await expect(body).toContainText(/^St.*e2e-pixel\.png.*art end$/s);
@@ -641,6 +641,30 @@ test.describe.serial('Colophon Full Acceptance Flow', () => {
       await expect(row).toHaveCount(0);
       await page.getByRole('button', { name: '已通过', exact: true }).click();
       await expect(row).toBeVisible();
+      expect(await page.locator('.studio-main').evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+    } finally { await page.setViewportSize(viewport); }
+  });
+
+  test('Media library supports mobile preview, search and selection', async () => {
+    const viewport = page.viewportSize()!;
+    try {
+      await page.setViewportSize({ width: 390, height: 844 });
+      await page.goto('/admin/upload');
+      const search = page.getByRole('searchbox');
+      await search.fill('e2e-pixel');
+      const tile = page.locator('.media-tile').filter({ hasText: 'e2e-pixel.png' }).first();
+      await tile.locator('.media-preview').click();
+      const dialog = page.getByRole('dialog');
+      await expect(dialog.getByRole('img')).toBeVisible();
+      await expect(dialog.getByRole('textbox')).toHaveValue('e2e-pixel.png');
+      await page.keyboard.press('Escape');
+      await tile.getByRole('checkbox').check();
+      await page.getByRole('button', { name: '批量删除' }).click();
+      await expect(dialog).toContainText('e2e-pixel.png');
+      await page.keyboard.press('Escape');
+      await search.fill('not-found-xyz');
+      await expect(page.getByRole('button', { name: '批量删除' })).toBeHidden();
+      await expect(page.getByText('暂无媒体文件')).toBeVisible();
       expect(await page.locator('.studio-main').evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
     } finally { await page.setViewportSize(viewport); }
   });
