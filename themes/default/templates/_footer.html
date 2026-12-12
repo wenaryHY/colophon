@@ -1,5 +1,6 @@
-<footer class="site-footer">
-  <span class="footer-copy">© {{ site_title }}</span>
-  <span class="footer-links"><a href="/cookie-policy">{% if current_lang == "zh" %}Cookie 政策{% else %}Cookie Policy{% endif %}</a></span>
-  <span class="footer-powered">Powered by <a href="{{ admin_url or '/admin' }}">Colophon</a></span>
+<footer class="store-footer">
+  <a class="store-brand" href="/"><img width="24" height="24" alt="" src="{{ theme_assets_url('logo-icon.svg') }}">{{ site_title }}</a>
+  <a href="/rss.xml">RSS Feed</a><a href="/api/v1/posts" data-copy>REST API</a>
+  <a href="/cookie-policy">{{ 'Cookie 政策' if current_lang == 'zh' else 'Cookie Policy' }}</a>
+  <span>Powered by <a href="{{ admin_url or '/admin' }}">Colophon</a></span>
 </footer>

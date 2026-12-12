@@ -1,0 +1,117 @@
+    :root {
+      /* Google Store Porcelain × Material Design 4 (M3 Expressive) — Light */
+      --m4-bg: #FFFFFF;
+      --m4-stage-soft: #F8F9FA;
+      --m4-stage: #F4F5F7;
+      --m4-stage-deep: #E8EAED;
+      --m4-elevated: #FFFFFF;
+
+      --m4-hairline: rgba(32, 33, 36, 0.08);
+      --m4-hairline-strong: rgba(32, 33, 36, 0.15);
+
+      --m4-ink: #1F1F1F;
+      --m4-ink-secondary: #5F6368;
+      --m4-ink-tertiary: #80868B;
+
+      --m4-primary: #1A73E8;
+      --m4-primary-hover: #1557B0;
+      --m4-primary-container: #D3E3FD;
+      --m4-on-primary-container: #041E49;
+      --m4-primary-soft: #EBF3FE;
+
+      --m4-sage-bg: #E6F4EA;
+      --m4-sage-ink: #137333;
+      --m4-sand-bg: #FEF7E0;
+      --m4-sand-ink: #A65B00;
+      --m4-iris-bg: #F3E8FD;
+      --m4-iris-ink: #7627BB;
+
+      --m4-spring: cubic-bezier(0.22, 1.12, 0.36, 1);
+      --m4-ease: cubic-bezier(0.2, 0, 0, 1);
+      --m4-font-display: 'Plus Jakarta Sans', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif;
+      --m4-font-sans: 'Inter', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif;
+      --m4-font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+      --prose-size: 16.5px;
+    }
+
+    [data-theme="dark"] {
+      --m4-bg: #111214;
+      --m4-stage-soft: #17181C;
+      --m4-stage: #1C1E22;
+      --m4-stage-deep: #282B31;
+      --m4-elevated: #1E2025;
+
+      --m4-hairline: rgba(232, 234, 237, 0.08);
+      --m4-hairline-strong: rgba(232, 234, 237, 0.16);
+
+      --m4-ink: #F1F3F4;
+      --m4-ink-secondary: #9AA0A6;
+      --m4-ink-tertiary: #757B80;
+
+      --m4-primary: #8AB4F8;
+      --m4-primary-hover: #AECBFA;
+      --m4-primary-container: #004A77;
+      --m4-on-primary-container: #C2E7FF;
+      --m4-primary-soft: rgba(138, 180, 248, 0.14);
+
+      --m4-sage-bg: rgba(129, 201, 149, 0.14);
+      --m4-sage-ink: #81C995;
+      --m4-sand-bg: rgba(253, 214, 99, 0.14);
+      --m4-sand-ink: #FDD663;
+      --m4-iris-bg: rgba(215, 174, 251, 0.14);
+      --m4-iris-ink: #D7AEFB;
+    }
+:root,[data-theme="dark"] {
+  --bg:var(--m4-bg);--card:var(--m4-elevated);--text:var(--m4-ink);--muted:var(--m4-ink-secondary);
+  --border:var(--m4-hairline-strong);--accent:var(--m4-primary);--accent-dark:var(--m4-primary-hover);--accent-light:var(--m4-primary-soft);
+  --display:var(--m4-font-display);--surface:var(--m4-stage-soft);
+}
+html {scroll-padding-top:92px}
+body {margin:0;background:var(--bg);color:var(--text);font:16px/1.65 var(--m4-font-sans);overflow-wrap:anywhere}
+button,input,textarea,select {font:inherit;color:inherit}
+button,summary {cursor:pointer}
+:focus-visible {outline:3px solid var(--accent);outline-offset:3px}
+.store-bar,.store-brand,.store-tools,.store-bar nav,.store-search,.store-footer,.store-line,#finder form,.pill {display:flex;align-items:center;gap:12px}
+.store-bar {position:sticky;top:0;z-index:50;background:var(--bg);border-bottom:1px solid var(--m4-hairline);padding:12px max(4%,calc((100% - 1260px)/2));gap:28px}
+.store-brand {font:750 17px var(--display);gap:9px;min-width:0;letter-spacing:-.04em}
+.store-brand span,.store-bar nav a {overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.store-brand img {flex:none}
+.store-bar nav,.store-tools {gap:4px;font-size:14px}
+.store-bar nav {flex:1;min-width:0}
+.store-bar nav a,.store-search {padding:9px 15px;border-radius:40px;color:var(--muted);font-weight:550}
+.store-bar nav a[aria-current],.store-bar nav a:hover,.store-tools :is(button,a,summary):hover,#matches a:hover {background:var(--accent-light);color:var(--accent)}
+.store-tools {margin-left:auto;flex:none}
+.store-tools svg {width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round}
+.store-tools :is(button,summary,.rss-icon),#finder button[type=button] {border:0;background:transparent;border-radius:32px;display:grid;place-items:center;width:42px;height:42px;list-style:none}
+.store-tools summary::-webkit-details-marker {display:none}
+.store-search {background:var(--surface);font-size:13px;gap:10px}
+.store-search kbd {font-size:11px}
+#store-menu {position:relative}
+#store-menu div,#finder {background:var(--card);border-radius:24px;border:1px solid var(--border);padding:12px;color:var(--text);box-shadow:0 14px 64px #0f24451f;max-height:75dvh;overflow:auto}
+#store-menu div {position:absolute;right:0;top:48px;width:min(260px,90vw)}
+#store-menu div :is(a,button),#matches a {display:block;width:100%;text-align:left;padding:10px 16px;border-radius:16px;height:auto}
+#store-menu div a:hover {background:var(--surface)}
+#finder {width:min(610px,94%);margin:12vh auto auto;padding:20px}
+#finder::backdrop {background:#10182355;backdrop-filter:blur(6px)}
+#finder input {flex:1;min-width:0;padding:12px;border:0;background:var(--surface);border-radius:14px}
+#finder form {gap:6px}
+#finder button[type=button] {font-size:24px}
+#finder [role=status]:not(:empty) {margin:14px}
+#store-status:not(:empty) {position:fixed;z-index:100;bottom:24px;left:50%;transform:translateX(-50%);color:var(--bg);background:var(--text);padding:12px 22px;border-radius:40px}
+.store-footer {margin:70px auto 0;border-top:1px solid var(--border);padding:32px max(5%,calc((100% - 1120px)/2));flex-wrap:wrap;color:var(--muted);font-size:13px;gap:20px}
+.store-footer .store-brand {margin-right:auto;color:var(--text)}
+.store-footer a:hover,.store-line a:hover {color:var(--accent)}
+.pill {display:inline-flex;justify-content:center;font-weight:600;background:var(--accent);color:var(--bg);padding:12px 22px;border:0;border-radius:40px;font-size:14px;transition:.2s}
+.pill:hover {border-radius:16px;background:var(--accent-dark);color:var(--bg)!important}
+.pill.neutral {background:var(--m4-stage);color:var(--text)}
+.pill.neutral:hover {background:var(--accent);color:var(--bg)}
+.store-line {flex-wrap:wrap;font-size:14px}
+@media(max-width:970px){.store-bar nav{display:none}}
+@media(max-width:600px){
+  .store-bar{gap:6px;padding:8px 14px}
+  .store-search span,.store-search kbd,.store-tools .rss-icon{display:none}
+  .store-search{padding:11px}
+  .store-footer{gap:14px}.store-footer .store-brand{width:100%}
+  #finder{padding:12px}#finder .pill{padding:10px 14px}
+}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important;scroll-behavior:auto!important}}

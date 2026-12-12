@@ -17,7 +17,13 @@ use super::admin::{
 use super::{health_check, version_info};
 use crate::{modules, state::AppState, ws};
 
+#[derive(serde::Deserialize)]
+struct HomeQuery {
+    page: Option<String>,
+}
+
 async fn render_home_entry(
+    axum::extract::Query(query): axum::extract::Query<HomeQuery>,
     State(state): State<Arc<AppState>>,
     Extension(csp_nonce): Extension<crate::shared::security::CspNonce>,
     headers: HeaderMap,
@@ -26,7 +32,13 @@ async fn render_home_entry(
     if !(*state.setup_stage.read().await).is_completed() {
         return Ok(Redirect::temporary("/admin").into_response());
     }
-    modules::theme::handler::render_home(State(state), Extension(csp_nonce), headers, auth).await
+    let page = query
+        .page
+        .and_then(|s| s.parse::<u32>().ok())
+        .unwrap_or(1)
+        .max(1);
+    modules::theme::handler::render_home(State(state), Extension(csp_nonce), headers, auth, page)
+        .await
 }
 
 async fn serve_setup_entry() -> impl IntoResponse {

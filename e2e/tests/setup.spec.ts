@@ -933,4 +933,28 @@ test.describe.serial('Colophon Full Acceptance Flow', () => {
       await expect(page.locator('html')).toHaveAttribute('data-theme','light');
     } finally {await page.setViewportSize(original);}
   });
+
+  test('Default storefront supports keyboard search, navigation and theme switching', async () => {
+    const original = page.viewportSize()!;
+    try {
+      const fixture = await page.request.post('/api/v1/admin/posts',{data:{title:'Colophon search fixture',content_md:'Colophon',status:'published'}});
+      expect(fixture.ok()).toBe(true);
+      await page.goto('/');
+      await page.keyboard.press('Control+k');
+      const finder = page.locator('#finder');
+      await expect(finder).toBeVisible();
+      await finder.locator('input').fill('Colophon');
+      await expect(finder.locator('#matches a').first()).toBeVisible();
+      await page.keyboard.press('Escape');
+      await expect(finder).toBeHidden();
+      await page.setViewportSize({width:360,height:800});
+      await page.locator('#tone').click();
+      await expect(page.locator('html')).toHaveAttribute('data-theme','dark');
+      await page.locator('#tone').click();
+      await page.locator('#store-menu summary').click();
+      await expect(page.locator('#store-menu a[href="/categories"]')).toBeVisible();
+      await page.keyboard.press('Escape');
+      expect(await page.locator('html').evaluate(el=>el.scrollWidth<=el.clientWidth)).toBe(true);
+    } finally {await page.setViewportSize(original);}
+  });
 });
