@@ -810,4 +810,35 @@ test.describe.serial('Colophon Full Acceptance Flow', () => {
       await expect(renamed).toHaveCount(0);
     } finally { await page.setViewportSize(original); }
   });
+
+  test('Trash selection follows type filters and restore and purge require confirmation', async () => {
+    const original = page.viewportSize()!;
+    try {
+      const name = 'Mobile trash fixture';
+      const post = await page.request.post('/api/v1/admin/posts', {data:{title:name,status:'draft',content_md:'Test'}});
+      const {data} = await post.json();
+      const path = '/api/v1/admin/posts/' + data.id;
+      expect((await page.request.delete(path)).ok()).toBe(true);
+      await page.setViewportSize({width:360, height:800});
+      await page.goto('/admin/trash');
+      const row = page.locator('article').filter({hasText:name});
+      await row.getByRole('checkbox').check();
+      await page.locator('.trash-tabs button').filter({hasText:'标签'}).click();
+      await page.locator('.trash-tabs button').filter({hasText:'文章'}).click();
+      await expect(row.getByRole('checkbox')).not.toBeChecked();
+      await row.getByRole('button',{name:'恢复',exact:true}).click();
+      const dialog = page.getByRole('dialog');
+      await dialog.getByRole('button',{name:'确认恢复'}).click();
+      await expect(row).toHaveCount(0);
+      expect((await page.request.delete(path)).ok()).toBe(true);
+      await page.reload();
+      await row.getByRole('button',{name:'永久删除'}).click();
+      await page.keyboard.press('Escape');
+      await expect(row).toBeVisible();
+      await row.getByRole('button',{name:'永久删除'}).click();
+      await dialog.getByRole('button',{name:'永久删除'}).click();
+      await expect(row).toHaveCount(0);
+      expect(await page.locator('.studio-main').evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+    } finally {await page.setViewportSize(original);}
+  });
 });

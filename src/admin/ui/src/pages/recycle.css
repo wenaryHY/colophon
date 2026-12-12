@@ -1,0 +1,9 @@
+.trash-tabs.collection-segments { margin: 20px 0 12px; border-radius: 22px; }
+.trash-list .integration-row { padding: 17px 8px; }
+.trash-list .integration-copy h2 { margin: 6px 0 2px; font-size: 16px; }
+.trash-list .collection-title { overflow-wrap: anywhere; max-width: 100%; }
+.trash-list .integration-row:has(input:checked) { background: var(--accent); border-radius: 16px; }
+@media (max-width: 900px) {
+  .trash-list .integration-actions { justify-content: flex-end; }
+  .trash-tabs.collection-segments button { flex-grow: 1; }
+}
