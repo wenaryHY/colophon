@@ -5,6 +5,8 @@
 
 Colophon 是自托管 CMS，可运行带主题的博客，也可为 Headless 站点提供内容。一个可执行文件同时提供前台、管理后台和 REST API，并使用 SQLite WAL。运行服务无需 Node.js、独立数据库或反向代理。
 
+Linux x86_64 默认构建的可执行文件**约 50 MB**，下载压缩包**约 20 MB**。最小部署下实测空闲常驻内存（RSS）**约 25 MB**。[查看测量方法](#性能与路线图)
+
 ## 快速开始
 
 从 [GitHub Releases](https://github.com/wenaryHY/colophon/releases) 下载平台压缩包。把可执行文件解压到空目录，在该目录启动，然后打开 `http://127.0.0.1:2000/admin` 完成首装。默认配置、后台构建产物和默认主题均内嵌，首次启动会创建数据库和工作目录。
@@ -171,7 +173,9 @@ Colophon 提供两条扩展路径，针对不同技术投入水平设计。
 
 在 Linux 最小化部署下，服务进程的空闲常驻内存（RSS）**不超过 64 MB** 即通过验收（1 MB = 1,000,000 字节）。将空闲 RSS 降至 20 MB 以下仍是长期优化目标。实测值受平台、配置和启用功能影响。[基准数据和方法](crates/colophon-server/benches/BASELINE.md)
 
-在 WSL2 Debian x86_64 上，[d2e3ab5 的 Linux 构建](https://github.com/wenaryHY/colophon/actions/runs/49031044925) 以生产模式运行，最小部署四个场景的空闲 RSS 为 24.49～27.33 MB。启用示例 Wasm 插件并使用 18 个逻辑 CPU 时，冷缓存发文后为 70.93 MB，重启并浏览页面后为 33.72 MB。该数据不含工作负载瞬时峰值。
+[fc7f574 的 Linux x86_64 构建](https://github.com/wenaryHY/colophon/actions/runs/49128681726) 实测可执行文件为 **50.47 MB**，`.tar.gz` 压缩包为 **20.36 MB**。在 WSL2 Debian 上以生产模式运行，未加载插件，60 次空闲 RSS 采样范围为 **23.51～27.20 MB**。测试覆盖首次启动、发文、重启、访问首页和文章四种场景。每个场景静置 15 秒后，每隔 2 秒采样一次，共 15 次。
+
+[早期版本 d2e3ab5 的插件测试](https://github.com/wenaryHY/colophon/actions/runs/49031044925) 启用了示例 Wasm 插件并使用 18 个逻辑 CPU，冷缓存发文后空闲 RSS 为 70.93 MB，重启并浏览页面后为 33.72 MB。以上数据不含工作负载瞬时峰值。
 
 后续计划包括复用 Wasm 实例、支持多语言文章与页面，以及完善桌面打包。
 

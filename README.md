@@ -5,6 +5,8 @@
 
 Colophon is a self-hosted CMS for a themed blog or a headless site. One executable serves the site, admin and REST API with SQLite WAL. The server runs without Node.js, an external database or a reverse proxy.
 
+The default Linux x86_64 build is **about 50 MB** unpacked and **about 20 MB** as a compressed download. In our minimal deployment test, idle RSS was **about 25 MB**. [Measurement details](#performance-and-roadmap)
+
 ## Quick start
 
 Download your platform archive from [GitHub Releases](https://github.com/wenaryHY/colophon/releases). Put the executable in an empty directory, run it from that directory, and open `http://127.0.0.1:2000/admin` to complete setup. The default configuration, admin bundle and default theme are embedded. Colophon creates its database and working directories on first launch.
@@ -171,7 +173,9 @@ Enable or disable plugins instantly from the admin panel. See [Plugin Guide](doc
 
 For a minimal Linux deployment, the server passes the memory check when its idle resident set size (RSS) is **64 MB or less** (1 MB = 1,000,000 bytes). Reducing idle RSS below 20 MB remains a long-term optimization goal. Actual usage varies with the platform, configuration and enabled features. [Benchmark baseline and methodology](crates/colophon-server/benches/BASELINE.md)
 
-On Debian under WSL2 (x86_64), the production Linux build from [d2e3ab5](https://github.com/wenaryHY/colophon/actions/runs/49031044925) used 24.49–27.33 MB of idle RSS across four minimal deployment checks. With the sample Wasm plugin and 18 logical CPUs, cold-cache idle RSS reached 70.93 MB after publication and fell to 33.72 MB after a restart and page views. These samples exclude peaks during active work.
+The [Linux x86_64 build at fc7f574](https://github.com/wenaryHY/colophon/actions/runs/49128681726) measured **50.47 MB** for the executable and **20.36 MB** for the `.tar.gz` archive. On Debian under WSL2, the server ran in production mode without plugins. Idle RSS ranged from **23.51 to 27.20 MB** across 60 samples. We measured after first launch, publishing, restarting, and viewing the homepage and an article. Each check started after 15 seconds at rest and collected 15 samples at two-second intervals.
+
+An [earlier plugin test at d2e3ab5](https://github.com/wenaryHY/colophon/actions/runs/49031044925) used the sample Wasm plugin and 18 logical CPUs. Cold-cache idle RSS reached 70.93 MB after publishing and fell to 33.72 MB after a restart and page views. These samples exclude peaks during active work.
 
 Planned work includes Wasm instance reuse, localized articles and pages, and desktop packaging.
 
