@@ -14,7 +14,7 @@ Download your platform archive from [GitHub Releases](https://github.com/wenaryH
 
 ### Build from source
 
-The Rust workspace lives in `crates/` and `src-tauri/`. The root `src/admin/ui/` contains the admin frontend. Keep `.colophon.lock` for Schema CLI change tracking. Only the placeholder under `uploads/` is tracked. [Architecture diagrams](docs/assets/) · [Planned CLI and MCP design (Chinese)](docs/terminal-headless-design.md)
+The Rust workspace lives in `crates/` and `src-tauri/`. The root `src/admin/ui/` contains the admin frontend. Keep `.colophon.lock` for Schema CLI change tracking. Only the placeholder under `uploads/` is tracked. [Architecture diagrams](docs/assets/) · [Remote CLI guide (Chinese)](docs/remote.md) · [CLI and MCP design (Chinese)](docs/terminal-headless-design.md)
 
 Use Rust 1.94 or newer and Node.js 22.12 or newer. The repository's Linux x86-64 Cargo configuration uses the `mold` linker.
 

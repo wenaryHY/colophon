@@ -1,3 +1,4 @@
+mod remote;
 use clap::{Parser, Subcommand, ValueEnum};
 use colophon_core::config::StorageDriver;
 use std::path::PathBuf;
@@ -23,12 +24,16 @@ impl From<CliStorageDriver> for StorageDriver {
 #[derive(Parser)]
 #[command(name = "colophon", about = "A personal blog engine")]
 struct Cli {
+    #[command(flatten)]
+    remote: remote::Options,
     #[command(subcommand)]
     command: Option<Commands>,
 }
 
 #[derive(Subcommand)]
 enum Commands {
+    #[command(flatten)]
+    Remote(remote::Action),
     /// 将数据库内容导出为 JSON 文件，供静态站点生成器使用
     Export {
         /// 导出目标目录（默认 ./export-data）
@@ -103,11 +108,13 @@ fn init_tracing() {
 
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
-    init_tracing();
-
     let cli = Cli::parse();
+    if !matches!(cli.command, Some(Commands::Remote(_))) {
+        init_tracing();
+    }
 
     match cli.command {
+        Some(Commands::Remote(action)) => remote::Remote::new(cli.remote, action).run().await,
         Some(Commands::Export {
             output,
             database,

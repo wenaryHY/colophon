@@ -14,7 +14,7 @@ Colophon 是自托管 CMS，可运行带主题的博客，也可为 Headless 站
 
 ### 从源码构建
 
-Rust 工作区成员位于 `crates/` 和 `src-tauri/`。根目录下的 `src/admin/ui/` 存放管理后台前端源码。`.colophon.lock` 用于 Schema CLI 变更跟踪，`uploads/` 仅跟踪占位文件。[架构图](docs/assets/) · [CLI 与 MCP 设计草案](docs/terminal-headless-design.md)
+Rust 工作区成员位于 `crates/` 和 `src-tauri/`。根目录下的 `src/admin/ui/` 存放管理后台前端源码。`.colophon.lock` 用于 Schema CLI 变更跟踪，`uploads/` 仅跟踪占位文件。[架构图](docs/assets/) · [终端写作指南](docs/remote.md) · [CLI 与 MCP 设计草案](docs/terminal-headless-design.md)
 
 需要 Rust 1.94 及以上版本和 Node.js 22.12 及以上版本。仓库的 Linux x86-64 Cargo 配置使用 `mold` 链接器。
 

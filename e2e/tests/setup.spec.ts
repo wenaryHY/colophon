@@ -1,3 +1,4 @@
+import { remote } from './flows/remote';
 import { test } from './fixtures';
 import { installation } from './flows/installation';
 import { editor } from './flows/editor';
@@ -21,6 +22,7 @@ test.describe.serial('Colophon Full Acceptance Flow', () => {
   contentManagement();
   moderationAndMedia();
   integrations();
+  remote();
   maintenance();
   preferences();
   reader();

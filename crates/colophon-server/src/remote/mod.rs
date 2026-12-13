@@ -1,0 +1,395 @@
+use anyhow::{Context, Result, bail, ensure};
+use reqwest::{Client, RequestBuilder};
+use serde_json::{Value, json};
+use sha2::{Digest, Sha256};
+use std::path::{Path, PathBuf};
+use tokio::fs;
+
+mod sync;
+
+#[derive(clap::Args)]
+pub struct Options {
+    #[arg(long, global = true)]
+    url: Option<String>,
+    #[arg(long, global = true, default_value = "default")]
+    profile: String,
+    #[arg(long, global = true)]
+    json: bool,
+}
+pub struct Remote {
+    options: Options,
+    action: Action,
+}
+impl Remote {
+    #[must_use]
+    pub fn new(options: Options, action: Action) -> Self {
+        Self { options, action }
+    }
+}
+#[derive(clap::Subcommand)]
+pub enum Action {
+    /// Check a key and remember its environment variable, never its value.
+    Login {
+        #[arg(long, default_value = "COLOPHON_API_KEY")]
+        key_env: String,
+    },
+    #[command(subcommand)]
+    Post(Post),
+    #[command(subcommand)]
+    Media(Media),
+}
+#[derive(clap::Subcommand)]
+pub enum Media {
+    List,
+    Upload { path: PathBuf },
+}
+#[derive(clap::Subcommand)]
+pub enum Post {
+    List {
+        #[arg(long, default_value_t = 1)]
+        page: u32,
+    },
+    Get {
+        id: String,
+    },
+    Create {
+        #[arg(long)]
+        title: Option<String>,
+        #[arg(long, required = true)]
+        stdin: bool,
+    },
+    Update {
+        id: String,
+        #[arg(long)]
+        revision: i64,
+        #[arg(long, required = true)]
+        stdin: bool,
+    },
+    Push {
+        path: Option<PathBuf>,
+        #[arg(long, conflicts_with = "path")]
+        stdin: bool,
+        #[arg(long)]
+        base_dir: Option<PathBuf>,
+    },
+    Pull {
+        id: String,
+        path: PathBuf,
+    },
+    /// Report local and remote changes for tracked files. Never writes content.
+    Sync,
+    /// Associate a renamed file with an existing draft after checking its revision.
+    Bind {
+        path: PathBuf,
+        id: String,
+        #[arg(long)]
+        revision: i64,
+    },
+    Diff {
+        path: PathBuf,
+    },
+    Preview {
+        id: String,
+    },
+    Publish {
+        id: String,
+        #[arg(long)]
+        revision: i64,
+    },
+    Unpublish {
+        id: String,
+        #[arg(long)]
+        revision: i64,
+    },
+}
+#[derive(Clone)]
+struct Api {
+    client: Client,
+    url: String,
+    site: String,
+    scopes: Vec<String>,
+}
+
+fn profile_file(name: &str) -> Result<PathBuf> {
+    ensure!(
+        !name.is_empty()
+            && name
+                .bytes()
+                .all(|c| c.is_ascii_alphanumeric() || c == b'-' || c == b'_'),
+        "invalid profile name"
+    );
+    let root = std::env::var_os("APPDATA")
+        .or_else(|| std::env::var_os("XDG_CONFIG_HOME"))
+        .map(PathBuf::from)
+        .or_else(|| std::env::var_os("HOME").map(|p| PathBuf::from(p).join(".config")))
+        .context("no user config directory")?;
+    ensure!(root.is_absolute(), "expected absolute config directory");
+    Ok(root.join("colophon").join(format!("{name}.json")))
+}
+
+impl Api {
+    async fn connect(args: &Remote) -> Result<Self> {
+        let file = profile_file(&args.options.profile)?;
+        let profile: Value = match fs::read(&file).await {
+            Ok(b) => serde_json::from_slice(&b)?,
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Value::Null,
+            Err(e) => return Err(e.into()),
+        };
+        let raw = args
+            .options
+            .url
+            .clone()
+            .or_else(|| std::env::var("COLOPHON_URL").ok())
+            .or_else(|| profile["url"].as_str().map(String::from))
+            .context("provide --url or COLOPHON_URL")?;
+        let parsed = url::Url::parse(&raw)?;
+        ensure!(
+            parsed.username().is_empty()
+                && parsed.password().is_none()
+                && parsed.path() == "/"
+                && parsed.query().is_none()
+                && parsed.fragment().is_none(),
+            "expected a site origin"
+        );
+        ensure!(
+            parsed.scheme() == "https"
+                || (parsed.scheme() == "http"
+                    && matches!(parsed.host_str(), Some("127.0.0.1" | "localhost" | "[::1]"))),
+            "use HTTPS outside loopback"
+        );
+        let url = parsed.origin().ascii_serialization();
+        let variable = match &args.action {
+            Action::Login { key_env } => key_env.as_str(),
+            _ if profile["url"] == url => profile["key_env"].as_str().unwrap_or("COLOPHON_API_KEY"),
+            _ => "COLOPHON_API_KEY",
+        };
+        ensure!(
+            variable.starts_with("COLOPHON_")
+                && variable.ends_with("_KEY")
+                && variable
+                    .bytes()
+                    .all(|c| c.is_ascii_alphanumeric() || c == b'_'),
+            "use COLOPHON_*_KEY"
+        );
+        let key = if matches!(args.action, Action::Login { .. }) {
+            std::env::var(variable)
+        } else {
+            std::env::var("COLOPHON_API_KEY").or_else(|_| std::env::var(variable))
+        }
+        .context("missing API key environment variable")?;
+        ensure!(!key.trim().is_empty(), "empty API key");
+        let mut value = reqwest::header::HeaderValue::from_str(key.trim())?;
+        value.set_sensitive(true);
+        let mut headers = reqwest::header::HeaderMap::new();
+        headers.insert("x-api-key", value);
+        let client = Client::builder()
+            .redirect(reqwest::redirect::Policy::none())
+            .default_headers(headers)
+            .timeout(std::time::Duration::from_mins(1))
+            .build()?;
+        let caps = send(client.get(format!("{url}/api/v1/admin/capabilities"))).await?;
+        let site = caps["site"].as_str().context("missing site id")?.to_owned();
+        let scopes = serde_json::from_value(caps["scopes"].clone())?;
+        if matches!(args.action, Action::Login { .. }) {
+            fs::create_dir_all(file.parent().context("invalid config path")?).await?;
+            atomic(&file, &json!({"url":url,"key_env":variable}).to_string()).await?;
+        }
+        Ok(Self {
+            client,
+            url,
+            site,
+            scopes,
+        })
+    }
+    fn admin(&self, path: &str) -> String {
+        format!("{}/api/v1/admin/{path}", self.url)
+    }
+    async fn get(&self, path: &str) -> Result<Value> {
+        send(self.client.get(self.admin(path))).await
+    }
+    async fn post(&self, id: &str) -> Result<Value> {
+        self.get(&format!("posts/{}", safe_id(id)?)).await
+    }
+    async fn write(
+        &self,
+        id: Option<&str>,
+        revision: Option<i64>,
+        body: Value,
+        nonce: Option<&str>,
+    ) -> Result<Value> {
+        let mut req = if let Some(id) = id {
+            self.client
+                .patch(self.admin(&format!("posts/{}", safe_id(id)?)))
+                .header(
+                    "if-match",
+                    revision.context("revision required")?.to_string(),
+                )
+        } else {
+            self.client.post(self.admin("posts"))
+        };
+        if let Some(key) = nonce {
+            req = req.header("idempotency-key", key);
+        }
+        send(req.json(&body)).await
+    }
+    async fn preview(&self, id: &str) -> Result<Value> {
+        let mut result = send(
+            self.client
+                .post(self.admin(&format!("posts/{}/preview-token", safe_id(id)?))),
+        )
+        .await?;
+        result["url"] = json!(format!(
+            "{}{}",
+            self.url,
+            result["url"].as_str().context("missing preview link")?
+        ));
+        Ok(result)
+    }
+    async fn upload(&self, path: &Path) -> Result<Value> {
+        let (bytes, hash) = read_media(path).await?;
+        self.upload_bytes(path, bytes, hash).await
+    }
+    async fn upload_bytes(&self, path: &Path, bytes: Vec<u8>, hash: String) -> Result<Value> {
+        let name = path
+            .file_name()
+            .and_then(|p| p.to_str())
+            .context("invalid media filename")?
+            .to_owned();
+        match self.get(&format!("media/sha256-{hash}")).await {
+            Ok(item) => return Ok(item),
+            Err(e) if e.downcast_ref::<Failure>().is_some_and(|f| f.0 == 4) => {}
+            Err(e) => return Err(e),
+        }
+        let part = reqwest::multipart::Part::bytes(bytes).file_name(name);
+        send(
+            self.client
+                .post(self.admin("media"))
+                .header("x-source-sha256", hash)
+                .multipart(reqwest::multipart::Form::new().part("file", part)),
+        )
+        .await
+    }
+}
+
+fn safe_id(id: &str) -> Result<&str> {
+    ensure!(
+        !id.is_empty()
+            && id
+                .bytes()
+                .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_'),
+        "invalid id"
+    );
+    Ok(id)
+}
+#[derive(Debug, thiserror::Error)]
+#[error("HTTP {1} (request {2})")]
+struct Failure(i32, u16, String);
+async fn send(req: RequestBuilder) -> Result<Value> {
+    let response = req.send().await?;
+    let status = response.status().as_u16();
+    let value = response.json::<Value>().await.unwrap_or(Value::Null);
+    if !(200..300).contains(&status) {
+        let code = match status {
+            401 | 403 => 3,
+            404 => 4,
+            409 | 412 => 5,
+            400..=499 => 2,
+            _ => 7,
+        };
+        return Err(Failure(
+            code,
+            status,
+            value["request_id"].as_str().unwrap_or("-").to_owned(),
+        )
+        .into());
+    }
+    ensure!(!value.is_null(), "invalid server response");
+    Ok(value.get("data").cloned().unwrap_or(value))
+}
+
+async fn atomic(path: &Path, text: &str) -> Result<()> {
+    let tmp = path.with_extension(format!("{}.tmp", uuid::Uuid::new_v4()));
+    fs::write(&tmp, text).await?;
+    if let Err(e) = fs::rename(&tmp, path).await {
+        let _ = fs::remove_file(tmp).await;
+        return Err(e.into());
+    }
+    Ok(())
+}
+
+impl Remote {
+    pub async fn run(self) -> Result<()> {
+        match self.execute().await {
+            Ok(Some(data)) => {
+                if self.options.json {
+                    println!("{data}");
+                } else {
+                    println!("{}", serde_json::to_string_pretty(&data)?);
+                }
+            }
+            Ok(None) => {}
+            Err(e) => {
+                let code = e
+                    .downcast_ref::<Failure>()
+                    .map_or_else(|| if e.is::<reqwest::Error>() { 6 } else { 2 }, |err| err.0);
+                let message = if code == 6 {
+                    "network error".to_owned()
+                } else {
+                    e.to_string()
+                };
+                eprintln!("{}", json!({"code":code,"error":message}));
+                std::process::exit(code);
+            }
+        }
+        Ok(())
+    }
+
+    async fn execute(&self) -> Result<Option<Value>> {
+        let api = Api::connect(self).await?;
+        let value = match &self.action {
+            Action::Login { .. } => json!({"site":api.site,"url":api.url,"scopes":api.scopes}),
+            Action::Media(Media::List) => api.get("media").await?,
+            Action::Media(Media::Upload { path }) => api.upload(path).await?,
+            Action::Post(post) => match post {
+                Post::List { page } => {
+                    api.get(&format!("posts?content_type=post&page={page}"))
+                        .await?
+                }
+                Post::Get { id } => api.post(id).await?,
+                Post::Preview { id } => api.preview(id).await?,
+                Post::Publish { id, revision } | Post::Unpublish { id, revision } => {
+                    let status = if matches!(post, Post::Publish { .. }) {
+                        "published"
+                    } else {
+                        "draft"
+                    };
+                    api.write(Some(id), Some(*revision), json!({"status":status}), None)
+                        .await?
+                }
+                Post::Pull { id, path } => sync::pull(&api, id, path).await?,
+                Post::Bind { path, id, revision } => sync::bind(&api, path, id, *revision).await?,
+                Post::Sync => sync::plan(&api).await?,
+                Post::Diff { path } => sync::push(&api, path, true).await?,
+                Post::Push {
+                    path: Some(path), ..
+                } => sync::push(&api, path, false).await?,
+                Post::Push {
+                    path: None,
+                    stdin: false,
+                    ..
+                } => bail!("provide a file or --stdin"),
+                _ => sync::stdin(&api, post).await?,
+            },
+        };
+        Ok(Some(value))
+    }
+}
+
+async fn read_media(path: &Path) -> Result<(Vec<u8>, String)> {
+    let bytes = fs::read(path).await?;
+    Ok(tokio::task::spawn_blocking(move || {
+        let hash = hex::encode(Sha256::digest(&bytes));
+        (bytes, hash)
+    })
+    .await?)
+}

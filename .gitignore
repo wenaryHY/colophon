@@ -89,3 +89,7 @@ test_backups_*/
 target_tmp_e2e/
 e2e/node_modules/
 e2e/playwright-report/
+
+# Local Markdown sync state
+.colophon-sync.json
+.colophon-sync.lock
