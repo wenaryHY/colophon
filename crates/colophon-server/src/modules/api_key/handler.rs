@@ -70,7 +70,9 @@ pub async fn create_api_key(
         body.permissions.trim()
     };
 
-    if !matches!(permissions, "read_only" | "read_write") {
+    if !matches!(permissions, "read_only" | "read_write")
+        && !crate::shared::auth::scopes::valid(permissions)
+    {
         return Err(crate::shared::error::AppError::BadRequest(
             "invalid key permission".into(),
         ));
@@ -191,4 +193,17 @@ async fn require_owner(state: &AppState, id: &str, owner: &str) -> AppResult<()>
             "API密钥未找到".into(),
         ))
     }
+}
+
+#[utoipa::path(get,path="/api/v1/admin/capabilities",responses((status=200,body=serde_json::Value)))]
+pub async fn capabilities(
+    State(state): State<Arc<AppState>>,
+    _admin: AdminUser,
+    grant: Option<axum::Extension<crate::shared::auth::scopes::Grant>>,
+) -> AppResult<Json<serde_json::Value>> {
+    let grant = grant.ok_or(crate::shared::error::AppError::Forbidden)?;
+    let site: String = sqlx::query_scalar("SELECT id FROM remote_site")
+        .fetch_one(&state.pool)
+        .await?;
+    Ok(Json(serde_json::json!({"site":site,"scopes":grant.scopes})))
 }

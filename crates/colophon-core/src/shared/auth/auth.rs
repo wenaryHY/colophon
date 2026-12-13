@@ -89,8 +89,9 @@ fn key_role(permission: &str, owner: &str, method: &axum::http::Method) -> Resul
 async fn authenticate_via_api_key(
     api_key_plaintext: &str,
     app_state: &Arc<AppState>,
-    method: &axum::http::Method,
+    parts: &mut Parts,
 ) -> Result<Option<AuthUser>, AppError> {
+    use super::scopes::{self, Grant};
     let key_hash = hash_api_key(api_key_plaintext);
 
     let result = crate::modules::api_key::repository::find_api_key_with_user_by_hash(
@@ -107,7 +108,32 @@ async fn authenticate_via_api_key(
                     return Ok(None);
                 }
             }
-            let role = key_role(&row.permissions, &row.role, method)?;
+
+            let restricted = scopes::valid(&row.permissions);
+            let role = if restricted && row.role == "admin" {
+                Role::Admin
+            } else {
+                key_role(&row.permissions, &row.role, &parts.method)?
+            };
+            if role == Role::Admin {
+                let grant = Grant {
+                    key_id: row.api_key_id.clone(),
+                    restricted,
+                    scopes: if restricted {
+                        row.permissions.split(',').map(str::to_owned).collect()
+                    } else {
+                        scopes::SCOPES.iter().map(|s| (*s).to_owned()).collect()
+                    },
+                };
+                if restricted {
+                    let path = parts
+                        .extensions
+                        .get::<axum::extract::MatchedPath>()
+                        .ok_or(AppError::Forbidden)?;
+                    grant.check(&parts.method, path.as_str())?;
+                }
+                parts.extensions.insert(grant);
+            }
 
             // 更新 last_used_at（best-effort，失败不影响认证）
             let _ = crate::modules::api_key::repository::update_api_key_last_used_at(
@@ -161,7 +187,8 @@ where
             if key.trim().is_empty() || parts.headers.get_all("X-API-Key").iter().count() != 1 {
                 return Err(AppError::Unauthorized);
             }
-            return authenticate_via_api_key(key, &app_state, &parts.method)
+            let owned = key.to_string();
+            return authenticate_via_api_key(&owned, &app_state, parts)
                 .await?
                 .ok_or(AppError::Unauthorized);
         }

@@ -92,6 +92,7 @@ use utoipa::{
         crate::modules::webhook::handler::delete_webhook,
         crate::modules::webhook::handler::list_deliveries,
         crate::modules::api_key::handler::list_api_keys,
+        crate::modules::api_key::handler::capabilities,
         crate::modules::api_key::handler::create_api_key,
         crate::modules::api_key::handler::update_api_key,
         crate::modules::api_key::handler::revoke_api_key,

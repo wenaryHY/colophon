@@ -342,6 +342,24 @@
         ]
       }
     },
+    "/api/v1/admin/capabilities": {
+      "get": {
+        "tags": [
+          "crate::modules::api_key::handler"
+        ],
+        "operationId": "capabilities",
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/admin/comments": {
       "get": {
         "tags": [
@@ -2622,6 +2640,7 @@
       "AdminPost": {
         "type": "object",
         "required": [
+          "revision",
           "id",
           "author_id",
           "title",
@@ -2700,6 +2719,10 @@
               "string",
               "null"
             ]
+          },
+          "revision": {
+            "type": "integer",
+            "format": "int64"
           },
           "scheduled_at": {
             "type": [

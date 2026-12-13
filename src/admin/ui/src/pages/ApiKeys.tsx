@@ -25,6 +25,7 @@ export default function ApiKeys() {
   // 创建弹窗
   const [createOpen, setCreateOpen] = useState(false);
   const [newKeyName, setNewKeyName] = useState('');
+  const [scopes, setScopes] = useState<string[]>([]);
   const [permissions, setPermissions] = useState('read_only');
   const [newKeyExpiresAt, setNewKeyExpiresAt] = useState('');
   // 创建成功后显示完整 key
@@ -86,6 +87,7 @@ export default function ApiKeys() {
   function openCreate() {
     setNewKeyName('');
     setPermissions('read_only');
+    setScopes([]);
     setNewKeyExpiresAt('');
     setCreatedKey(null);
     setCreateOpen(true);
@@ -107,9 +109,10 @@ export default function ApiKeys() {
       toast(zh ? '请选择未来的过期时间' : 'Choose a future expiration date', 'error');
       return;
     }
+    if (permissions === 'scoped' && !scopes.length) return toast(zh ? '至少选择一项权限' : 'Select a scope', 'error');
     createMutation.mutate({
       name: newKeyName.trim(),
-      permissions,
+      permissions: permissions === 'scoped' ? scopes.join(',') : permissions,
       expires_at: newKeyExpiresAt ? new Date(newKeyExpiresAt).toISOString() : undefined,
     });
   }
@@ -159,7 +162,7 @@ export default function ApiKeys() {
             <div className="integration-copy">
               <div className="integration-line">
                 <h2>{key.name}</h2>
-                <span className="integration-chip" data-tone={key.permissions === 'read_write' ? 'iris' : undefined}>{key.permissions}</span>
+                <span className="integration-chip" data-tone={key.permissions === 'read_write' ? 'iris' : undefined} style={{whiteSpace:"normal",overflowWrap:"anywhere"}}>{key.permissions.split(",").join(", ")}</span>
                 {expired && <span className="integration-chip" data-tone="error">{zh ? '已过期' : 'Expired'}</span>}
               </div>
               <p><code>{key.key_prefix}••••••••</code></p>
@@ -193,7 +196,12 @@ export default function ApiKeys() {
           <label>{t('permissionLabel')}<select value={permissions} onChange={e => setPermissions(e.target.value)}>
             <option value="read_only">{t('readOnly')} (read_only)</option>
             <option value="read_write">{t('readWrite')} (read_write)</option>
+            <option value="scoped">{zh ? '自定义权限' : 'Custom scopes'}</option>
           </select></label>
+          {permissions === 'scoped' && <fieldset style={{ display:'grid', gridTemplateColumns:'repeat(auto-fit,minmax(145px,1fr))', gap:8, minWidth:0 }}>
+            {['posts:drafts','posts:write','posts:publish','posts:delete','posts:preview','media:read','media:write','taxonomy:write','backup:create','backup:restore'].map(scope =>
+              <label key={scope} style={{display:'flex',flexDirection:'row',alignItems:'center'}}><input type="checkbox" style={{width:18,height:18}} checked={scopes.includes(scope)} onChange={e => setScopes(e.target.checked ? [...scopes, scope] : scopes.filter(x=>x!==scope))}/>{scope}</label>)}
+          </fieldset>}
           <label>{t('apiKeyExpires')}<input type="datetime-local" value={newKeyExpiresAt} onChange={e => setNewKeyExpiresAt(e.target.value)} />
             <small>{zh ? '按本地时间设置，留空表示永不过期。' : 'Local time. Leave empty for no expiration.'}</small></label>
         </form>}

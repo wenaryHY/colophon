@@ -565,39 +565,10 @@ pub async fn get_admin_post<'e, E>(executor: E, id: &str) -> Result<Option<Admin
 where
     E: sqlx::Executor<'e, Database = sqlx::Sqlite>,
 {
-    sqlx::query_as!(
-        AdminPost,
-        r#"
-        SELECT
-            id,
-            author_id,
-            title,
-            slug,
-            excerpt,
-            content_md,
-            content_html,
-            cover_media_id,
-            status as "status: PostStatus",
-            visibility as "visibility: Visibility",
-            category_id,
-            allow_comment as "allow_comment: bool",
-            pinned as "pinned: bool",
-            content_type as "content_type: ContentType",
-            custom_html_path,
-            page_render_mode,
-            published_at,
-            scheduled_at,
-            created_at,
-            updated_at,
-            deleted_at
-        FROM posts
-        WHERE id = ?
-        LIMIT 1
-        "#,
-        id
-    )
-    .fetch_optional(executor)
-    .await
+    sqlx::query_as::<_, AdminPost>("SELECT * FROM posts WHERE id=?")
+        .bind(id)
+        .fetch_optional(executor)
+        .await
 }
 
 pub async fn slug_exists<'e, E>(

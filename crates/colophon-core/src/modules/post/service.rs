@@ -336,6 +336,15 @@ pub async fn create_post(
     auth: &AuthUser,
     body: CreatePostRequest,
 ) -> AppResult<AdminPostResponse> {
+    create_once(state, auth, body, None).await
+}
+
+pub async fn create_once(
+    state: Arc<AppState>,
+    auth: &AuthUser,
+    body: CreatePostRequest,
+    nonce: Option<&str>,
+) -> AppResult<AdminPostResponse> {
     require_non_empty(&body.title, "title")?;
 
     let title = body.title.trim().to_string();
@@ -396,8 +405,13 @@ pub async fn create_post(
     .await?;
     hook_result.slug = resolve_unique_post_slug(&state.pool, &hook_result.slug, None).await?;
 
+    let mut tx = state.pool.begin_with("BEGIN IMMEDIATE").await?;
+    if let Some(existing) = prior_creation(&mut tx, &auth.id, nonce).await? {
+        tx.rollback().await?;
+        return get_admin_post(state, &existing).await;
+    }
     let id = repository::insert_post(
-        &state.pool,
+        &mut *tx,
         NewPostParams {
             author_id: &auth.id,
             title: &hook_result.title,
@@ -423,8 +437,17 @@ pub async fn create_post(
     .await?;
 
     if hook_result.content_type.is_post() && (has_original_tags || !hook_result.tags.is_empty()) {
-        repository::replace_tags(&state.pool, &id, &hook_result.tags).await?;
+        repository::replace_tags_in(&mut tx, &id, &hook_result.tags).await?;
     }
+    if let Some(key) = nonce {
+        sqlx::query("INSERT INTO draft_creations VALUES (?,?,?)")
+            .bind(&auth.id)
+            .bind(key)
+            .bind(&id)
+            .execute(&mut *tx)
+            .await?;
+    }
+    tx.commit().await?;
 
     dispatch_post_save_action_hooks(state.as_ref(), &id, true, PostStatus::Draft).await?;
 
@@ -516,12 +539,19 @@ pub async fn update_post(
     state: Arc<AppState>,
     auth: &AuthUser,
     id: &str,
-    mut body: UpdatePostRequest,
+    body: UpdatePostRequest,
 ) -> AppResult<AdminPostResponse> {
-    let current = repository::get_admin_post(&state.pool, id)
-        .await?
-        .ok_or(AppError::NotFound(format!("文章 '{id}' 未找到")))?;
+    update_checked(state, auth, id, body, None).await
+}
 
+pub async fn update_checked(
+    state: Arc<AppState>,
+    auth: &AuthUser,
+    id: &str,
+    mut body: UpdatePostRequest,
+    expected: Option<i64>,
+) -> AppResult<AdminPostResponse> {
+    let current = read_version(&state.pool, id, expected).await?;
     let old_status = current.status;
 
     let content_type = normalize_content_type(body.content_type.or(Some(current.content_type)));
@@ -594,8 +624,9 @@ pub async fn update_post(
     )
     .await?;
 
+    let mut tx = lock_version(&state.pool, &current).await?;
     repository::update_post(
-        &state.pool,
+        &mut *tx,
         UpdatePostParams {
             post_id: id,
             title: &hook_result.title,
@@ -621,8 +652,9 @@ pub async fn update_post(
 
     // Pages don't have tags; only update tags for posts
     if hook_result.content_type.is_post() && (has_original_tags || !hook_result.tags.is_empty()) {
-        repository::replace_tags(&state.pool, id, &hook_result.tags).await?;
+        repository::replace_tags_in(&mut tx, id, &hook_result.tags).await?;
     }
+    tx.commit().await?;
 
     dispatch_post_save_action_hooks(state.as_ref(), id, false, old_status).await?;
 
@@ -1049,4 +1081,48 @@ mod scheduled_at_tests {
         assert!(result.is_err());
         assert!(result.unwrap_err().to_string().contains("不存在"));
     }
+}
+
+async fn prior_creation(
+    conn: &mut sqlx::SqliteConnection,
+    owner: &str,
+    nonce: Option<&str>,
+) -> AppResult<Option<String>> {
+    let Some(key) = nonce else { return Ok(None) };
+    Ok(
+        sqlx::query_scalar("SELECT post_id FROM draft_creations WHERE owner=? AND nonce=?")
+            .bind(owner)
+            .bind(key)
+            .fetch_optional(conn)
+            .await?,
+    )
+}
+
+async fn read_version(
+    pool: &sqlx::SqlitePool,
+    id: &str,
+    expected: Option<i64>,
+) -> AppResult<AdminPost> {
+    let current = repository::get_admin_post(pool, id)
+        .await?
+        .ok_or_else(|| AppError::NotFound(id.to_owned()))?;
+    if expected.is_some_and(|v| v != current.revision) {
+        return Err(AppError::Conflict("revision changed".into()));
+    }
+    Ok(current)
+}
+
+async fn lock_version(
+    pool: &sqlx::SqlitePool,
+    current: &AdminPost,
+) -> AppResult<sqlx::Transaction<'static, sqlx::Sqlite>> {
+    let mut tx = pool.begin_with("BEGIN IMMEDIATE").await?;
+    let latest: i64 = sqlx::query_scalar("SELECT revision FROM posts WHERE id=?")
+        .bind(&current.id)
+        .fetch_one(&mut *tx)
+        .await?;
+    if latest != current.revision {
+        return Err(AppError::Conflict("revision changed".into()));
+    }
+    Ok(tx)
 }

@@ -62,6 +62,10 @@ pub async fn admin_page_auth_guard(
 fn admin_category_routes() -> Router<Arc<AppState>> {
     Router::new()
         .route(
+            "/api/v1/admin/capabilities",
+            get(modules::api_key::handler::capabilities),
+        )
+        .route(
             "/api/v1/admin/categories",
             post(modules::category::handler::create_category),
         )

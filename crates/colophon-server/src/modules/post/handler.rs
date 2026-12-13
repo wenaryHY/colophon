@@ -1,4 +1,65 @@
+use crate::shared::auth::scopes::Grant;
+use axum::{Extension, http::HeaderMap};
 use std::sync::Arc;
+
+fn version(headers: &HeaderMap) -> AppResult<Option<i64>> {
+    headers
+        .get("if-match")
+        .map(|v| {
+            v.to_str()
+                .ok()
+                .and_then(|s| s.trim_matches('"').parse().ok())
+                .ok_or_else(|| AppError::BadRequest("invalid If-Match".into()))
+        })
+        .transpose()
+}
+
+async fn authorize_update(
+    state: &Arc<AppState>,
+    grant: &Grant,
+    id: &str,
+    expected: Option<i64>,
+    body: &super::dto::UpdatePostRequest,
+) -> AppResult<()> {
+    let current = service::get_admin_post(state.clone(), id).await?.post;
+    if current.deleted_at.is_some()
+        || !current.content_type.is_post()
+        || current.scheduled_at.is_some()
+        || body.scheduled_at.is_some()
+        || body.content_type.is_some()
+        || body.custom_html_path.is_some()
+        || body.page_render_mode.is_some()
+    {
+        return Err(AppError::Forbidden);
+    }
+    let changes = body.title.is_some()
+        || body.slug.is_some()
+        || body.content_md.is_some()
+        || body.content_document.is_some()
+        || body.content_html.is_some()
+        || body.excerpt.is_some()
+        || body.cover_media_id.is_some()
+        || body.tag_ids.is_some()
+        || body.category_id.is_some()
+        || body.visibility.is_some()
+        || body.allow_comment.is_some()
+        || body.pinned.is_some();
+    let target = body.status.unwrap_or(current.status);
+    if !matches!(target, PostStatus::Draft | PostStatus::Published)
+        || !matches!(current.status, PostStatus::Draft | PostStatus::Published)
+        || (changes && !grant.has("posts:write"))
+        || ((current.status == PostStatus::Published || target == PostStatus::Published)
+            && !grant.has("posts:publish"))
+    {
+        return Err(AppError::Forbidden);
+    }
+    if expected != Some(current.revision) {
+        return Err(AppError::Conflict(
+            "supply current revision in If-Match".into(),
+        ));
+    }
+    Ok(())
+}
 
 use axum::{
     Json,
@@ -301,10 +362,34 @@ pub async fn get_admin_post(
 pub async fn create_post(
     State(state): State<Arc<AppState>>,
     admin: AdminUser,
-    Json(body): Json<CreatePostRequest>,
+    headers: HeaderMap,
+    grant: Option<Extension<Grant>>,
+    Json(mut body): Json<CreatePostRequest>,
 ) -> AppResult<Json<ApiResponse<AdminPostResponse>>> {
+    if grant.as_ref().is_some_and(|g| g.restricted) {
+        if body.status.unwrap_or_default() != PostStatus::Draft
+            || body.scheduled_at.is_some()
+            || body.content_type.is_some_and(|c| !c.is_post())
+            || body.custom_html_path.is_some()
+        {
+            return Err(AppError::Forbidden);
+        }
+        body.status = Some(PostStatus::Draft);
+    }
+    let nonce = headers
+        .get("idempotency-key")
+        .map(|v| {
+            v.to_str()
+                .ok()
+                .filter(|s| !s.is_empty() && s.len() <= 128)
+                .ok_or_else(|| AppError::BadRequest("invalid Idempotency-Key".into()))
+        })
+        .transpose()?;
+    if nonce.is_some() && !grant.as_ref().is_some_and(|g| g.has("posts:drafts")) {
+        return Err(AppError::Forbidden);
+    }
     Ok(Json(ApiResponse::success(
-        service::create_post(state, &admin.0, body).await?,
+        service::create_once(state, &admin.0, body, nonce).await?,
     )))
 }
 
@@ -321,10 +406,18 @@ pub async fn update_post(
     State(state): State<Arc<AppState>>,
     admin: AdminUser,
     Path(id): Path<String>,
+    headers: HeaderMap,
+    grant: Option<Extension<Grant>>,
     Json(body): Json<super::dto::UpdatePostRequest>,
 ) -> AppResult<Json<ApiResponse<AdminPostResponse>>> {
+    let expected = version(&headers)?;
+    if let Some(g) = grant
+        && g.restricted
+    {
+        authorize_update(&state, &g, &id, expected, &body).await?;
+    }
     Ok(Json(ApiResponse::success(
-        service::update_post(state, &admin.0, &id, body).await?,
+        service::update_checked(state, &admin.0, &id, body, expected).await?,
     )))
 }
 

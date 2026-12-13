@@ -127,17 +127,25 @@ pub async fn replace_tags<'e, E>(
     tag_ids: &[String],
 ) -> Result<(), sqlx::Error>
 where
-    E: sqlx::Executor<'e, Database = sqlx::Sqlite> + Copy,
+    E: sqlx::Acquire<'e, Database = sqlx::Sqlite>,
 {
+    let mut conn = executor.acquire().await?;
+    replace_tags_in(&mut conn, post_id, tag_ids).await
+}
+pub async fn replace_tags_in(
+    conn: &mut sqlx::SqliteConnection,
+    post_id: &str,
+    tag_ids: &[String],
+) -> Result<(), sqlx::Error> {
     sqlx::query("DELETE FROM post_tags WHERE post_id = ?")
         .bind(post_id)
-        .execute(executor)
+        .execute(&mut *conn)
         .await?;
     for tag_id in tag_ids {
         sqlx::query("INSERT INTO post_tags (post_id, tag_id) VALUES (?, ?)")
             .bind(post_id)
             .bind(tag_id)
-            .execute(executor)
+            .execute(&mut *conn)
             .await?;
     }
     Ok(())

@@ -1,6 +1,35 @@
 import { test, expect } from '../fixtures';
 
 export function integrations() {
+  test('Scoped keys enforce draft boundaries, conditional writes and revocation', async ({ page }) => {
+    const api = page.request;
+    const keys = '/api/v1/admin/api-keys';
+    const posts = '/api/v1/admin/posts';
+    const issue = await api.post(keys, { data: { name:'Writer', permissions:'posts:drafts,posts:write,posts:preview' } });
+    expect(issue.status()).toBe(200);
+    const { data:key } = await issue.json();
+    const headers = { 'X-API-Key': key.api_key };
+    expect((await api.get(keys,{headers})).status()).toBe(403);
+    expect((await api.get('/api/v1/admin/capabilities',{headers})).status()).toBe(200);
+    for (const attrs of [{status:'published'}, {scheduled_at:'2099-01-01T00:00:00Z'}]) {
+      expect((await api.post(posts,{headers,data:{title:'Denied',...attrs}})).status()).toBe(403);
+    }
+    const create = () => api.post(posts,{headers:{...headers,'Idempotency-Key':'scoped-test'},data:{title:'Key draft'}});
+    const first = await create();
+    expect(first.status()).toBe(200);
+    const {data:post} = await first.json();
+    expect((await (await create()).json()).data.id).toBe(post.id);
+    const path = posts+'/'+post.id;
+    const update = (data:object) => api.patch(path,{headers:{...headers,'If-Match':String(post.revision)},data});
+    expect((await update({status:'published'})).status()).toBe(403);
+    expect((await update({title:'Updated'})).status()).toBe(200);
+    expect((await update({title:'Stale'})).status()).toBe(409);
+    expect((await api.delete(path,{headers})).status()).toBe(403);
+    expect((await api.delete(keys+'/'+key.id)).ok()).toBe(true);
+    expect((await api.get(path,{headers})).status()).toBe(401);
+    expect((await api.delete(path)).ok()).toBe(true);
+  });
+
   test('Theme details and live layout controls fit a phone', async ({ page }) => {
     const original = page.viewportSize()!;
     try {

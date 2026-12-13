@@ -46,6 +46,7 @@ pub struct PublicPostDetail {
 
 #[derive(Debug, Clone, Serialize, FromRow, ToSchema)]
 pub struct AdminPost {
+    pub revision: i64,
     pub id: String,
     pub author_id: String,
     pub title: String,
