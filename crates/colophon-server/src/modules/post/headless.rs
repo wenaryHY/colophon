@@ -121,7 +121,7 @@ pub async fn preview(
     let Some(auth) = headers.get(header::AUTHORIZATION) else {
         return Ok(Html(r#"<!doctype html><meta charset="utf-8"><title>Colophon preview</title><main>Preview unavailable</main><script>
 const token=location.hash.slice(1);history.replaceState(null,"",location.pathname);
-if(token)fetch(location.pathname,{headers:{Authorization:"Bearer "+token},credentials:"omit",redirect:"error"}).then(r=>r.ok?r.json():null).then(post=>{if(!post)return;document.title=post.title;const title=document.createElement("h1");title.textContent=post.title;const frame=document.createElement("iframe");frame.sandbox="";frame.style="width:100%;height:85vh;border:0";frame.srcdoc=post.content_html;document.querySelector("main").replaceChildren(title,frame);});
+if(token)fetch(location.pathname,{headers:{Authorization:"Bearer "+token},credentials:"omit",redirect:"error"}).then(r=>r.ok?r.json():null).then(post=>{if(!post)return;document.title=post.title;const title=document.createElement("h1");title.textContent=post.title;const frame=document.createElement("iframe");frame.sandbox="allow-same-origin";frame.style="width:100%;height:85vh;border:0";frame.srcdoc=post.content_html;document.querySelector("main").replaceChildren(title,frame);});
 </script>"#).into_response());
     };
     let token = auth

@@ -105,6 +105,9 @@ export function remote() {
       const url=(await run(['post','preview',first.id])).url;
       await page.goto(url);
       await expect(page.locator('h1')).toHaveText('Remote note');
+      const frame = page.locator('iframe');
+      await expect(frame).toHaveAttribute('sandbox','allow-same-origin');
+      await expect.poll(() => page.frameLocator('iframe').locator('img').first().evaluate(img => (img as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
       const changed=await run(['post','update',first.id,'--revision',String(next.revision),'--stdin'],0,'Remote edit');
       expect(changed.content_md).toBe('Remote edit');
       expect((await run(push,5)).code).toBe(5);
