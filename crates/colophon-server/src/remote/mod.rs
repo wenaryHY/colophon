@@ -6,6 +6,7 @@ use std::path::{Path, PathBuf};
 use tokio::fs;
 
 mod mcp;
+mod obsidian;
 mod sync;
 
 #[derive(clap::Args)]
@@ -81,6 +82,9 @@ pub enum Post {
         stdin: bool,
         #[arg(long)]
         base_dir: Option<PathBuf>,
+        /// Create missing frontmatter tags with taxonomy:write.
+        #[arg(long)]
+        create_tags: bool,
     },
     Pull {
         id: String,
@@ -367,9 +371,12 @@ impl Remote {
             }
             Ok(None) => {}
             Err(e) => {
-                let code = e
-                    .downcast_ref::<Failure>()
-                    .map_or_else(|| if e.is::<reqwest::Error>() { 6 } else { 2 }, |err| err.0);
+                let code = if e.is::<sync::RevisionConflict>() {
+                    5
+                } else {
+                    e.downcast_ref::<Failure>()
+                        .map_or_else(|| if e.is::<reqwest::Error>() { 6 } else { 2 }, |err| err.0)
+                };
                 let message = if code == 6 {
                     "network error".to_owned()
                 } else {
@@ -415,10 +422,12 @@ impl Remote {
                 Post::Pull { id, path } => sync::pull(&api, id, path).await?,
                 Post::Bind { path, id, revision } => sync::bind(&api, path, id, *revision).await?,
                 Post::Sync => sync::plan(&api).await?,
-                Post::Diff { path } => sync::push(&api, path, true).await?,
+                Post::Diff { path } => sync::push(&api, path, true, false).await?,
                 Post::Push {
-                    path: Some(path), ..
-                } => sync::push(&api, path, false).await?,
+                    path: Some(path),
+                    create_tags,
+                    ..
+                } => sync::push(&api, path, false, *create_tags).await?,
                 Post::Push {
                     path: None,
                     stdin: false,

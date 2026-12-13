@@ -65,6 +65,12 @@ colophon media upload notes/photo.png
 - diff 和 sync 分别检查单篇和所有已绑定文件的变更状态。sync 只列出计划。远端改动后，请先 pull 到另一个文件比较，手动合并后再用 bind 确认基准版本。改文件名也请显式 bind。pull 拒绝覆盖未绑定或已修改的文件，不会把富文本卡片降级成纯文本。
 - `--json` 输出紧凑 JSON。失败信息走 stderr。退出码 0 表示成功，2 输入或本地操作失败，3 认证或权限错误，4 未找到，5 冲突，6 网络错误，7 其他 HTTP 错误。
 
+## Obsidian 笔记
+
+在笔记库根目录执行 `colophon post push notes/article.md`。正文支持标准 Markdown 图片和 `![[会议图.png]]`、`![[附件/会议图.png|600]]`。双链图片按笔记所在目录、库根目录、库内唯一路径后缀的顺序查找。遇到重名请使用具体路径。代码块和行内代码保留原文。推送不保留 Obsidian 的显示宽度或别名，普通双链笔记不会展开。
+
+Frontmatter 的 `tags` 接受单个名称或名称列表。按名称匹配站点已有标签，嵌套标签保留斜线。缺少标签时默认中止，如需创建，请使用带 `taxonomy:write` 的密钥和 `colophon post push notes/article.md --create-tags`。这会在站点创建标签，后续推送可以复用。`tags` 与 `tag_ids` 合并去重。正文里的 #话题 保持原样。
+
 ## Headless 接口
 
 公开列表支持 `GET /api/v1/posts?fields=id,title,slug`。列表和详情返回弱 ETag，可用 `If-None-Match` 验证。管理端使用 `X-API-Key`。凭据权限与站点标识见 `GET /api/v1/admin/capabilities`。更新文章时将 revision 放进 `If-Match`，首次创建可传 `Idempotency-Key`。

@@ -6,6 +6,12 @@ use sha2::{Digest, Sha256};
 use std::path::{Path, PathBuf};
 use tokio::{fs, io::AsyncReadExt};
 
+#[derive(Debug, thiserror::Error)]
+#[error(
+    "remote changed: local revision {0}, remote revision {1}. Run post diff, then pull to a separate file"
+)]
+pub(super) struct RevisionConflict(i64, i64);
+
 pub async fn local(root: &Path, path: &Path) -> Result<PathBuf> {
     let resolved = fs::canonicalize(root.join(path)).await?;
     ensure!(
@@ -16,7 +22,7 @@ pub async fn local(root: &Path, path: &Path) -> Result<PathBuf> {
 }
 
 fn parse(text: &str) -> Result<(Value, String)> {
-    let text = text.replace("\r\n", "\n");
+    let text = text.trim_start_matches('\u{feff}').replace("\r\n", "\n");
     let (mut body, md) = if let Some(source) = text.strip_prefix("---\n") {
         let (front, md) = source
             .split_once("\n---\n")
@@ -31,6 +37,7 @@ fn parse(text: &str) -> Result<(Value, String)> {
                     | "excerpt"
                     | "category_id"
                     | "tag_ids"
+                    | "tags"
                     | "cover"
                     | "cover_media_id"
             )
@@ -81,6 +88,7 @@ fn images(md: &str) -> Result<Vec<(std::ops::Range<usize>, String)>> {
             result.push((start..start + dest.len(), dest));
         }
     }
+    result.extend(super::obsidian::embeds(md));
     result.sort_by_key(|(span, _)| span.start);
     result.dedup();
     Ok(result)
@@ -92,6 +100,7 @@ async fn prepare(
     base: &Path,
     root: Option<&Path>,
     upload: bool,
+    create_tags: bool,
 ) -> Result<(Value, String)> {
     let source = text.to_owned();
     let (mut body, mut md, mut files, mut hash) =
@@ -109,9 +118,18 @@ async fn prepare(
             cover.as_str().context("expected a cover file")?.to_owned(),
         ));
     }
+    if upload {
+        super::obsidian::tags(api, &mut body, create_tags).await?;
+    }
+    let mut vault = super::obsidian::Vault::default();
     for (span, path) in files.into_iter().rev() {
         let root = root.context("local images require --base-dir")?;
-        let path = local(root, &base.join(path)).await?;
+        let wiki = md[span.clone()].starts_with("![[");
+        let path = if wiki {
+            vault.resolve(root, base, &path).await?
+        } else {
+            local(root, &base.join(path)).await?
+        };
         let (bytes, digest) = super::read_media(&path).await?;
         hash.update(&digest);
         if upload {
@@ -119,6 +137,11 @@ async fn prepare(
             if span.is_empty() {
                 body["cover_media_id"] = item["id"].clone();
             } else {
+                if wiki {
+                    let url = item["public_url"].as_str().context("missing media URL")?;
+                    md.replace_range(span, &format!("![图片](<{url}>)"));
+                    continue;
+                }
                 md.replace_range(
                     span,
                     item["public_url"].as_str().context("missing media URL")?,
@@ -142,7 +165,21 @@ pub async fn stdin(api: &Api, post: &Post) -> Result<Value> {
     } else {
         None
     };
-    let (mut body, _) = prepare(api, &text, Path::new(""), base.as_deref(), true).await?;
+    let (mut body, _) = prepare(
+        api,
+        &text,
+        Path::new(""),
+        base.as_deref(),
+        true,
+        matches!(
+            post,
+            Post::Push {
+                create_tags: true,
+                ..
+            }
+        ),
+    )
+    .await?;
     if let Post::Update { id, revision, .. } = post {
         return api.write(Some(id), Some(*revision), body, None).await;
     }
@@ -223,7 +260,7 @@ impl Workspace {
     }
 }
 
-pub async fn push(api: &Api, path: &Path, diff: bool) -> Result<Value> {
+pub async fn push(api: &Api, path: &Path, diff: bool, create_tags: bool) -> Result<Value> {
     let mut w = Workspace::open(path).await?;
     let text = fs::read_to_string(&w.path).await?;
     let last = &w.state["sites"][&api.site][&w.key];
@@ -245,14 +282,20 @@ pub async fn push(api: &Api, path: &Path, diff: bool) -> Result<Value> {
         Value::Null
     };
     let base = w.path.parent().context("missing parent")?;
-    let (_, hash) = prepare(api, &text, base, Some(&w.root), false).await?;
+    let (_, hash) = prepare(api, &text, base, Some(&w.root), false, false).await?;
     if diff {
         return Ok(
             json!({"post_id":id,"revision":rev,"remote_revision":remote["revision"],"modified":last["last_synced_hash"]!=hash,"remote_changed":remote["revision"].as_i64()!=rev}),
         );
     }
     if remote["revision"].as_i64() != rev {
-        return Err(Failure(5, 409, "remote changed".into()).into());
+        return Err(RevisionConflict(
+            rev.unwrap_or_default(),
+            remote["revision"]
+                .as_i64()
+                .context("missing remote revision")?,
+        )
+        .into());
     }
     if id.is_some() {
         ensure!(
@@ -270,7 +313,7 @@ pub async fn push(api: &Api, path: &Path, diff: bool) -> Result<Value> {
     {
         return Err(Failure(5, 409, "possible rename; use post bind".into()).into());
     }
-    let (mut data, current) = prepare(api, &text, base, Some(&w.root), true).await?;
+    let (mut data, current) = prepare(api, &text, base, Some(&w.root), true, create_tags).await?;
     ensure!(current == hash, "media changed while preparing push");
     if data["title"].is_null() {
         data["title"] = json!(path.file_stem().unwrap());
@@ -295,8 +338,15 @@ pub async fn pull(api: &Api, id: &str, path: &Path) -> Result<Value> {
             "refusing to overwrite unrelated file"
         );
         let local = fs::read_to_string(&w.path).await?;
-        let (_, hash) =
-            prepare(api, &local, w.path.parent().unwrap(), Some(&w.root), false).await?;
+        let (_, hash) = prepare(
+            api,
+            &local,
+            w.path.parent().unwrap(),
+            Some(&w.root),
+            false,
+            false,
+        )
+        .await?;
         if last["last_synced_hash"] != hash {
             return Err(Failure(5, 409, "local changes".into()).into());
         }
@@ -312,7 +362,15 @@ pub async fn pull(api: &Api, id: &str, path: &Path) -> Result<Value> {
         serde_yaml::to_string(&front)?,
         post["content_md"].as_str().context("missing Markdown")?
     );
-    let (_, hash) = prepare(api, &text, w.path.parent().unwrap(), Some(&w.root), false).await?;
+    let (_, hash) = prepare(
+        api,
+        &text,
+        w.path.parent().unwrap(),
+        Some(&w.root),
+        false,
+        false,
+    )
+    .await?;
     atomic(&w.path, &text).await?;
     w.save(api, &post, &hash).await?;
     Ok(post)
@@ -366,7 +424,7 @@ pub async fn plan(api: &Api) -> Result<Value> {
         for key in map.keys() {
             let path = Path::new(key);
             let diff = if fs::try_exists(path).await? {
-                push(api, path, true).await?
+                push(api, path, true, false).await?
             } else {
                 json!({"local_missing":true})
             };

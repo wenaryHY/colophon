@@ -4,14 +4,14 @@ import { promisify } from 'node:util';
 import { test, expect, TINY_PNG_BUFFER } from '../fixtures';
 import { execFile, spawn, spawnSync } from 'node:child_process';
 import { createInterface } from 'node:readline';
-import { mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
 export function remote() {
   test('Remote CLI pushes Markdown and MCP gates destructive operations', async ({page,baseURL}) => {
     const keys = '/api/v1/admin/api-keys';
-    const issued = await page.request.post(keys,{data:{name:'Remote test',permissions:'posts:drafts,posts:write,posts:preview,posts:publish,posts:delete,media:read,media:write'}});
+    const issued = await page.request.post(keys,{data:{name:'Remote test',permissions:'posts:drafts,posts:write,posts:preview,posts:publish,posts:delete,taxonomy:write,media:read,media:write'}});
     const key = (await issued.json()).data;
     const cwd = await mkdtemp(path.join(tmpdir(),'colophon-write-'));
     const binary = path.resolve('..',process.env.CARGO_TARGET_DIR || 'target','debug',process.platform==='win32'?'colophon.exe':'colophon');
@@ -114,6 +114,24 @@ export function remote() {
       expect((await run(['post','diff','note.md'])).remote_changed).toBe(true);
       await run(['post','pull',first.id,'copy.md']);
       expect(await readFile(path.join(cwd,'copy.md'),'utf8')).toContain('Remote edit');
+      const wiki = '---\ntitle: 双链测试\ntags: [笔记/测试, 笔记/测试]\n---\n![[配图.png|570]]\n\n~~~\n![[忽略.png]]\n~~~';
+      const wikiFile=path.join(cwd,'wiki.md');
+      await writeFile(wikiFile,wiki);
+      await mkdir(path.join(cwd,'assets'));
+      await writeFile(path.join(cwd,'assets','配图.png'),TINY_PNG_BUFFER);
+      const wikiPush=['post','push','wiki.md'];
+      expect((await run(wikiPush,2)).error).toContain('--create-tags');
+      const mapped=await run([...wikiPush,'--create-tags']);
+      expect(mapped.tags.map((tag:{name:string})=>tag.name)).toEqual(['笔记/测试']);
+      expect(mapped.content_md).toContain('/uploads/');
+      expect(mapped.content_md).toContain('![[忽略.png]]');
+      expect(await readFile(wikiFile,'utf8')).toBe(wiki);
+      await writeFile(wikiFile,wiki+'\n补记');
+      expect((await run(wikiPush)).tags[0].id).toBe(mapped.tags[0].id);
+      await mkdir(path.join(cwd,'other'));
+      await writeFile(path.join(cwd,'other','配图.png'),TINY_PNG_BUFFER);
+      expect((await run(wikiPush,2)).error).toContain('ambiguous image');
+      await page.request.delete('/api/v1/admin/posts/'+mapped.id);
       const published=await run(['post','publish',first.id,'--revision',String(changed.revision)]);
       expect(published.status).toBe('published');
       const draft=await run(['post','unpublish',first.id,'--revision',String(published.revision)]);
