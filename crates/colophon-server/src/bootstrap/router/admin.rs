@@ -112,6 +112,12 @@ fn admin_post_routes() -> Router<Arc<AppState>> {
             get(modules::post::handler::list_admin_posts).post(modules::post::handler::create_post),
         )
         .route(
+            "/api/v1/admin/posts/{id}/preview-token",
+            post(modules::post::headless::issue).layer(axum::middleware::map_response(
+                modules::post::headless::private,
+            )),
+        )
+        .route(
             "/api/v1/admin/posts/document-preview",
             post(modules::post::handler::preview_document),
         )

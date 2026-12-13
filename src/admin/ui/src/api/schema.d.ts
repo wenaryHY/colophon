@@ -519,6 +519,22 @@ export interface paths {
         patch: operations["update_post"];
         trace?: never;
     };
+    "/api/v1/admin/posts/{id}/preview-token": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["issue"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/posts/{id}/revisions": {
         parameters: {
             query?: never;
@@ -909,6 +925,107 @@ export interface paths {
             cookie?: never;
         };
         get: operations["me"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/posts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * GET /api/v1/posts — 列出公开文章
+         * @description 返回 `status=published` 且 `visibility=public` 的文章列表。
+         *     按 `pinned DESC, published_at DESC` 排序（置顶文章在前）。
+         *     无需认证。
+         *
+         *     # Query Parameters
+         *     - `keyword` (optional): 标题/内容关键词模糊匹配（SQL LIKE，非全文搜索）
+         *       - 注意：全文搜索请用 `/api/v1/search` 端点
+         *     - `page` (optional, default: 1): 页码，从 1 开始
+         *     - `page_size` (optional, default: 10, max: 100): 每页数量
+         *
+         *     # Response
+         *     返回 `ApiResponse<PaginatedResponse<PublicPostSummary>>`，每个 item 包含：
+         *     - `id`: 文章 ID
+         *     - `title`: 标题
+         *     - `slug`: URL slug
+         *     - `excerpt`: 摘要
+         *     - `author_display_name`: 作者显示名
+         *     - `category_name`: 分类名
+         *     - `published_at`: 发布时间（ISO 8601）
+         *
+         *     # Example
+         *     ```bash
+         *     # 列出所有文章
+         *     curl "http://localhost:2000/api/v1/posts"
+         *
+         *     # 关键词过滤 + 分页
+         *     curl "http://localhost:2000/api/v1/posts?keyword=rust&page=2&page_size=20"
+         *     ```
+         */
+        get: operations["list_public_posts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/posts/{slug}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * GET /api/v1/posts/:slug — 获取单篇公开文章详情
+         * @description 根据 slug 获取文章完整内容（包含 HTML 渲染后的正文）。
+         *     仅返回 `status=published` 且 `visibility=public` 的文章。
+         *     无需认证。
+         *
+         *     # Path Parameters
+         *     - `slug`: 文章 URL slug（唯一标识符）
+         *
+         *     # Response
+         *     返回 `ApiResponse<PublicPostResponse>`，包含：
+         *     - `post`: 文章完整信息（包括 `content_html` 渲染后的正文）
+         *     - `tags`: 文章关联的标签列表
+         *
+         *     # Errors
+         *     - 404: 文章不存在、未发布或非公开
+         *
+         *     # Example
+         *     ```bash
+         *     curl "http://localhost:2000/api/v1/posts/my-first-post"
+         *     ```
+         */
+        get: operations["get_public_post"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/preview/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["preview"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1401,6 +1518,21 @@ export interface components {
                 trend: {
                     [key: string]: number;
                 };
+            };
+            message: string;
+            request_id: string;
+        };
+        /**
+         * @description 通用 API 响应包装。
+         *
+         *     utoipa 5 移除了 `#[aliases]` 支持，泛型 `ApiResponse<T>` 通过 `schemas()` 直接注册
+         *     具体实例（如 `ApiResponse<LoginResponseData>`）来生成具名 schema。
+         */
+        ApiResponse_PublicPostResponse: {
+            /** Format: int32 */
+            code: number;
+            data?: components["schemas"]["PublicPostDetail"] & {
+                tags: components["schemas"]["Tag"][];
             };
             message: string;
             request_id: string;
@@ -3481,6 +3613,27 @@ export interface operations {
             };
         };
     };
+    issue: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+        };
+    };
     list_revisions: {
         parameters: {
             query?: never;
@@ -4151,6 +4304,86 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    list_public_posts: {
+        parameters: {
+            query?: {
+                fields?: string;
+                page?: number;
+                page_size?: number;
+                keyword?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Not modified */
+            304: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    get_public_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponse_PublicPostResponse"];
+                };
+            };
+            /** @description Not modified */
+            304: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    preview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
             };
         };
     };

@@ -98,6 +98,11 @@ pub fn public_routes() -> Router<Arc<AppState>> {
             "/api/v1/posts",
             get(modules::post::handler::list_public_posts),
         )
+        .route(
+            "/api/v1/preview/{id}",
+            get(modules::post::headless::preview)
+                .layer(middleware::map_response(modules::post::headless::private)),
+        )
         .route("/api/v1/search", get(modules::post::handler::search_posts))
         .route(
             "/api/v1/posts/{slug}",

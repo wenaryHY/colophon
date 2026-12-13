@@ -129,6 +129,53 @@ pub async fn upload_media_raw(
     data: Vec<u8>,
     category: Option<String>,
 ) -> AppResult<MediaItem> {
+    upload_source(
+        state,
+        auth,
+        original_name,
+        content_type,
+        data,
+        category,
+        None,
+    )
+    .await
+}
+
+fn policy(state: &AppState) -> String {
+    let config = &state.config.media;
+    format!(
+        "{}:{}:{}",
+        config.webp_enabled, config.webp_quality, config.webp_max_edge
+    )
+}
+
+pub async fn find_source(state: &AppState, hash: &str) -> AppResult<Option<MediaItem>> {
+    let id: Option<String> = sqlx::query_scalar(
+        "SELECT id FROM media WHERE source_sha256=? AND source_policy=? AND deleted_at IS NULL",
+    )
+    .bind(hash)
+    .bind(policy(state))
+    .fetch_optional(&state.pool)
+    .await?;
+    if let Some(id) = id {
+        let media = get_media_item(state, &id).await?;
+        if state.storage.exists(&media.storage_path).await? {
+            return Ok(Some(media));
+        }
+        return Err(AppError::Conflict("media missing from storage".into()));
+    }
+    Ok(None)
+}
+
+pub async fn upload_source(
+    state: Arc<AppState>,
+    auth: &AuthUser,
+    original_name: String,
+    content_type: Option<String>,
+    data: Vec<u8>,
+    category: Option<String>,
+    source: Option<&str>,
+) -> AppResult<MediaItem> {
     let ext = std::path::Path::new(&original_name)
         .extension()
         .and_then(|ext| ext.to_str())
@@ -160,6 +207,11 @@ pub async fn upload_media_raw(
         )));
     }
 
+    if let Some(hash) = source
+        && let Some(item) = find_source(&state, hash).await?
+    {
+        return Ok(item);
+    }
     let resolved_category =
         super::category::ensure_category_exists_or_resolve(&state, category.as_deref(), &ext)
             .await?;
@@ -171,8 +223,9 @@ pub async fn upload_media_raw(
 
     // 插入媒体记录
     let size_bytes = i64::try_from(bytes.len()).unwrap_or(i64::MAX);
+    let mut tx = state.pool.begin_with("BEGIN IMMEDIATE").await?;
     let media_id = repository::insert_media(
-        &state.pool,
+        &mut *tx,
         &auth.id,
         kind,
         &mime_type,
@@ -185,12 +238,42 @@ pub async fn upload_media_raw(
     )
     .await?;
 
+    if let Some(hash) = source {
+        let changed =
+            sqlx::query("UPDATE OR IGNORE media SET source_sha256=?,source_policy=? WHERE id=?")
+                .bind(hash)
+                .bind(policy(&state))
+                .bind(&media_id)
+                .execute(&mut *tx)
+                .await?;
+        if changed.rows_affected() == 0 {
+            tx.rollback().await?;
+            state.storage.delete(&storage_path).await?;
+            return find_source(&state, hash)
+                .await?
+                .ok_or_else(|| AppError::Conflict("retry upload".into()));
+        }
+    }
+    tx.commit().await?;
+    queue_conversion(&state, &media_id, &storage_path, &mime_type, size_bytes).await;
+    repository::get_media(&state.pool, &media_id)
+        .await?
+        .ok_or(AppError::NotFound(media_id))
+}
+
+async fn queue_conversion(
+    state: &AppState,
+    media_id: &str,
+    storage_path: &str,
+    mime_type: &str,
+    size: i64,
+) {
+    let size = size.unsigned_abs();
     // ── 异步触发 WebP 转换 ──
     // 通过 bounded channel 投递给后台 worker，不阻塞上传响应
     // 跳过条件统一由 converter::should_skip_conversion 判定，
     // 避免 service 与 worker 判断不一致导致记录永久卡在 pending
-    if state.config.media.webp_enabled
-        && !super::converter::should_skip_conversion(&mime_type, bytes.len() as u64)
+    if state.config.media.webp_enabled && !super::converter::should_skip_conversion(mime_type, size)
     {
         tracing::debug!(
             media_id = %media_id,
@@ -199,14 +282,14 @@ pub async fn upload_media_raw(
         );
 
         // 先标记为 pending
-        if let Err(e) = repository::mark_media_pending(&state.pool, &media_id).await {
+        if let Err(e) = repository::mark_media_pending(&state.pool, media_id).await {
             tracing::warn!(media_id = %media_id, error = %e, "failed to mark media as pending");
         } else if let Some(tx) = state.converter_send.lock().await.as_ref() {
             let job = crate::modules::media::worker::ConversionJob {
-                media_id: media_id.clone(),
-                storage_path: storage_path.clone(),
-                mime_type: mime_type.clone(),
-                file_size: bytes.len() as u64,
+                media_id: media_id.to_owned(),
+                storage_path: storage_path.to_owned(),
+                mime_type: mime_type.to_owned(),
+                file_size: size,
             };
             // 非阻塞发送：如果 channel 满了则丢弃（worker 会在启动时扫描 pending 重新入队）
             let _ = tx.try_send(job);
@@ -214,15 +297,11 @@ pub async fn upload_media_raw(
             tracing::info!(
                 media_id = %media_id,
                 mime_type = %mime_type,
-                file_size = bytes.len(),
+                file_size = size,
                 "webp conversion job submitted"
             );
         }
     }
-
-    repository::get_media(&state.pool, &media_id)
-        .await?
-        .ok_or(AppError::NotFound("媒体文件未找到".to_string()))
 }
 
 pub async fn get_media_item(state: &AppState, id: &str) -> AppResult<MediaItem> {

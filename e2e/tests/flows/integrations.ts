@@ -1,6 +1,17 @@
 import { test, expect } from '../fixtures';
 
 export function integrations() {
+  test('Public field selection and conditional caching',async({page})=>{
+    const url='/api/v1/posts?fields=id,title';
+    const first=await page.request.get(url);
+    expect(first.status()).toBe(200);
+    const etag=first.headers().etag;
+    expect(etag).toBeTruthy();
+    for(const item of (await first.json()).data.items) expect(Object.keys(item).sort()).toEqual(['id','title']);
+    expect((await page.request.get(url,{headers:{'If-None-Match':etag}})).status()).toBe(304);
+    expect((await page.request.get(url+',content_md')).status()).toBe(400);
+  });
+
   test('Scoped keys enforce draft boundaries, conditional writes and revocation', async ({ page }) => {
     const api = page.request;
     const keys = '/api/v1/admin/api-keys';
@@ -20,9 +31,21 @@ export function integrations() {
     const {data:post} = await first.json();
     expect((await (await create()).json()).data.id).toBe(post.id);
     const path = posts+'/'+post.id;
+    const issuePreview = await api.post(path+'/preview-token',{headers});
+    expect(issuePreview.status()).toBe(200);
+    const [preview, secret] = (await issuePreview.json()).url.split('#');
+    const readPreview = (url:string) => api.get(url,{headers:{Authorization:'Bearer '+secret}});
+    const draft = await readPreview(preview);
+    expect(draft.status()).toBe(200);
+    expect(draft.headers()['cache-control']).toBe('no-store');
+    expect(draft.headers()['x-robots-tag']).toBe('noindex');
+    const invalid = await readPreview(preview+'-other');
+    expect(invalid.status()).toBe(401);
+    expect(invalid.headers()['referrer-policy']).toBe('no-referrer');
     const update = (data:object) => api.patch(path,{headers:{...headers,'If-Match':String(post.revision)},data});
     expect((await update({status:'published'})).status()).toBe(403);
     expect((await update({title:'Updated'})).status()).toBe(200);
+    expect((await readPreview(preview)).status()).toBe(403);
     expect((await update({title:'Stale'})).status()).toBe(409);
     expect((await api.delete(path,{headers})).status()).toBe(403);
     expect((await api.delete(keys+'/'+key.id)).ok()).toBe(true);

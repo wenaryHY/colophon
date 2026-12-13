@@ -1,3 +1,4 @@
+use sha2::{Digest, Sha256};
 use std::sync::Arc;
 
 use axum::{
@@ -61,7 +62,13 @@ pub async fn get_media(
     _admin: AdminUser,
     Path(id): Path<String>,
 ) -> AppResult<Json<ApiResponse<MediaItem>>> {
-    let item = service::get_media_item(&state, &id).await?;
+    let item = if let Some(hash) = id.strip_prefix("sha256-") {
+        service::find_source(&state, hash)
+            .await?
+            .ok_or_else(|| AppError::NotFound(id))?
+    } else {
+        service::get_media_item(&state, &id).await?
+    };
     Ok(Json(ApiResponse::success(item)))
 }
 
@@ -87,6 +94,7 @@ pub async fn upload_media(
     let stream = body.into_data_stream();
     let mut multipart = Multipart::new(stream, boundary);
 
+    let mut digest = Sha256::new();
     let mut file_data: Option<Vec<u8>> = None;
     let mut filename: Option<String> = None;
     let mut file_content_type: Option<String> = None;
@@ -121,6 +129,7 @@ pub async fn upload_media(
                     .await
                     .map_err(|e| AppError::BadRequest(format!("文件读取失败: {e}")))?
                 {
+                    digest.update(&chunk);
                     data.extend_from_slice(&chunk);
                     if data.len() > max_bytes {
                         return Err(AppError::BadRequest(format!(
@@ -148,13 +157,15 @@ pub async fn upload_media(
         file_data.ok_or_else(|| AppError::BadRequest("file field is required".into()))?;
     let filename = filename.unwrap_or_else(|| "untitled".to_string());
 
-    let result = service::upload_media_raw(
+    let source = check_source(&parts, digest)?;
+    let result = service::upload_source(
         state,
         &admin.0,
         filename,
         file_content_type,
         file_data,
         category,
+        source.as_deref(),
     )
     .await?;
 
@@ -299,4 +310,22 @@ pub async fn delete_media_category(
     Ok(Json(ApiResponse::success(
         category::delete_category(state, &id).await?,
     )))
+}
+
+fn check_source(parts: &axum::http::request::Parts, digest: Sha256) -> AppResult<Option<String>> {
+    let Some(hash) = parts.headers.get("x-source-sha256") else {
+        return Ok(None);
+    };
+    if parts
+        .extensions
+        .get::<crate::shared::auth::scopes::Grant>()
+        .is_some_and(|g| !g.has("media:read"))
+    {
+        return Err(AppError::Forbidden);
+    }
+    let calculated = hex::encode(digest.finalize());
+    if calculated.as_bytes() != hash.as_bytes() {
+        return Err(AppError::BadRequest("source digest mismatch".into()));
+    }
+    Ok(Some(calculated))
 }

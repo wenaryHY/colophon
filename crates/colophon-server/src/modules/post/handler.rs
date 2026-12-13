@@ -135,13 +135,16 @@ pub async fn preview_document(
 /// # 关键词过滤 + 分页
 /// curl "http://localhost:2000/api/v1/posts?keyword=rust&page=2&page_size=20"
 /// ```
+#[utoipa::path(get,path="/api/v1/posts",params(("fields"=Option<String>,Query),("page"=Option<i64>,Query),("page_size"=Option<i64>,Query),("keyword"=Option<String>,Query)),responses((status=200,body=serde_json::Value),(status=304,description="Not modified")))]
 pub async fn list_public_posts(
     State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
     Query(query): Query<PostQuery>,
-) -> AppResult<Json<ApiResponse<PaginatedResponse<super::domain::PublicPostSummary>>>> {
-    Ok(Json(ApiResponse::success(
-        service::list_public_posts(state, query).await?,
-    )))
+    Query(projection): Query<super::headless::Projection>,
+) -> AppResult<axum::response::Response> {
+    let mut data = serde_json::json!(service::list_public_posts(state, query).await?);
+    super::headless::project(&mut data, projection.fields.as_deref())?;
+    Ok(super::headless::cached(data, &headers))
 }
 
 /// GET /api/v1/posts/:slug — 获取单篇公开文章详情
@@ -165,13 +168,16 @@ pub async fn list_public_posts(
 /// ```bash
 /// curl "http://localhost:2000/api/v1/posts/my-first-post"
 /// ```
+#[utoipa::path(get,path="/api/v1/posts/{slug}",params(("slug"=String,Path)),responses((status=200,body=ApiResponse<PublicPostResponse>),(status=304,description="Not modified")))]
 pub async fn get_public_post(
     State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
     Path(slug): Path<String>,
-) -> AppResult<Json<ApiResponse<PublicPostResponse>>> {
-    Ok(Json(ApiResponse::success(
-        service::get_public_post(state, &slug).await?,
-    )))
+) -> AppResult<axum::response::Response> {
+    Ok(super::headless::cached(
+        serde_json::json!(service::get_public_post(state, &slug).await?),
+        &headers,
+    ))
 }
 
 /// GET /api/v1/search — 全文搜索公开文章

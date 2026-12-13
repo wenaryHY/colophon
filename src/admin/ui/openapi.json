@@ -1548,6 +1548,34 @@
         ]
       }
     },
+    "/api/v1/admin/posts/{id}/preview-token": {
+      "post": {
+        "tags": [
+          "crate::modules::post::headless"
+        ],
+        "operationId": "issue",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/admin/posts/{id}/revisions": {
       "get": {
         "tags": [
@@ -2521,6 +2549,128 @@
             "jwt": []
           }
         ]
+      }
+    },
+    "/api/v1/posts": {
+      "get": {
+        "tags": [
+          "crate::modules::post::handler"
+        ],
+        "summary": "GET /api/v1/posts — 列出公开文章",
+        "description": "返回 `status=published` 且 `visibility=public` 的文章列表。\n按 `pinned DESC, published_at DESC` 排序（置顶文章在前）。\n无需认证。\n\n# Query Parameters\n- `keyword` (optional): 标题/内容关键词模糊匹配（SQL LIKE，非全文搜索）\n  - 注意：全文搜索请用 `/api/v1/search` 端点\n- `page` (optional, default: 1): 页码，从 1 开始\n- `page_size` (optional, default: 10, max: 100): 每页数量\n\n# Response\n返回 `ApiResponse<PaginatedResponse<PublicPostSummary>>`，每个 item 包含：\n- `id`: 文章 ID\n- `title`: 标题\n- `slug`: URL slug\n- `excerpt`: 摘要\n- `author_display_name`: 作者显示名\n- `category_name`: 分类名\n- `published_at`: 发布时间（ISO 8601）\n\n# Example\n```bash\n# 列出所有文章\ncurl \"http://localhost:2000/api/v1/posts\"\n\n# 关键词过滤 + 分页\ncurl \"http://localhost:2000/api/v1/posts?keyword=rust&page=2&page_size=20\"\n```",
+        "operationId": "list_public_posts",
+        "parameters": [
+          {
+            "name": "fields",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "page_size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "keyword",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "304": {
+            "description": "Not modified"
+          }
+        }
+      }
+    },
+    "/api/v1/posts/{slug}": {
+      "get": {
+        "tags": [
+          "crate::modules::post::handler"
+        ],
+        "summary": "GET /api/v1/posts/:slug — 获取单篇公开文章详情",
+        "description": "根据 slug 获取文章完整内容（包含 HTML 渲染后的正文）。\n仅返回 `status=published` 且 `visibility=public` 的文章。\n无需认证。\n\n# Path Parameters\n- `slug`: 文章 URL slug（唯一标识符）\n\n# Response\n返回 `ApiResponse<PublicPostResponse>`，包含：\n- `post`: 文章完整信息（包括 `content_html` 渲染后的正文）\n- `tags`: 文章关联的标签列表\n\n# Errors\n- 404: 文章不存在、未发布或非公开\n\n# Example\n```bash\ncurl \"http://localhost:2000/api/v1/posts/my-first-post\"\n```",
+        "operationId": "get_public_post",
+        "parameters": [
+          {
+            "name": "slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_PublicPostResponse"
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "Not modified"
+          }
+        }
+      }
+    },
+    "/api/v1/preview/{id}": {
+      "get": {
+        "tags": [
+          "crate::modules::post::headless"
+        ],
+        "operationId": "preview",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
       }
     },
     "/api/v1/setup/initialize": {
@@ -3940,6 +4090,48 @@
                 }
               }
             }
+          },
+          "message": {
+            "type": "string"
+          },
+          "request_id": {
+            "type": "string"
+          }
+        }
+      },
+      "ApiResponse_PublicPostResponse": {
+        "type": "object",
+        "description": "通用 API 响应包装。\n\nutoipa 5 移除了 `#[aliases]` 支持，泛型 `ApiResponse<T>` 通过 `schemas()` 直接注册\n具体实例（如 `ApiResponse<LoginResponseData>`）来生成具名 schema。",
+        "required": [
+          "code",
+          "message",
+          "request_id"
+        ],
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "data": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PublicPostDetail"
+              },
+              {
+                "type": "object",
+                "required": [
+                  "tags"
+                ],
+                "properties": {
+                  "tags": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/components/schemas/Tag"
+                    }
+                  }
+                }
+              }
+            ]
           },
           "message": {
             "type": "string"
