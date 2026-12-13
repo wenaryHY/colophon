@@ -1,24 +1,78 @@
+import { setTimeout as delay } from 'node:timers/promises';
+import { createServer } from 'node:http';
+import { promisify } from 'node:util';
 import { test, expect, TINY_PNG_BUFFER } from '../fixtures';
-import { spawnSync } from 'node:child_process';
+import { execFile, spawn, spawnSync } from 'node:child_process';
+import { createInterface } from 'node:readline';
 import { mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
 export function remote() {
-  test('Remote CLI pushes Markdown and protects local edits', async ({page,baseURL}) => {
+  test('Remote CLI pushes Markdown and MCP gates destructive operations', async ({page,baseURL}) => {
     const keys = '/api/v1/admin/api-keys';
     const issued = await page.request.post(keys,{data:{name:'Remote test',permissions:'posts:drafts,posts:write,posts:preview,posts:publish,posts:delete,media:read,media:write'}});
     const key = (await issued.json()).data;
     const cwd = await mkdtemp(path.join(tmpdir(),'colophon-write-'));
     const binary = path.resolve('..',process.env.CARGO_TARGET_DIR || 'target','debug',process.platform==='win32'?'colophon.exe':'colophon');
     const env = {...process.env,COLOPHON_URL:baseURL,COLOPHON_API_KEY:key.api_key};
-    const run = (args:string[],status=0,input='') => {
+    const run = async (args:string[],status=0,input='') => {
+      // Each process makes multiple requests against the same 10 req/s bucket.
+      await delay(400);
       const result=spawnSync(binary,args,{cwd,env,input,encoding:'utf8',timeout:15000});
       expect(result.status,result.stderr).toBe(status);
       return JSON.parse(status===0 ? result.stdout : result.stderr);
     };
     try {
-      run(['post','list','--json']);
+      const mock = createServer();
+      const methods:string[]=[];
+      mock.on('request',(request,response)=>{
+        methods.push(request.method!);
+        if (methods.length === 1 || request.method === 'POST') {
+          response.writeHead(429,{'Retry-After':'1'}).end();
+        } else {
+          response.end(JSON.stringify({site:'local',scopes:['posts:drafts','posts:preview']}));
+        }
+      });
+      await new Promise<void>(resolve=>mock.listen(0,'127.0.0.1',resolve));
+      try {
+        const address=mock.address();
+        if (!address || typeof address==='string') throw Error('missing mock port');
+        const local={...env,COLOPHON_URL:'http://127.0.0.1:'+address.port,COLOPHON_API_KEY:'synthetic'};
+        await expect(promisify(execFile)(binary,['post','preview','mock'],{cwd,env:local,timeout:8000})).rejects.toMatchObject({code:7});
+        expect(methods).toEqual(['GET','GET','POST']);
+      } finally { mock.close(); }
+      await run(['post','list','--json']);
+      expect(await readdir(cwd)).toEqual([]);
+      const child = spawn(binary,['mcp','--workspace','.'],{cwd,env,stdio:'pipe'});
+      try {
+        const lines = createInterface({input:child.stdout})[Symbol.asyncIterator]();
+        const rpc = async (id:number,method:string,params:object) => {
+          child.stdin.write(JSON.stringify({jsonrpc:'2.0',id,method,params})+'\n');
+          const line = await lines.next();
+          expect(line.done).toBeFalsy();
+          const reply=JSON.parse(line.value);
+          expect(reply.id).toBe(id);
+          return reply.result;
+        };
+        await rpc(1,'initialize',{protocolVersion:'2025-03-26',capabilities:{},clientInfo:{name:'test',version:'1'}});
+        child.stdin.write('{"jsonrpc":"2.0","method":"notifications/initialized"}\n');
+        const list=await rpc(2,'tools/list',{});
+        const names=list.tools.map((t:{name:string})=>t.name);
+        expect(names).toHaveLength(8);
+        expect(names).toContain('upsert_draft');
+        expect((await rpc(5,'tools/call',{name:'upload_media',arguments:{path:'../outside.png'}})).isError).toBe(true);
+        expect(names).not.toContain('publish_post');
+        expect(names).not.toContain('delete_post');
+        expect((await rpc(3,'tools/call',{name:'publish_post',arguments:{id:'blocked',revision:1}})).isError).toBe(true);
+        const draft=await rpc(4,'tools/call',{name:'upsert_draft',arguments:{title:'Agent note',content_md:'Agent body'}});
+        const agentPost=JSON.parse(draft.content[0].text);
+        expect(agentPost.status).toBe('draft');
+        await page.request.delete('/api/v1/admin/posts/'+agentPost.id);
+      } finally {
+        child.stdin.end();
+        child.kill();
+      }
       expect(await readdir(cwd)).toEqual([]);
       const config = path.join(cwd,'config');
       const login = spawnSync(binary,['login','--profile','test','--json'], {
@@ -34,32 +88,32 @@ export function remote() {
       await writeFile(file,markdown);
       await writeFile(path.join(cwd,'img.png'),TINY_PNG_BUFFER);
       const push=['post','push','note.md','--json'];
-      const first=run(push);
+      const first=(await run(push));
       expect(first.content_md).toContain('/uploads/');
       expect(first.cover_media_id).toBeTruthy();
       expect(await readFile(file,'utf8')).toBe(markdown);
-      expect(run(push).revision).toBe(first.revision);
+      expect((await run(push)).revision).toBe(first.revision);
       await writeFile(file,markdown.replace('remote-note','new-remote-note'));
-      const next=run(push);
+      const next=(await run(push));
       expect(next.id).toBe(first.id);
       expect(next.cover_media_id).toBe(first.cover_media_id);
       expect(next.slug).toBe('new-remote-note');
-      expect(run(['post','sync'])['note.md'].modified).toBe(false);
+      expect((await run(['post','sync']))['note.md'].modified).toBe(false);
       await writeFile(file,markdown+'Local changes');
-      run(['post','pull',first.id,'note.md'],5);
+      await run(['post','pull',first.id,'note.md'],5);
       expect(await readFile(file,'utf8')).toContain('Local changes');
-      const url=run(['post','preview',first.id]).url;
+      const url=(await run(['post','preview',first.id])).url;
       await page.goto(url);
       await expect(page.locator('h1')).toHaveText('Remote note');
-      const changed=run(['post','update',first.id,'--revision',String(next.revision),'--stdin'],0,'Remote edit');
+      const changed=await run(['post','update',first.id,'--revision',String(next.revision),'--stdin'],0,'Remote edit');
       expect(changed.content_md).toBe('Remote edit');
-      expect(run(push,5).code).toBe(5);
-      expect(run(['post','diff','note.md']).remote_changed).toBe(true);
-      run(['post','pull',first.id,'copy.md']);
+      expect((await run(push,5)).code).toBe(5);
+      expect((await run(['post','diff','note.md'])).remote_changed).toBe(true);
+      await run(['post','pull',first.id,'copy.md']);
       expect(await readFile(path.join(cwd,'copy.md'),'utf8')).toContain('Remote edit');
-      const published=run(['post','publish',first.id,'--revision',String(changed.revision)]);
+      const published=await run(['post','publish',first.id,'--revision',String(changed.revision)]);
       expect(published.status).toBe('published');
-      const draft=run(['post','unpublish',first.id,'--revision',String(published.revision)]);
+      const draft=await run(['post','unpublish',first.id,'--revision',String(published.revision)]);
       expect(draft.status).toBe('draft');
       await page.request.delete('/api/v1/admin/posts/'+first.id);
     } finally {

@@ -5,6 +5,7 @@ use sha2::{Digest, Sha256};
 use std::path::{Path, PathBuf};
 use tokio::fs;
 
+mod mcp;
 mod sync;
 
 #[derive(clap::Args)]
@@ -35,6 +36,15 @@ pub enum Action {
     },
     #[command(subcommand)]
     Post(Post),
+    /// Start the remote MCP server on stdio.
+    Mcp {
+        #[arg(long)]
+        allow_publish: bool,
+        #[arg(long)]
+        allow_delete: bool,
+        #[arg(long)]
+        workspace: Option<PathBuf>,
+    },
     #[command(subcommand)]
     Media(Media),
 }
@@ -285,7 +295,34 @@ fn safe_id(id: &str) -> Result<&str> {
 #[error("HTTP {1} (request {2})")]
 struct Failure(i32, u16, String);
 async fn send(req: RequestBuilder) -> Result<Value> {
-    let response = req.send().await?;
+    // Only replay reads. A write may already have reached the upstream service.
+    let response = if let Some(copy) = req.try_clone()
+        && copy.build()?.method() == reqwest::Method::GET
+    {
+        let mut response = req.try_clone().context("missing request")?.send().await?;
+        for attempt in 0..3 {
+            if response.status() != reqwest::StatusCode::TOO_MANY_REQUESTS {
+                break;
+            }
+            let delay = response
+                .headers()
+                .get("retry-after")
+                .and_then(|v| v.to_str().ok())
+                .and_then(|s| s.parse::<u64>().ok())
+                .map_or_else(
+                    || std::time::Duration::from_millis(500 << attempt),
+                    std::time::Duration::from_secs,
+                );
+            if delay.as_secs() > 5 {
+                break;
+            }
+            tokio::time::sleep(delay).await;
+            response = req.try_clone().context("missing request")?.send().await?;
+        }
+        response
+    } else {
+        req.send().await?
+    };
     let status = response.status().as_u16();
     let value = response.json::<Value>().await.unwrap_or(Value::Null);
     if !(200..300).contains(&status) {
@@ -293,6 +330,7 @@ async fn send(req: RequestBuilder) -> Result<Value> {
             401 | 403 => 3,
             404 => 4,
             409 | 412 => 5,
+            429 => 7,
             400..=499 => 2,
             _ => 7,
         };
@@ -350,6 +388,14 @@ impl Remote {
             Action::Login { .. } => json!({"site":api.site,"url":api.url,"scopes":api.scopes}),
             Action::Media(Media::List) => api.get("media").await?,
             Action::Media(Media::Upload { path }) => api.upload(path).await?,
+            Action::Mcp {
+                allow_publish,
+                allow_delete,
+                workspace,
+            } => {
+                mcp::serve(api, *allow_publish, *allow_delete, workspace.clone()).await?;
+                return Ok(None);
+            }
             Action::Post(post) => match post {
                 Post::List { page } => {
                     api.get(&format!("posts?content_type=post&page={page}"))

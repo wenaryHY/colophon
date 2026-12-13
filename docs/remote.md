@@ -70,3 +70,11 @@ colophon media upload notes/photo.png
 公开列表支持 `GET /api/v1/posts?fields=id,title,slug`。列表和详情返回弱 ETag，可用 `If-None-Match` 验证。管理端使用 `X-API-Key`。凭据权限与站点标识见 `GET /api/v1/admin/capabilities`。更新文章时将 revision 放进 `If-Match`，首次创建可传 `Idempotency-Key`。
 
 预览链接在十分钟后到期。链接片段是敏感凭据，勿写入日志。外部前端将片段作为 Bearer 凭据请求同一路径，仅显示该草稿版本。外部预览页也应设置 `Cache-Control: no-store`、`X-Robots-Tag: noindex` 和 `Referrer-Policy: no-referrer`。
+
+## 连接终端 Agent
+
+将 MCP 客户端的 stdio 命令设为 `colophon`，参数为 `["mcp"]`。从客户端的安全环境注入站点地址与密钥。需要上传图片时，追加 `--workspace` 和允许读取的目录。该目录应只放允许公开的图片，不要授权整个用户目录。
+
+工具会按密钥权限和启动参数裁剪。常用工具包括 `list_posts`、`get_post`、`diff_post`、`upsert_draft`、`get_preview_url`、`list_taxonomies`、`list_media`、`upload_media`。更新已有草稿需同时提供 id 和 revision。MCP 草稿工具接收 Markdown 文本，插图请先用上传工具获取 public_url。
+
+`publish_post` 需要显式 `--allow-publish` 和发布权限。`delete_post` 需要显式 `--allow-delete` 和删除权限，只移入回收站。默认启动时两者均不可调用。收回权限后请撤销密钥并重启 MCP 客户端刷新工具清单。当前仅支持 stdio。

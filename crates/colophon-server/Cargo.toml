@@ -58,7 +58,7 @@ pulldown-cmark.workspace = true
 serde_yaml = "0.9"
 axum-server.workspace = true
 rustls-acme.workspace = true
-rmcp.workspace = true
+rmcp = { workspace = true, features = ["transport-io"] }
 schemars.workspace = true
 sysinfo.workspace = true
 rand.workspace = true
