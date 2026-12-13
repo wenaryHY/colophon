@@ -70,8 +70,23 @@ pub async fn create_api_key(
         body.permissions.trim()
     };
 
+    if !matches!(permissions, "read_only" | "read_write") {
+        return Err(crate::shared::error::AppError::BadRequest(
+            "invalid key permission".into(),
+        ));
+    }
+    let expires_at = body
+        .expires_at
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty());
+    if expires_at.is_some_and(|value| service::parse_expiry(value).is_none()) {
+        return Err(crate::shared::error::AppError::BadRequest(
+            "invalid key expiration".into(),
+        ));
+    }
+
     let (full_key, key_prefix, key_hash) = service::generate_api_key_and_hash();
-    let expires_at = body.expires_at.as_deref().filter(|s| !s.trim().is_empty());
 
     let id = repository::insert_api_key(
         &state.pool,
@@ -113,15 +128,11 @@ pub async fn create_api_key(
 )]
 pub async fn update_api_key(
     State(state): State<Arc<AppState>>,
-    _admin: AdminUser,
+    admin: AdminUser,
     Path(id): Path<String>,
     Json(body): Json<UpdateApiKeyRequest>,
 ) -> AppResult<Json<ApiResponse<ApiKeyListItem>>> {
-    let _existing = repository::get_api_key_by_id(&state.pool, &id)
-        .await?
-        .ok_or(crate::shared::error::AppError::NotFound(
-            "API密钥未找到".to_string(),
-        ))?;
+    require_owner(&state, &id, &admin.0.id).await?;
 
     if let Some(name) = body.name.as_deref() {
         let name = name.trim();
@@ -161,11 +172,23 @@ pub async fn update_api_key(
 )]
 pub async fn revoke_api_key(
     State(state): State<Arc<AppState>>,
-    _admin: AdminUser,
+    admin: AdminUser,
     Path(id): Path<String>,
 ) -> AppResult<Json<ApiResponse<serde_json::Value>>> {
+    require_owner(&state, &id, &admin.0.id).await?;
     repository::delete_api_key(&state.pool, &id).await?;
     Ok(Json(ApiResponse::success(
         serde_json::json!({ "revoked": true }),
     )))
+}
+
+async fn require_owner(state: &AppState, id: &str, owner: &str) -> AppResult<()> {
+    let key = repository::get_api_key_by_id(&state.pool, id).await?;
+    if key.is_some_and(|key| key.user_id == owner) {
+        Ok(())
+    } else {
+        Err(crate::shared::error::AppError::NotFound(
+            "API密钥未找到".into(),
+        ))
+    }
 }

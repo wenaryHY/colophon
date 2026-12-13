@@ -1,9 +1,21 @@
 use sha2::{Digest, Sha256};
 
-// API Key 权限由创建时指定的 permissions 字段决定（"read_only" 或 "read_write"）。
+// API keys are capped by the current account role.
 // read_only → 映射为 Role::Member，仅能访问需要 AuthUser 的公开内容 API。
 // read_write → 映射为 Role::Admin，可访问 /api/v1/admin/* 管理操作。
 // 未指定时默认为 "read_only"。
+
+/// Accept explicit offsets and legacy UTC timestamps without an offset.
+#[must_use]
+pub fn parse_expiry(value: &str) -> Option<chrono::DateTime<chrono::Utc>> {
+    if let Ok(date) = chrono::DateTime::parse_from_rfc3339(value) {
+        return Some(date.to_utc());
+    }
+    ["%Y-%m-%dT%H:%M:%S%.f", "%Y-%m-%d %H:%M:%S%.f"]
+        .iter()
+        .find_map(|format| chrono::NaiveDateTime::parse_from_str(value, format).ok())
+        .map(|date| date.and_utc())
+}
 
 /// 生成新的 API Key
 /// 返回：(完整明文key仅展示一次, `key_prefix`, `key_hash`)
@@ -26,6 +38,19 @@ pub fn hash_api_key(plaintext: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn expiry_respects_offsets_and_legacy_utc() {
+        let utc = parse_expiry("2026-12-01T00:00:00Z").unwrap();
+        for value in [
+            "2026-12-01T08:00:00+08:00",
+            "2026-12-01T00:00:00",
+            "2026-12-01 00:00:00",
+        ] {
+            assert_eq!(parse_expiry(value), Some(utc));
+        }
+        assert!(parse_expiry("invalid").is_none());
+    }
 
     #[test]
     fn generated_key_starts_with_ink_prefix() {

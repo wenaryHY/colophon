@@ -2,12 +2,12 @@
 use std::sync::Arc;
 
 #[cfg(feature = "axum")]
+use crate::modules::api_key::service::{hash_api_key, parse_expiry};
+#[cfg(feature = "axum")]
 use axum::{
     extract::{FromRef, FromRequestParts, OptionalFromRequestParts},
     http::{HeaderMap, header, request::Parts},
 };
-#[cfg(feature = "axum")]
-use sha2::{Digest, Sha256};
 #[cfg(feature = "axum")]
 use std::convert::Infallible;
 
@@ -68,16 +68,30 @@ pub fn session_token_from_headers(headers: &HeaderMap) -> Option<String> {
         })
 }
 
+#[cfg(feature = "axum")]
+fn key_role(permission: &str, owner: &str, method: &axum::http::Method) -> Result<Role, AppError> {
+    use axum::http::Method;
+    match (permission, owner) {
+        ("read_only", "member" | "admin") if matches!(*method, Method::GET | Method::HEAD) => {
+            Ok(Role::Member)
+        }
+        ("read_only", _) => Err(AppError::Forbidden),
+        ("read_write", "admin") => Ok(Role::Admin),
+        _ => Err(AppError::Unauthorized),
+    }
+}
+
 /// 从 X-API-Key header 提取并 hash，查询 DB 验证
 /// API Key 权限由创建时指定的 permissions 字段决定：
-/// - `read_only` → `Role::Member（仅` GET 路由）
-/// - `read_write` → `Role::Admin（全权限，包括` /api/v1/admin/*）
+/// - `read_only` → `Role::Member`（仅 GET 和 HEAD）
+/// - `read_write` → `Role::Admin`（仅限当前管理员持有的密钥）
 #[cfg(feature = "axum")]
 async fn authenticate_via_api_key(
     api_key_plaintext: &str,
     app_state: &Arc<AppState>,
+    method: &axum::http::Method,
 ) -> Result<Option<AuthUser>, AppError> {
-    let key_hash = hex::encode(Sha256::digest(api_key_plaintext.as_bytes()));
+    let key_hash = hash_api_key(api_key_plaintext);
 
     let result = crate::modules::api_key::repository::find_api_key_with_user_by_hash(
         &app_state.pool,
@@ -87,13 +101,13 @@ async fn authenticate_via_api_key(
 
     match result {
         Ok(Some(row)) => {
-            // 检查是否过期
-            if let Some(ref expires_at) = row.api_key_expires_at {
-                let now = chrono::Utc::now().format("%Y-%m-%dT%H:%M:%S").to_string();
-                if expires_at < &now {
+            if let Some(raw) = row.api_key_expires_at.as_deref() {
+                let expiry = parse_expiry(raw).ok_or(AppError::Unauthorized)?;
+                if expiry <= chrono::Utc::now() {
                     return Ok(None);
                 }
             }
+            let role = key_role(&row.permissions, &row.role, method)?;
 
             // 更新 last_used_at（best-effort，失败不影响认证）
             let _ = crate::modules::api_key::repository::update_api_key_last_used_at(
@@ -110,11 +124,6 @@ async fn authenticate_via_api_key(
                 username = %row.username,
                 "authenticated via API key"
             );
-
-            // API Key 的 permissions 字段决定该 Key 的权限范围：
-            // - "read_only" → Role::Member（无法访问管理后台）
-            // - "read_write" → Role::Admin（可访问管理后台）
-            let role = row.permissions.parse::<Role>()?;
 
             Ok(Some(AuthUser {
                 id: row.user_id,
@@ -146,15 +155,15 @@ where
     async fn from_request_parts(parts: &mut Parts, state: &S) -> Result<Self, Self::Rejection> {
         let app_state = Arc::<AppState>::from_ref(state);
 
-        // ── 1. 尝试 X-API-Key header ──
-        if let Some(api_key) = parts
-            .headers
-            .get("X-API-Key")
-            .and_then(|v| v.to_str().ok())
-            .filter(|s| !s.is_empty())
-            && let Some(auth_user) = authenticate_via_api_key(api_key, &app_state).await?
-        {
-            return Ok(auth_user);
+        // An explicit key must authenticate on its own, even in a browser session.
+        if let Some(value) = parts.headers.get("X-API-Key") {
+            let key = value.to_str().map_err(|_| AppError::Unauthorized)?;
+            if key.trim().is_empty() || parts.headers.get_all("X-API-Key").iter().count() != 1 {
+                return Err(AppError::Unauthorized);
+            }
+            return authenticate_via_api_key(key, &app_state, &parts.method)
+                .await?
+                .ok_or(AppError::Unauthorized);
         }
 
         // ── 2. 尝试 Bearer Token ──
@@ -352,5 +361,31 @@ mod tests {
     fn session_token_from_headers_returns_none_without_cookie() {
         let headers = HeaderMap::new();
         assert!(session_token_from_headers(&headers).is_none());
+    }
+}
+
+#[cfg(all(test, feature = "axum"))]
+mod key_tests {
+    use super::*;
+    use axum::http::Method;
+
+    #[test]
+    fn permissions_are_bounded_by_method_and_current_owner() {
+        assert_eq!(
+            key_role("read_only", "admin", &Method::GET).unwrap(),
+            Role::Member
+        );
+        assert_eq!(
+            key_role("read_write", "admin", &Method::POST).unwrap(),
+            Role::Admin
+        );
+        assert!(key_role("read_write", "member", &Method::GET).is_err());
+        assert!(key_role("admin", "admin", &Method::GET).is_err());
+        for method in [Method::POST, Method::PUT, Method::PATCH, Method::DELETE] {
+            assert!(matches!(
+                key_role("read_only", "admin", &method),
+                Err(AppError::Forbidden)
+            ));
+        }
     }
 }

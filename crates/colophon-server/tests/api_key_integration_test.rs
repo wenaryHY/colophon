@@ -138,6 +138,23 @@ async fn test_api_key_lifecycle() {
     setup_admin(&client, base).await;
     let session_cookie = login_as_admin(&client, base).await;
 
+    for invalid in [
+        serde_json::json!({"name":"test","permissions":"unknown"}),
+        serde_json::json!({"name":"test","expires_at":"invalid"}),
+    ] {
+        let response = with_session(
+            &client,
+            reqwest::Method::POST,
+            &format!("{base}/api/v1/admin/api-keys"),
+            &session_cookie,
+        )
+        .json(&invalid)
+        .send()
+        .await
+        .unwrap();
+        assert_eq!(response.status(), reqwest::StatusCode::BAD_REQUEST);
+    }
+
     // ── 2. POST /api/v1/admin/api-keys 创建 API Key ──
     let create_resp = with_session(
         &client,
@@ -225,6 +242,15 @@ async fn test_api_key_lifecycle() {
         me_resp.status()
     );
 
+    let read_only = client
+        .patch(format!("{base}/api/v1/me/profile"))
+        .header("X-API-Key", full_key)
+        .json(&serde_json::json!({"bio":"read-only"}))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(read_only.status(), reqwest::StatusCode::FORBIDDEN);
+
     // ── 5. 用 API Key 访问管理 API → GET /api/v1/admin/api-keys → 断言 403 ──
     let admin_resp = client
         .get(format!("{}/api/v1/admin/api-keys", base))
@@ -293,6 +319,18 @@ async fn test_api_key_lifecycle() {
         Some(40100),
         "Unauthorized response should have code 40100"
     );
+
+    let response = with_session(
+        &client,
+        reqwest::Method::GET,
+        &format!("{base}/api/v1/me"),
+        &session_cookie,
+    )
+    .header("X-API-Key", full_key)
+    .send()
+    .await
+    .unwrap();
+    assert_eq!(response.status(), reqwest::StatusCode::UNAUTHORIZED);
 
     // 清理临时目录
     let _ = std::fs::remove_dir_all("target_tmp_test_api_key_uploads");
