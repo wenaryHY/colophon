@@ -88,6 +88,13 @@ async fn start_webp_conversion_worker(state: &Arc<AppState>) {
     state.webp_worker_handle.lock().await.replace(handle);
 }
 
+fn browser_origin(mut addr: SocketAddr) -> String {
+    if addr.ip().is_unspecified() {
+        addr.set_ip(std::net::Ipv4Addr::LOCALHOST.into());
+    }
+    format!("http://{addr}")
+}
+
 async fn run_http_server(state: Arc<AppState>, app: axum::Router) -> anyhow::Result<()> {
     if state.config.effective_tls().mode != config::TlsMode::Off {
         let acme_result = infra::acme::serve(state.clone(), app).await;
@@ -97,9 +104,10 @@ async fn run_http_server(state: Arc<AppState>, app: axum::Router) -> anyhow::Res
     }
 
     let addr = SocketAddr::new(state.config.server.host.parse()?, state.config.server.port);
-    tracing::info!("Colophon listening on http://{addr}");
-
     let listener = tokio::net::TcpListener::bind(addr).await?;
+    let bound = listener.local_addr()?;
+    let origin = browser_origin(bound);
+    tracing::info!(listen=%bound,"Colophon: {origin}  Admin: {origin}/admin");
     let (shutdown_tx, shutdown_rx) = tokio::sync::oneshot::channel::<()>();
 
     let serve_task = tokio::spawn(async move {
@@ -235,4 +243,20 @@ pub async fn serve() -> anyhow::Result<()> {
 
     let app = build_router(state.clone()).await;
     run_http_server(state, app).await
+}
+
+#[cfg(test)]
+mod startup_tests {
+    use super::browser_origin;
+    #[test]
+    fn browser_urls_only_substitute_wildcard_hosts() {
+        for (bind, origin) in [
+            ("0.0.0.0:2000", "http://127.0.0.1:2000"),
+            ("[::]:8123", "http://127.0.0.1:8123"),
+            ("[::1]:2000", "http://[::1]:2000"),
+            ("192.0.2.1:2000", "http://192.0.2.1:2000"),
+        ] {
+            assert_eq!(browser_origin(bind.parse().unwrap()), origin);
+        }
+    }
 }
