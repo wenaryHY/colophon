@@ -3,24 +3,31 @@
 [![English](https://img.shields.io/badge/lang-English-blue)](README.md)
 [![中文](https://img.shields.io/badge/lang-中文-ff6b35)](README.zh-CN.md)
 
-Colophon 是自托管 CMS，可运行带主题的博客，也可为 Headless 站点提供内容。一个可执行文件同时提供前台、管理后台和 REST API，并使用 SQLite WAL。运行服务无需 Node.js、独立数据库或反向代理。
+Colophon 是一个基于 Rust 和 SQLite 开发的开源博客与 Headless CMS。它将前台主题、管理后台、REST API、终端工具和 MCP 服务打包在同一个可执行文件里，不需要额外安装 Node.js、独立数据库或反向代理就能直接运行。
 
-Linux x86_64 默认构建的可执行文件**约 50 MB**，下载压缩包**约 20 MB**。最小部署下实测空闲常驻内存（RSS）**约 25 MB**。[查看测量方法](#性能与路线图)
+<!-- 在这里放入管理后台或前台主题的截图 / 演示动图 -->
 
-Linux x86_64 和 ARM64 发布构建使用静态 musl 与 rustls。打包时检查 ELF 解释器、动态依赖和 glibc 版本符号，并在 Debian 12、Ubuntu 22.04 和 Rocky Linux 9 容器中验证启动。
+Linux x86_64 默认构建的可执行文件大约 50 MB，压缩后的发行包大约 20 MB，最小部署下的实测空载内存约 25 MB（详见[性能与路线图](#性能与路线图)）。Linux 的 x86_64 与 ARM64 发行包均采用 musl 静态编译和 rustls，不依赖宿主机的 GLIBC 版本和 OpenSSL 动态库，已在 Debian 12、Ubuntu 22.04 和 Rocky Linux 9 精简容器里验证启动。
 
 ## 快速开始
 
-从 [GitHub Releases](https://github.com/wenaryHY/colophon/releases) 下载平台压缩包。把可执行文件解压到空目录，在该目录启动，然后打开 `http://127.0.0.1:2000/admin` 完成首装。默认配置、后台构建产物和默认主题均内嵌，首次启动会创建数据库和工作目录。
+前往 [GitHub Releases](https://github.com/wenaryHY/colophon/releases) 下载对应系统的压缩包（附 `.sha256` 校验文件），解压到空目录后运行即可。以 Linux x86_64 为例：
 
-- [单二进制博客](examples/single-binary-blog/README.md)
-- [Headless CMS 与 Astro](examples/headless-astro/README.md)
+```sh
+wget https://github.com/wenaryHY/colophon/releases/download/v1.0.0/colophon-v1.0.0-linux-x86_64.tar.gz
+tar -xzf colophon-v1.0.0-linux-x86_64.tar.gz
+./colophon
+```
+
+服务启动后，在浏览器打开 `http://127.0.0.1:2000/admin` 完成初始化（Windows 用户解压 zip 后直接运行 `colophon.exe`）。默认配置、后台界面和默认主题都已经内嵌在程序中，首次启动时会自动在当前目录创建数据库和工作目录。
+
+更多部署示例可以参考 [单二进制博客](examples/single-binary-blog/README.md) 和 [搭配 Astro 的 Headless 用法](examples/headless-astro/README.md)。
 
 ### 从源码构建
 
-Rust 工作区成员位于 `crates/` 和 `src-tauri/`。根目录下的 `src/admin/ui/` 存放管理后台前端源码。`.colophon.lock` 用于 Schema CLI 变更跟踪，`uploads/` 仅跟踪占位文件。[架构图](docs/assets/) · [终端写作与 MCP 指南](docs/remote.md) · [CLI 与 MCP 设计草案](docs/terminal-headless-design.md)
+Rust 工作区位于 `crates/` 和 `src-tauri/`，管理后台前端代码在 `src/admin/ui/`。根目录的 `.colophon.lock` 用于 Schema CLI 变更跟踪，`uploads/` 目录只保留占位文件。相关设计文档见 [架构图](docs/assets/)、[终端写作与 MCP 指南](docs/remote.md) 以及 [CLI 与 MCP 设计文档](docs/terminal-headless-design.md)。
 
-需要 Rust 1.94 及以上版本和 Node.js 22.12 及以上版本。仓库的 Linux x86-64 Cargo 配置使用 `mold` 链接器。
+构建需要 Rust 1.94 及以上版本和 Node.js 22.12 及以上版本（仓库在 Linux x86_64 下的 Cargo 配置默认使用 `mold` 链接器）：
 
 ```sh
 npm ci --prefix src/admin/ui
@@ -28,160 +35,144 @@ npm run build --prefix src/admin/ui
 SQLX_OFFLINE=true cargo build --locked --release -p colophon-server --bin colophon
 ```
 
-可执行文件位于 `target/release/`。开发时可运行 `npm run dev:watch`，全量本机验收使用 `npm run verify`。
+编译产物位于 `target/release/`。日常开发可以运行 `npm run dev:watch`，本地完整验收使用 `npm run verify`。
 
 ### HTTPS 与存储
 
-在 `config/local.toml` 中设置 `[tls]`。`off` 使用 HTTP。`acme` 使用 HTTP-01 或 TLS-ALPN-01 签发和续期证书。`manual` 从 `cert_path` 和 `key_path` 加载 PEM 文件。生产环境请为 `COLOPHON__AUTH__SECRET` 设置独立随机密钥。[ACME 示例配置](examples/single-binary-blog/config.toml)
+HTTPS 可以在 `config/local.toml` 的 `[tls]` 段中配置：设为 `off` 使用普通 HTTP，设为 `acme` 通过 HTTP-01 或 TLS-ALPN-01 自动签发和续期证书，设为 `manual` 则从 `cert_path` 和 `key_path` 加载已有 PEM 文件（参考 [ACME 示例配置](examples/single-binary-blog/config.toml)）。生产环境部署前，请为 `COLOPHON__AUTH__SECRET` 设置独立的随机密钥。
 
-媒体默认使用 `SqliteBlobStorage`（`[storage].driver = "sqlite"`）。`local` 使用上传目录。`s3` 需要兼容 S3 的服务以及启用 `--features s3` 构建的二进制。
+媒体文件默认保存在 SQLite 中（`[storage].driver = "sqlite"`）。如需存放在本地磁盘，可将驱动改为 `local`；如需使用对象存储，请在编译时启用 `--features s3` 并配置兼容 S3 的服务。切换存储驱动前可以先用命令行做一次预演：
 
 ```sh
 colophon migrate-media --from local --to sqlite --dry-run
 ```
 
-去掉 `--dry-run` 执行复制，再将存储驱动配置为目标驱动。运行期间使用后台备份功能。直接复制数据库文件前请先正常停止 Colophon。仅复制数据库时，本地或 S3 媒体、磁盘覆盖和自定义 HTML 页面需另行保存。
+确认无误后去掉 `--dry-run` 执行迁移，再修改配置中的存储驱动。服务运行期间请使用管理后台的备份功能；如果要直接复制数据库文件，请先正常停止服务，并且留意本地或 S3 媒体、磁盘覆盖文件和自定义 HTML 页面需要另行备份。
 
 ## 架构
 
-```
-                  ┌──────────────────────────────────┐
-                  │      Axum Router（端口 2000）      │
-                  └──────────────┬───────────────────┘
-         ┌───────────────────────┼──────────────────────┐
-         │                       │                      │
-    /api/v1/*               /admin/*               /*（公开）
-         │                       │                      │
-   JWT / API Key          SPA 处理器            主题渲染器
-    认证层              （React，内嵌）        （MiniJinja + DB）
-         │                       │                      │
-   处理器 -- SQLite            --           过滤钩子（预渲染）
-         │                                          │
-   过滤钩子（预保存）                          渲染 HTML
-         │                                          │
-   DB 提交                                     响应
-         │
-   操作钩子（即发即弃）
-         │
-   Webhook / 插件 / 邮件
+```mermaid
+flowchart TD
+    Router["Axum Router (端口 2000)"]
+    Router --> API["/api/v1/*"]
+    Router --> Admin["/admin/*"]
+    Router --> Public["/* (公开页面)"]
+
+    API --> Auth["JWT / API Key 认证层"]
+    Auth --> Handler["业务处理器与 SQLite"]
+    Handler --> PreSave["过滤钩子 (保存前)"]
+    PreSave --> Commit["数据库提交"]
+    Commit --> Action["异步钩子 (非阻塞)"]
+    Action --> Downstream["Webhook / 插件 / 邮件"]
+
+    Admin --> SPA["SPA 处理器 (内嵌 React)"]
+
+    Public --> Theme["主题渲染器 (MiniJinja + DB)"]
+    Theme --> PreRender["过滤钩子 (渲染前)"]
+    PreRender --> HTML["渲染 HTML 并返回响应"]
 ```
 
-- **后端：** Rust + Axum 0.8 + SQLite WAL 模式（通过 `sqlx`）
-- **前端：** React 19 + TypeScript + Vite 8，构建时编译并内嵌
-- **认证：** Argon2id 密码哈希，JWT 含刷新令牌，Session Cookie，API Key
-- **模板：** MiniJinja 引擎；主题为包含 `theme.toml` 清单和可视化配置面板的 ZIP 归档
-- **搜索：** SQLite FTS5 虚拟表，内容变更时增量重建
-- **桌面端：** Tauri 2（可选），在桌面进程内运行服务端
+- 后端使用 Rust、Axum 0.8 和 SQLite WAL 模式（通过 `sqlx` 访问）
+- 管理后台使用 React 19、TypeScript 和 Vite 8，在构建阶段编译并内嵌进二进制文件
+- 认证支持 Argon2id 密码哈希、带刷新令牌的 JWT、Session Cookie 和细粒度权限 API Key
+- 模板引擎为 MiniJinja，主题以包含 `theme.toml` 清单和可视化配置项的 ZIP 包形式安装
+- 全文搜索基于 SQLite FTS5 虚拟表，内容更新时增量重建索引
+- 桌面端可选基于 Tauri 2 打包，在进程内直接运行服务端
 
 ## 功能特性
 
 ### 内容
 
-| 功能 | 描述 |
+| 功能 | 说明 |
 |---|---|
-| 双内容类型 | 文章和页面，各自独立的 URL 命名空间 |
-| 双模式编辑器 | Tiptap 可视化编辑与 CodeMirror Markdown 源码。含卡片的文章使用可视化编辑 |
-| 区块编排 | 首页和已保存页面支持排序及 iframe 预览，文章支持提示框、图集、双栏、按钮与文章卡片 |
-| 层级分类 | 嵌套分类树，支持多标签关联 |
-| 全文搜索 | SQLite FTS5，内容变更时增量索引 |
-| SEO 工具集 | 自动生成 sitemap、robots.txt、OpenGraph 和 JSON-LD 元数据 |
-| 统一回收站 | 文章、分类、标签、评论共用回收站，定时清理 |
+| 文章与页面 | 分为文章和独立页面两种内容类型，拥有各自独立的 URL 路径 |
+| 双模式编辑器 | 支持 Tiptap 可视化编辑和 CodeMirror Markdown 源码编辑（包含卡片区块的文章使用可视化编辑） |
+| 区块编排 | 首页和已保存页面支持区块排序与 iframe 实时预览，文章内支持提示框、图集、双栏、按钮和文章卡片 |
+| 分类与标签 | 支持嵌套分类树和多标签关联 |
+| 全文搜索 | 基于 SQLite FTS5，内容变更时自动增量索引 |
+| SEO 支持 | 自动生成 sitemap、robots.txt、OpenGraph 和 JSON-LD 元数据 |
+| 统一回收站 | 文章、分类、标签和评论共用回收站，支持恢复与定时清理 |
 
 ### 媒体
 
-| 功能 | 描述 |
+| 功能 | 说明 |
 |---|---|
-| 媒体库 | 支持分类管理和 SQLite BLOB、本地目录或 S3 兼容存储 |
-| 默认上传格式 | PNG、JPEG（含 JPG）、WebP、GIF、MP4、WebM、MP3、WAV、OGG |
-| 按需开启 | 在**站点设置 → 媒体**中勾选 SVG、M4A、PDF、ZIP、TXT、MD。SVG 在入库前清洗，文档与压缩包按附件下载。 |
-| 允许全部文件类型 | 默认关闭，开启需要二次确认。SVG 仍会清洗，脚本、HTML、XML 和未知类型强制以沙箱附件下载。请自行核验文件安全性后再打开。 |
-| 封面图片 | 每篇文章可设封面，自动生成缩略图 |
+| 媒体库 | 支持分类管理，底层可选 SQLite BLOB、本地目录或 S3 兼容存储 |
+| 默认允许格式 | PNG、JPEG（含 JPG）、WebP、GIF、MP4、WebM、MP3、WAV、OGG；图片上传后自动转码 WebP，视频支持分段拖动播放 |
+| 按需开启格式 | 可在**站点设置 → 媒体**中开启 SVG、M4A、PDF、ZIP、TXT、MD；SVG 入库前会按安全白名单清洗，文档与压缩包强制按附件下载 |
+| 允许全部文件类型 | 默认关闭，开启前需要二次确认；开启后 SVG 依然会清洗，脚本、HTML、XML 和未知类型一律以沙箱附件方式下载，请确认文件安全后再打开 |
+| 封面图片 | 每篇文章可单独设置封面并自动生成缩略图 |
 
-### 发布
+### 终端 CLI 与 MCP
 
-| 功能 | 描述 |
+| 功能 | 说明 |
 |---|---|
-| 评论系统 | 审核队列，WebSocket 实时推送 |
-| Webhook 回调 | 文章生命周期事件触发 HTTP POST，含重试和超时机制 |
-| 文章生命周期追踪 | 发布、更新、回收等操作的操作历史记录 |
+| Markdown / Obsidian 推送 | 通过 `colophon post` 和 `colophon media` 直接把本地 Markdown 笔记及关联图片推送到远端站点 |
+| 内置 stdio MCP 服务 | 运行 `colophon mcp` 即可作为标准 MCP 服务接入 Claude、Cursor 等 AI 客户端 |
+| 细粒度 API Key | 后台支持按需勾选 10 项权限签发 `col_` 前缀密钥（如仅开放草稿读写和媒体上传，不交出发布与删除权限） |
+| 静态导出 | 通过 `colophon export` 将文章和媒体导出为静态 JSON，便于对接静态站点生成器 |
 
-### 安全
+### 发布与安全
 
-| 功能 | 描述 |
+| 功能 | 说明 |
 |---|---|
-| 密码哈希 | Argon2id，每密码随机盐值 |
-| 会话管理 | HTTP-only Cookie，7 天过期，服务端可撤销 |
-| 暴力破解防护 | 通过 `governor` 实现登录速率限制 |
-| 内容净化 | 用户提交的 HTML 通过 `ammonia` 清洗 |
-| 垃圾评论防护 | 内置蜜罐字段 + 可选 Cloudflare Turnstile |
+| 评论与通知 | 内置评论审核队列，支持 WebSocket 实时推送 |
+| 生命周期记录 | 记录文章的发布、更新和删除操作历史，并可通过 Webhook 推送到外部服务 |
+| 账户与会话安全 | Argon2id 密码哈希（每密码独立盐值）、7 天有效期的 HTTP-only Cookie（支持服务端撤销）以及基于 `governor` 的登录限流 |
+| 内容与反垃圾防护 | 用户提交的 HTML 经 `ammonia` 清洗，评论表单内置蜜罐字段，并可选接入 Cloudflare Turnstile |
+| 运维与备份 | 单文件部署、一键部署脚本、支持 cron 定时调度的本地快照备份与还原，以及带旧版兼容过渡的 `/api/v1/` 接口 |
 
-### DevOps
+### 管理后台
 
-| 功能 | 描述 |
+| 功能 | 说明 |
 |---|---|
-| 单二进制部署 | 复制可执行文件即可启动 |
-| 一键部署脚本 | 构建、上传、备份 DB、重启服务、健康检查 |
-| 备份与恢复 | 本地快照，一键还原，cron 定时调度 |
-| API 版本化 | `/api/v1/` 稳定路由，旧版兼容过渡 |
+| 响应式界面 | 三断点侧边栏布局，移动端自动切换为卡片式列表 |
+| 实时预览 | 支持内联、弹窗和新标签页三种草稿预览模式，预览链接绑定修订版本并附带 `no-store` 与 `noindex` 响应头 |
+| 主题配置 | 根据主题清单自动生成颜色、布局和文案的可视化配置面板 |
+| 多语言界面 | 管理后台支持中英文切换 |
 
-### 管理后台 UX
+## 扩展机制
 
-| 功能 | 描述 |
-|---|---|
-| 现代技术栈 | React 19 + TypeScript + Vite 8，构建时内嵌 |
-| 响应式设计 | 三断点侧边栏，移动端卡片化表格布局 |
-| 实时预览 | FAB 浮动按钮触发，支持 inline / modal / 新标签页三种预览模式 |
-| 主题配置 | 每款主题的可视化配置面板（颜色、布局、文本选项） |
-| i18n | 管理后台支持多语言 |
+除了直接调用 REST API，Colophon 提供 Webhook 和 WebAssembly 插件两种扩展方式。
 
-## 扩展
+### Webhook
 
-Colophon 提供两条扩展路径，针对不同技术投入水平设计。
-
-### Webhook（零代码）
-
-```
- ┌──────────┐   post.after_publish    ┌──────────────┐
- │ Colophon │ ──────────────────────► │  你的服务     │
- └──────────┘   HTTP POST + JSON      └──────────────┘
-                                         （重建、通知、
-                                          索引、归档……）
+```mermaid
+flowchart LR
+    Colophon["Colophon"] -->|"post.after_publish (HTTP POST + JSON)"| Target["外部服务 (触发重建 / 通知 / 索引 / 归档)"]
 ```
 
-在管理后台配置 Webhook URL。Colophon 在每次文章生命周期事件时发送带 JSON 载荷的 HTTP POST。内置重试逻辑、并发控制和投递日志。参见 [Webhook 指南](docs/webhook-guide.md)。
+在管理后台填写接收地址后，文章发布、更新等生命周期事件会自动向目标地址发送 JSON 格式的 HTTP POST 请求，内置重试、并发控制和投递日志。详细说明见 [Webhook 指南](docs/webhook-guide.md)。
 
-### 插件（WebAssembly，动态沙箱）
+### WebAssembly 插件
 
-```
- ┌──────────┐
- │ Colophon │
- │          │    Extism SDK
- │ ┌──────┐ │   ┌─────────────┐
- │ │ 核心 │◄┼───┤ 插件.wasm   │   hooks()           -- 生命周期过滤/操作钩子
- │ └──────┘ │   │ （沙箱隔离） │   settings()        -- 自定义运行时配置
- │          │   └─────────────┘
- │ 管理后台 │
- └──────────┘
+```mermaid
+flowchart LR
+    AdminUI["管理后台"] --> Core["Colophon 核心"]
+    Core <-->|"Extism SDK"| Plugin["Plugin.wasm (沙箱隔离)"]
+    Plugin --> Hooks["hooks(): 过滤或异步钩子"]
+    Plugin --> Settings["settings(): 自定义运行配置"]
 ```
 
-插件是预编译的 WebAssembly (`.wasm`) 模块，从 `plugins/` 目录中自动发现。它们通过 **Extism** 引擎在安全的 WebAssembly 沙箱内动态运行，无需重新编译 Rust 二进制文件。
+将预编译好的 `.wasm` 插件放入 `plugins/` 目录，Colophon 会自动发现并通过 Extism 在独立沙箱里加载运行，不需要重新编译主程序。插件在沙箱内受到以下限制：
 
-每个插件都受到严格的隔离保护：
-- **零网络/文件系统访问** —— 默认禁用网络和文件系统访问。
-- **资源限制** —— 限制最大内存占用（最大 10 MB）和执行超时（最大 5 秒）。
-- **Hook 机制** —— 可以注册过滤钩子（Filter hooks，同步执行并修改数据）和操作钩子（Action hooks，即发即弃，非阻塞），在运行时动态扩展系统逻辑。
+- 默认禁止访问网络和宿主机文件系统
+- 单次执行限制最大内存 10 MB，超时上限 5 秒
+- 支持注册同步的过滤钩子（修改数据）和异步的操作钩子（不阻塞主流程）
 
-可在管理后台中即时启用或禁用插件。参见 [插件指南](docs/plugin-guide.md)。
+插件可以直接在管理后台随时启用或禁用，开发文档见 [插件指南](docs/plugin-guide.md)。
 
 ## 性能与路线图
 
-在 Linux 最小化部署下，服务进程的空闲常驻内存（RSS）**不超过 64 MB** 即通过验收（1 MB = 1,000,000 字节）。将空闲 RSS 降至 20 MB 以下仍是长期优化目标。实测值受平台、配置和启用功能影响。[基准数据和方法](crates/colophon-server/benches/BASELINE.md)
+在 Linux 最小部署环境下，服务进程的空载常驻内存（RSS）不超过 64 MB 即视为通过验收（按 1 MB = 1,000,000 字节计算），将空载内存进一步压低到 20 MB 以内仍是长期优化方向。实际占用会随系统环境、配置和启用的功能有所不同，测试方法见 [基准数据与测量说明](crates/colophon-server/benches/BASELINE.md)。
 
-[fc7f574 的 Linux x86_64 构建](https://github.com/wenaryHY/colophon/actions/runs/49128681726) 实测可执行文件为 **50.47 MB**，`.tar.gz` 压缩包为 **20.36 MB**。在 WSL2 Debian 上以生产模式运行，未加载插件，60 次空闲 RSS 采样范围为 **23.51～27.20 MB**。测试覆盖首次启动、发文、重启、访问首页和文章四种场景。每个场景静置 15 秒后，每隔 2 秒采样一次，共 15 次。
+在无插件的生产模式实测中，Linux x86_64 可执行文件约 50.5 MB，`.tar.gz` 压缩包约 20.4 MB；在 Debian 12 精简环境和 WSL2 Debian 上连续采样（覆盖首次启动、发文、重启以及访问首页和文章），空载 RSS 稳定在 23.5～27.2 MB 之间。如果加载了示例 Wasm 插件，冷缓存发文后的空载 RSS 曾达到 70.9 MB，重启并浏览页面后回落至 33.7 MB（以上数值均不包含请求处理期间的瞬时峰值）。
 
-[早期版本 d2e3ab5 的插件测试](https://github.com/wenaryHY/colophon/actions/runs/49031044925) 启用了示例 Wasm 插件并使用 18 个逻辑 CPU，冷缓存发文后空闲 RSS 为 70.93 MB，重启并浏览页面后为 33.72 MB。以上数据不含工作负载瞬时峰值。
+后续版本计划推进以下工作：
 
-后续计划包括复用 Wasm 实例、支持多语言文章与页面，以及完善桌面打包。
+- 大视频的流式 Range 读取，降低并发播放时的内存峰值
+- 中文标题转拼音 Slug 的词边界截断
+- Wasm 插件实例复用、多语言文章与页面支持，以及更完善的桌面端打包
 
 ## 静态导出
 
@@ -189,25 +180,26 @@ Colophon 提供两条扩展路径，针对不同技术投入水平设计。
 colophon export --output ./static-data
 ```
 
-可在静态站点生成器中读取导出的 `posts.json` 与媒体文件，也可参考 [Astro REST 示例](examples/headless-astro/README.md)，在构建时通过 API 获取文章。
+导出目录包含 `posts.json` 和媒体文件，可直接提供给静态站点生成器使用；也可以参考 [Astro REST 示例](examples/headless-astro/README.md)，在构建阶段直接通过 API 拉取文章。
 
 ## 社区
 
-- **Issues**: [github.com/wenaryHY/colophon/issues](https://github.com/wenaryHY/colophon/issues)
-- **参与贡献**: [CONTRIBUTING.zh-CN.md](CONTRIBUTING.zh-CN.md)
-- **Discussions**: [github.com/wenaryHY/colophon/discussions](https://github.com/wenaryHY/colophon/discussions)
+- 问题反馈：[GitHub Issues](https://github.com/wenaryHY/colophon/issues)
+- 参与贡献：[贡献指南](CONTRIBUTING.zh-CN.md)
+- 交流讨论：[GitHub Discussions](https://github.com/wenaryHY/colophon/discussions)
+- 安全漏洞报告：请勿在公开 Issue 中披露，详见 [SECURITY.md](SECURITY.md)
 
-欢迎提交 Pull Request。环境搭建说明和完整工作流见 [贡献指南](CONTRIBUTING.zh-CN.md)。
+欢迎提交 Pull Request，本地环境搭建和完整开发流程请查阅 [贡献指南](CONTRIBUTING.zh-CN.md)。
 
 <details>
-<summary>从旧版升级</summary>
+<summary>从旧版升级说明</summary>
 
-**v1.0.0** 仅接受以 `col_` 开头的 API 密钥。升级后请在后台重新签发密钥，并更新 CLI、MCP 和 CI 使用的环境变量。
+从 **v1.0.0** 起，系统只接受以 `col_` 开头的 API 密钥。如果你沿用旧版测试数据库，升级后请在管理后台重新签发密钥，并同步更新 CLI、MCP 客户端和 CI 中的环境变量。
 
 </details>
 
 ## 许可证
 
-**AGPLv3**（从 v1.0.0 起）。见 [LICENSE](LICENSE)。
+从 v1.0.0 起采用 **AGPLv3** 许可证，完整条款见 [LICENSE](LICENSE)。
 
-你可以根据 AGPLv3 条款免费自托管 Colophon。如果你希望将 Colophon 作为商业 SaaS 提供而不公开你的修改，请联系作者讨论替代许可。
+你可以在 AGPLv3 条款下免费自托管 Colophon。如果计划将其作为商业 SaaS 提供且不公开修改后的源码，请联系作者协商其他授权方式。

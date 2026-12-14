@@ -2,218 +2,189 @@
 
 **[English](CONTRIBUTING.md)** | **[中文](CONTRIBUTING.zh-CN.md)**
 
-Thank you for your interest in Colophon! We welcome all forms of contributions.
-感谢你对 Colophon 的关注！我们欢迎各种形式的贡献。
-
----
+Thank you for your interest in Colophon. All forms of contribution are welcome.
 
 ## Good First Issues
 
-Look for issues labeled `good first issue` in the [issue tracker](https://github.com/wenaryHY/colophon/issues).
+Browse issues labeled `good first issue` in the [issue tracker](https://github.com/wenaryHY/colophon/issues). Good places to start include:
 
-Good places to start:
-- Fix a typo or improve an error message
-- Add a missing i18n translation
-- Write a test for an untested function
-- Improve a doc comment
+- Fixing a typo or improving an error message
+- Adding missing English or Chinese i18n translations
+- Writing unit tests for uncovered functions
+- Improving documentation and code comments
 
-Not sure if a change is appropriate? Open an issue first to discuss.
+If you are unsure whether a change fits the project, open an issue to discuss it first.
 
----
-
-## Before You Start
+## Prerequisites
 
 - Rust 1.94+
 - Node.js 22.12+
 - SQLite 3
 
+Clone the repository and install dependencies:
+
 ```bash
 git clone https://github.com/wenaryHY/colophon.git
 cd colophon
-cd src/admin/ui && npm ci && cd -
+npm install
+npm ci --prefix src/admin/ui
 ```
-
----
 
 ## Development Workflow
 
+Run both the backend server and the frontend Vite dev server together from the repository root:
+
 ```bash
-# Start backend
-cargo run
-
-# Start admin panel (separate terminal)
-cd src/admin/ui && npm run dev
-
-# Or combined
 npm run dev
 ```
 
-**Production build:**
+Or run them separately in two terminals:
+
+```bash
+# Backend
+cargo run -p colophon-server --bin colophon
+
+# Admin UI
+npm run dev --prefix src/admin/ui
+```
+
+Production build:
 
 ```bash
 npm run build --prefix src/admin/ui
 SQLX_OFFLINE=true cargo build --locked --release -p colophon-server --bin colophon
 ```
 
-The admin UI is embedded during `cargo build`, so run `npm run build --prefix src/admin/ui` **before your first build and after any change to the admin UI code**.
+The admin UI assets are embedded during `cargo build`, so run `npm run build --prefix src/admin/ui` before your first build and after any change to the admin UI code.
 
-**Testing:**
+Tests and linting:
 
 ```bash
-# Backend
+# Backend tests
 cargo test --workspace
 
-# Frontend type check + build
-cd src/admin/ui && npm run build
+# Frontend tests and build check
+npm test --prefix src/admin/ui
+npm run build --prefix src/admin/ui
+
+# Rust and frontend lint
+cargo clippy --workspace -- -D warnings
+npm run lint --prefix src/admin/ui
+
+# Full local verification suite
+npm run verify
 ```
-
-**Lint:**
-
-```bash
-# Rust
-cargo clippy -- -D warnings
-
-# Frontend
-cd src/admin/ui && npm run lint
-```
-
----
 
 ## Coding Principles
 
 ### Function Length
 
-Every function must not exceed 40 lines (excluding comments and blank lines). Short functions are easier to test, debug, and understand. Split longer functions into smaller ones.
+Keep every function within 40 lines (excluding comments and blank lines). Shorter functions are easier to test, debug and review; split larger functions into smaller units with clear responsibilities.
 
 ### Naming
 
-Priority: **Correctness > Precision > Consistency.** Names must accurately describe purpose, return value, and side effects. Long names are acceptable; brevity must not compromise correctness. Good: `validateThemeSlugIsInstalledAndSafeForPreviewRendering`. Bad: `data`, `item`, `result`.
+Priority: **Correctness > Precision > Consistency.** Names should clearly describe purpose, return value and side effects. Prefer a longer accurate name over a vague short one.
+
+- Prefer: `validateThemeSlugIsInstalledAndSafeForPreviewRendering`
+- Avoid: `data`, `item`, `result`
 
 ### No Magic Numbers
 
-All numeric constants must be named. `if attempts > 5` is unacceptable; use `const MAX_LOGIN_ATTEMPTS: i32 = 5;`.
+Name all numeric constants explicitly. Instead of `if attempts > 5`, declare `const MAX_LOGIN_ATTEMPTS: i32 = 5;`.
 
 ### Internationalization
 
-All user-facing text must support both English and Chinese via the i18n system. Never hardcode user-visible strings.
+All user-facing text must support both English and Chinese through the i18n system. Never hardcode visible UI strings.
 
 ### Backend Input Validation
 
-The backend must independently validate, sanitize, and authorize all incoming data. Frontend validation is UX only, not a security boundary. Every endpoint checks authentication, input constraints, and resource ownership.
-
----
+The backend must independently validate, sanitize and authorize all incoming data. Frontend validation improves UX only and is not a security boundary. Every endpoint must check authentication, input constraints and resource ownership.
 
 ## Rust Guidelines
 
-- **Zero-cost abstraction**: Use traits + generics for swappable components (databases, storage, protocols). Prefer compile-time polymorphism; avoid `Box<dyn Trait>` unless necessary.
-- **No `unsafe`**: Colophon serves untrusted clients. If you believe `unsafe` is needed, explain in your PR.
-- **Clippy clean**: `cargo clippy -- -D warnings` must pass before submitting.
-
----
+- Prefer traits and generics (compile-time polymorphism) for swappable components such as databases, storage or protocols; avoid `Box<dyn Trait>` unless necessary.
+- Avoid `unsafe`. Colophon serves untrusted external requests; if `unsafe` is genuinely required, document the reason and safety invariants in your PR.
+- `cargo clippy --workspace -- -D warnings` must pass with zero warnings before submission.
 
 ## Frontend Guidelines
 
-- **No `any`**: Use `unknown` with type narrowing.
-- **Responsive design**: Admin panel must work at 320px viewport width. Use relative units, test at 320px / 768px / 1280px breakpoints. Don't rely on hover for critical touch interactions.
+- Avoid `any`; use `unknown` with proper type narrowing.
+- The admin panel must work cleanly at a 320px viewport width. Use relative units, verify layouts at 320px, 768px and 1280px, and do not rely on hover states for essential touch interactions.
 
----
-
-## Testing
+## Testing Requirements
 
 - New features must include tests covering the main path and at least one edge case.
-- Bug fixes must include a regression test that reproduces the bug (red-green-refactor).
-- Backend: `cargo test --workspace`. Frontend: `cd src/admin/ui && npm test`.
+- Bug fixes must include a regression test that reproduces the original issue.
 
----
+## Commit Messages and Branch Naming
 
-## Commit Messages
+English or Chinese commit messages are welcome. Keep them neutral without AI tool names, and keep the subject line within 72 characters:
 
-English or Chinese accepted. Keep neutral — no AI tool names. Subject line within 72 characters.
-
-```
+```text
 <type>: <brief description>
 ```
 
 Examples: `feat: add slug collision detection`, `fix: 修复 IME 输入时光标位置问题`.
 
----
-
-## Branch Naming
-
-Format: `type/description` (lowercase kebab-case).
+Use lowercase kebab-case `type/description` for branch names:
 
 | Type | Purpose |
-|------|---------|
+|---|---|
 | `feat` | New features |
 | `fix` | Bug fixes |
 | `refactor` | Code refactoring |
 | `docs` | Documentation only |
-| `chore` | Build, CI, tools |
-| `test` | Add or update tests |
+| `chore` | Build, CI or tooling |
+| `test` | Adding or updating tests |
 
 Examples: `feat/slug-editor`, `fix/ime-cursor`, `refactor/auth-middleware`.
 
----
+## AI Assistance Policy
 
-## AI Policy
+You may use AI tools, provided you understand every line you submit. When AI assistance is used:
 
-You may use AI tools, but you must understand every line you submit.
-
-**If AI was used:**
-1. Disclose in your PR description which parts and how.
-2. Be ready to explain any part of your code when asked.
-3. Remove all AI-generated comments, fictional references, or tool-specific markers before submission.
-4. Review carefully — AI-generated code often has subtle bugs in error handling and edge cases.
-
----
+1. Disclose in your PR description which parts used AI tools and how.
+2. Be ready to explain any part of the submitted code during review.
+3. Remove AI-generated boilerplate comments, fictional references or tool-specific markers before submitting.
+4. Review error handling and edge cases carefully before opening the PR.
 
 ## Pull Request Checklist
 
-**Code Quality**
-- [ ] All functions ≤ 40 lines
-- [ ] No magic numbers, constants are named
-- [ ] Backend validates all inputs
-- [ ] User-visible text is internationalized (English & Chinese)
+Code quality:
+- [ ] All functions are 40 lines or fewer
+- [ ] No magic numbers; constants are explicitly named
+- [ ] Backend independently validates all incoming inputs
+- [ ] All user-visible text supports both English and Chinese via i18n
 
-**Technical Standards**
-- [ ] Rust: no `unsafe` (unless justified); `cargo clippy -- -D warnings` passes
+Technical standards:
+- [ ] Rust: no unjustified `unsafe`, and `cargo clippy --workspace -- -D warnings` passes
 - [ ] TypeScript: no `any` types
-- [ ] UI works at 320px width (if applicable)
+- [ ] Admin UI works cleanly at 320px width (when applicable)
 
-**Testing**
-- [ ] Relevant tests added; `cargo test --workspace` passes
-- [ ] `cd src/admin/ui && npm run build` succeeds
-- [ ] No committed keys, tokens, or AI tool traces
+Testing and hygiene:
+- [ ] Relevant tests added and `cargo test --workspace` passes
+- [ ] `npm run build --prefix src/admin/ui` succeeds
+- [ ] No keys, tokens or AI tool markers committed
 
----
+## Common Revision Requests
 
-## What Gets Rejected
+| Issue | How to resolve |
+|---|---|
+| Missing i18n | Add English and Chinese entries via `t()` and the i18n system |
+| Backend trusts frontend input | Add independent validation and authorization on the server |
+| Function too long | Split into smaller focused functions |
+| Unclear naming | Use descriptive full names |
+| Unnecessary dependencies | Prefer the standard library or existing dependencies |
+| Broken mobile layout | Fix responsive layout and verify at 320px width |
 
-| Issue | How to fix |
-|-------|------------|
-| **Missing i18n** | Use `t()` function and the i18n system |
-| **Backend trusts frontend** | Add independent input validation on the backend |
-| **Function too long** | Split into smaller functions |
-| **Unclear naming** | Use full names that describe purpose |
-| **Unnecessary dependencies** | Use standard library or existing dependencies |
-| **Mobile layout broken** | Use responsive layout, test at 320px |
+These are not hard rejections—we will help you work through revisions during review.
 
-These are not hard rejections — we will guide you through revisions.
+## Getting Help
 
----
-
-## Need Help?
-
-- Ask in [Issues](https://github.com/wenaryHY/colophon/issues)
+- Ask questions in [Issues](https://github.com/wenaryHY/colophon/issues)
 - Discuss ideas in [Discussions](https://github.com/wenaryHY/colophon/discussions)
-- Look at existing code for similar examples
-
----
+- Check existing modules in the repository for reference patterns
 
 ## License
 
-By contributing, you agree that your contributions will be licensed under the [GNU Affero General Public License v3.0](LICENSE) (AGPLv3).
-
----
-
-**Every contribution makes Colophon better. Thank you!**
+By contributing to this repository, you agree that your contributions will be licensed under the [GNU Affero General Public License v3.0](LICENSE) (AGPLv3).

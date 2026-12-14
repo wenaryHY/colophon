@@ -3,24 +3,31 @@
 [![English](https://img.shields.io/badge/lang-English-blue)](README.md)
 [![中文](https://img.shields.io/badge/lang-中文-ff6b35)](README.zh-CN.md)
 
-Colophon is a self-hosted CMS for a themed blog or a headless site. One executable serves the site, admin and REST API with SQLite WAL. The server runs without Node.js, an external database or a reverse proxy.
+Colophon is a self-hosted blog and headless CMS built with Rust and SQLite. One executable serves the public site, admin panel, REST API, CLI tools and an embedded stdio MCP server—without requiring Node.js, an external database or a reverse proxy.
 
-The default Linux x86_64 build is **about 50 MB** unpacked and **about 20 MB** as a compressed download. In our minimal deployment test, idle RSS was **about 25 MB**. [Measurement details](#performance-and-roadmap)
+<!-- Add admin panel or homepage screenshots / demo GIF here -->
 
-Linux release builds for x86_64 and ARM64 use static musl and rustls. Packaging rejects an ELF interpreter, shared libraries or versioned glibc imports. Both architectures must start in Debian 12, Ubuntu 22.04 and Rocky Linux 9 containers.
+The default Linux x86_64 binary is about 50 MB unpacked and about 20 MB as a compressed archive, with an idle RSS of about 25 MB in a minimal deployment (see [Performance and roadmap](#performance-and-roadmap)). Linux x86_64 and ARM64 release builds are statically linked with musl and rustls, carrying no GLIBC version requirement or OpenSSL shared library dependencies, and are verified in Debian 12, Ubuntu 22.04 and Rocky Linux 9 containers.
 
 ## Quick start
 
-Download your platform archive from [GitHub Releases](https://github.com/wenaryHY/colophon/releases). Put the executable in an empty directory, run it from that directory, and open `http://127.0.0.1:2000/admin` to complete setup. The default configuration, admin bundle and default theme are embedded. Colophon creates its database and working directories on first launch.
+Download the archive for your platform from [GitHub Releases](https://github.com/wenaryHY/colophon/releases) (each archive includes a `.sha256` checksum), unpack it into an empty directory, and run the binary. For example, on Linux x86_64:
 
-- [Single-binary blog](examples/single-binary-blog/README.md)
-- [Headless CMS with Astro](examples/headless-astro/README.md)
+```sh
+wget https://github.com/wenaryHY/colophon/releases/download/v1.0.0/colophon-v1.0.0-linux-x86_64.tar.gz
+tar -xzf colophon-v1.0.0-linux-x86_64.tar.gz
+./colophon
+```
+
+Open `http://127.0.0.1:2000/admin` to finish setup (on Windows, extract the `.zip` archive and run `colophon.exe`). The default configuration, admin bundle and default theme are embedded; Colophon creates its SQLite database and working directories on first launch.
+
+See [Single-binary blog](examples/single-binary-blog/README.md) and [Headless CMS with Astro](examples/headless-astro/README.md) for deployment examples.
 
 ### Build from source
 
-The Rust workspace lives in `crates/` and `src-tauri/`. The root `src/admin/ui/` contains the admin frontend. Keep `.colophon.lock` for Schema CLI change tracking. Only the placeholder under `uploads/` is tracked. [Architecture diagrams](docs/assets/) · [Remote CLI and stdio MCP guide (Chinese)](docs/remote.md) · [CLI and MCP design (Chinese)](docs/terminal-headless-design.md)
+The Rust workspace lives under `crates/` and `src-tauri/`, and the admin frontend is in `src/admin/ui/`. Keep `.colophon.lock` for Schema CLI change tracking; only the placeholder under `uploads/` is tracked. Additional docs: [Architecture diagrams](docs/assets/) · [Remote CLI and stdio MCP guide (Chinese)](docs/remote.md) · [CLI and MCP design (Chinese)](docs/terminal-headless-design.md)
 
-Use Rust 1.94 or newer and Node.js 22.12 or newer. The repository's Linux x86-64 Cargo configuration uses the `mold` linker.
+Building requires Rust 1.94+ and Node.js 22.12+ (the repository's Linux x86_64 Cargo config uses the `mold` linker):
 
 ```sh
 npm ci --prefix src/admin/ui
@@ -28,50 +35,49 @@ npm run build --prefix src/admin/ui
 SQLX_OFFLINE=true cargo build --locked --release -p colophon-server --bin colophon
 ```
 
-The executable is in `target/release/`. Run `npm run dev:watch` for development or `npm run verify` for the local acceptance suite.
+The compiled executable is placed in `target/release/`. Use `npm run dev:watch` for local development or `npm run verify` for the full local verification suite.
 
 ### HTTPS and storage
 
-Configure `[tls]` in `config/local.toml`. `off` serves HTTP. `acme` issues and renews certificates using HTTP-01 or TLS-ALPN-01. `manual` loads the PEM files at `cert_path` and `key_path`. Set a unique `COLOPHON__AUTH__SECRET` for production. [ACME example](examples/single-binary-blog/config.toml)
+Configure `[tls]` in `config/local.toml`: `off` serves plain HTTP, `acme` issues and renews certificates via HTTP-01 or TLS-ALPN-01, and `manual` loads PEM files from `cert_path` and `key_path` (see the [ACME example](examples/single-binary-blog/config.toml)). Set a unique random `COLOPHON__AUTH__SECRET` before running in production.
 
-Media uses `SqliteBlobStorage` by default (`[storage].driver = "sqlite"`). The `local` driver uses the upload directory. The `s3` driver requires a build with `--features s3` and an S3-compatible service.
+Media is stored in SQLite by default (`[storage].driver = "sqlite"`). Switch to `local` to store files on disk, or build with `--features s3` to use an S3-compatible service. You can preview a storage migration before copying files:
 
 ```sh
 colophon migrate-media --from local --to sqlite --dry-run
 ```
 
-Remove `--dry-run` to copy the media and then configure the destination driver. Use the admin backup workflow while the server runs. Stop Colophon cleanly before copying the database file itself. Local or S3 media, disk overrides and custom HTML pages require separate copies when migrating by database file.
+Remove `--dry-run` to run the copy, then update the configured storage driver. Use the admin backup workflow while the server is running; if you copy the SQLite database file directly, stop Colophon cleanly first and copy any local/S3 media, disk overrides or custom HTML pages separately.
 
 ## Architecture
 
-```
-                  ┌──────────────────────────────────┐
-                  │      Axum Router (port 2000)      │
-                  └──────────────┬───────────────────┘
-         ┌───────────────────────┼──────────────────────┐
-         │                       │                      │
-    /api/v1/*               /admin/*               /* (public)
-         │                       │                      │
-   JWT / API Key           SPA handler            Theme renderer
-    auth layer            (React, embedded)       (MiniJinja + DB)
-         │                       │                      │
-   Handler -- SQLite            --         Filter hooks (pre-render)
-         │                                          │
-   Filter hooks (pre-save)                   Render HTML
-         │                                          │
-   DB commit                                     Response
-         │
-   Action hooks (fire-and-forget)
-         │
-   Webhooks / Plugins / Email
+```mermaid
+flowchart TD
+    Router["Axum Router (port 2000)"]
+    Router --> API["/api/v1/*"]
+    Router --> Admin["/admin/*"]
+    Router --> Public["/* (public)"]
+
+    API --> Auth["JWT / API Key auth layer"]
+    Auth --> Handler["Handler & SQLite"]
+    Handler --> PreSave["Filter hooks (pre-save)"]
+    PreSave --> Commit["DB commit"]
+    Commit --> Action["Action hooks (non-blocking)"]
+    Action --> Downstream["Webhooks / Plugins / Email"]
+
+    Admin --> SPA["SPA handler (embedded React)"]
+
+    Public --> Theme["Theme renderer (MiniJinja + DB)"]
+    Theme --> PreRender["Filter hooks (pre-render)"]
+    PreRender --> HTML["Render HTML response"]
 ```
 
-- **Backend:** Rust + Axum 0.8 + SQLite with WAL mode (via `sqlx`)
-- **Frontend:** React 19 + TypeScript + Vite 8, compiled and embedded at build time
-- **Auth:** Argon2id password hashing, JWT with refresh tokens, session cookies, API keys
-- **Templates:** MiniJinja engine; themes are ZIP archives with a `theme.toml` manifest and visual config panel
-- **Search:** SQLite FTS5 virtual tables, incrementally rebuilt on content change
-- **Desktop:** Tauri 2 (optional), running the server in-process
+- Backend: Rust, Axum 0.8 and SQLite in WAL mode via `sqlx`
+- Frontend: React 19, TypeScript and Vite 8, compiled and embedded at build time
+- Auth: Argon2id password hashing, JWT with refresh tokens, session cookies and scoped API keys
+- Templates: MiniJinja engine; themes ship as ZIP archives with a `theme.toml` manifest and visual settings panel
+- Search: SQLite FTS5 virtual tables, incrementally updated on content changes
+- Desktop: Optional Tauri 2 wrapper running the server in-process
 
 ## Features
 
@@ -79,109 +85,94 @@ Remove `--dry-run` to copy the media and then configure the destination driver. 
 
 | Feature | Description |
 |---|---|
-| Dual content types | Posts and Pages with separate URL namespaces |
-| Dual-mode editor | Tiptap visual editing and CodeMirror Markdown source. Articles with cards use the visual editor |
-| Sections and cards | Reorder theme sections on the homepage and saved pages with iframe preview. Articles support callouts, galleries, columns, buttons and article cards |
-| Hierarchical taxonomy | Nested category trees with multi-tag association |
-| Full-text search | SQLite FTS5 with incremental indexing on content change |
-| SEO toolkit | Auto-generated sitemap, robots.txt, OpenGraph and JSON-LD metadata |
-| Unified trash bin | Posts, categories, tags, and comments share one trash with scheduled purge |
+| Posts and Pages | Separate content types with dedicated URL namespaces |
+| Dual-mode editor | Tiptap visual editing and CodeMirror Markdown source (articles containing card blocks use the visual editor) |
+| Sections and blocks | Reorder theme sections on the homepage and saved pages with iframe preview; articles support callouts, galleries, columns, buttons and article cards |
+| Hierarchical taxonomy | Nested category trees and multi-tag associations |
+| Full-text search | SQLite FTS5 with incremental indexing on content changes |
+| SEO metadata | Auto-generated sitemap, robots.txt, OpenGraph and JSON-LD |
+| Unified trash bin | Posts, categories, tags and comments share one trash with restore and scheduled purge |
 
 ### Media
 
 | Feature | Description |
 |---|---|
-| Media library | Categories and SQLite BLOB, local or S3-compatible storage |
-| Default uploads | PNG, JPEG (JPG), WebP, GIF, MP4, WebM, MP3, WAV and OGG |
-| Optional uploads | Enable SVG, M4A, PDF, ZIP, TXT or MD under **Site settings → Media**. SVGs are sanitized before storage. Documents and archives download as attachments. |
-| Allow all file types | Off by default. Confirm the warning before enabling. SVG sanitization still applies. Scripts, HTML, XML and unknown files are served as sandboxed downloads. Verify files before opening them. |
-| Cover images | Per-post cover with automatic thumbnail generation |
+| Media library | Category management backed by SQLite BLOB, local disk or S3-compatible storage |
+| Default uploads | PNG, JPEG (JPG), WebP, GIF, MP4, WebM, MP3, WAV and OGG; images convert to WebP automatically and videos support Range seeking |
+| Optional uploads | Enable SVG, M4A, PDF, ZIP, TXT or MD under **Site settings → Media**; SVGs are sanitized against an allowlist before storage, and documents/archives download as attachments |
+| Allow all file types | Off by default and requires explicit confirmation; SVG sanitization still applies, while scripts, HTML, XML and unknown files are served as sandboxed attachments |
+| Cover images | Per-post covers with automatic thumbnail generation |
 
-### Publishing
-
-| Feature | Description |
-|---|---|
-| Comment system | Moderation queue with real-time WebSocket push |
-| Webhook callbacks | HTTP POST on post lifecycle events with retry and timeout |
-| Post lifecycle tracking | Action history for publish, update, trash events |
-
-### Security
+### CLI and MCP
 
 | Feature | Description |
 |---|---|
-| Password hashing | Argon2id with random per-password salt |
-| Session management | HTTP-only cookies, 7-day expiry, server-side revocation |
-| Brute-force protection | Login rate limiting via `governor` |
-| Content sanitization | User-submitted HTML cleaned through `ammonia` |
-| Spam prevention | Built-in honeypot fields + optional Cloudflare Turnstile |
+| Markdown / Obsidian sync | Push local Markdown notes and referenced images directly from the terminal via `colophon post` and `colophon media` |
+| Built-in stdio MCP server | Run `colophon mcp` to connect Claude, Cursor or other MCP clients directly to your site |
+| Scoped API keys | Issue `col_` API keys with 10 granular scopes (for example, allowing draft editing and media uploads without granting publish or delete access) |
+| Static export | Export posts and media to static JSON via `colophon export` for use in static site generators |
 
-### DevOps
-
-| Feature | Description |
-|---|---|
-| Single binary deploy | Copy the executable and run it |
-| One-command deploy script | Builds, uploads, backs up DB, restarts service, health-checks |
-| Backup & restore | Local snapshot with one-click restore and cron scheduling |
-| API versioning | `/api/v1/` stable routes with legacy fallback |
-
-### Admin UX
+### Publishing and security
 
 | Feature | Description |
 |---|---|
-| Modern stack | React 19 + TypeScript + Vite 8, embedded at build time |
-| Responsive design | Three-breakpoint sidebar, card-ified table layout on mobile |
-| Live preview | FAB trigger with inline, modal, and new-tab preview modes |
-| Theme config | Visual configuration panel per theme (color, layout, text options) |
-| i18n | Admin interface supports multiple languages |
+| Comments | Moderation queue with real-time WebSocket updates |
+| Lifecycle history | Tracks publish, update and delete actions, with Webhook delivery to external services |
+| Account and session security | Argon2id password hashing with per-password salts, 7-day HTTP-only cookies with server-side revocation, and login rate limiting via `governor` |
+| Input and spam protection | User-submitted HTML cleaned via `ammonia`, built-in honeypot fields and optional Cloudflare Turnstile |
+| Operations and backups | Single-binary deployment, one-command deploy script, local snapshot backups with cron scheduling and restore, and versioned `/api/v1/` routes |
 
-## Extension
+### Admin interface
 
-Colophon offers two extension paths, designed for different levels of technical investment.
+| Feature | Description |
+|---|---|
+| Responsive layout | Three-breakpoint sidebar and card-style tables on mobile |
+| Live preview | Inline, modal and new-tab draft previews bound to post revisions with `no-store` and `noindex` headers |
+| Theme configuration | Visual configuration panel generated from each theme's manifest (colors, layout, text) |
+| Multilingual UI | Admin panel supports English and Chinese |
 
-### Webhooks (zero-code)
+## Extensions
 
-```
- ┌──────────┐   post.after_publish    ┌──────────────┐
- │ Colophon │ ──────────────────────► │ Your Service │
- └──────────┘   HTTP POST + JSON      └──────────────┘
-                                        (rebuild, notify,
-                                         index, archive...)
-```
+Beyond the REST API, Colophon supports two extension mechanisms: Webhooks and WebAssembly plugins.
 
-Configure webhook URLs in the admin panel. Colophon fires an HTTP POST with a JSON payload on every post lifecycle event. Built-in retry logic, concurrency control, and delivery logging. See [Webhook Guide](docs/webhook-guide.md).
+### Webhooks
 
-### Plugins (WebAssembly, dynamic sandboxing)
-
-```
- ┌──────────┐
- │ Colophon │
- │          │   Extism SDK
- │ ┌──────┐ │   ┌─────────────┐
- │ │ Core │◄┼───┤ Plugin.wasm │   hooks()           -- lifecycle filters/actions
- │ └──────┘ │   │ (sandboxed) │   settings()        -- custom runtime configuration
- │          │   └─────────────┘
- │ Admin UI │
- └──────────┘
+```mermaid
+flowchart LR
+    Colophon["Colophon"] -->|"post.after_publish (HTTP POST + JSON)"| Target["Your service (rebuild / notify / index / archive)"]
 ```
 
-Plugins are pre-compiled WebAssembly (`.wasm`) modules discovered from the `plugins/` directory. They run dynamically inside a secure WebAssembly sandbox powered by **Extism**, requiring no recompilation of the main Rust binary.
+Configure target URLs in the admin panel to receive JSON HTTP POST payloads on post lifecycle events, complete with retries, concurrency control and delivery logs. See the [Webhook Guide](docs/webhook-guide.md).
 
-Each plugin is strictly isolated:
-- **Zero Network/FS Access** -- Network and file system calls are blocked by default.
-- **Resource Limits** -- Capped memory footprint (10 MB max) and runtime execution timeout (5s max).
-- **Webhooks & Hooks** -- Register Filter hooks (synchronous, mutate data) and Action hooks (fire-and-forget, non-blocking) to extend system logic dynamically.
+### WebAssembly plugins
 
-Enable or disable plugins instantly from the admin panel. See [Plugin Guide](docs/plugin-guide.md).
+```mermaid
+flowchart LR
+    AdminUI["Admin UI"] --> Core["Colophon Core"]
+    Core <-->|"Extism SDK"| Plugin["Plugin.wasm (sandboxed)"]
+    Plugin --> Hooks["hooks(): filter or action hooks"]
+    Plugin --> Settings["settings(): custom runtime config"]
+```
+
+Drop pre-compiled `.wasm` modules into `plugins/` and Colophon discovers and runs them inside an **Extism** WebAssembly sandbox without recompiling the main binary. Every plugin is isolated by default:
+
+- No network or host filesystem access
+- 10 MB memory cap and 5-second execution timeout
+- Supports synchronous filter hooks (mutate data) and non-blocking action hooks
+
+Plugins can be enabled or disabled from the admin panel at any time. See the [Plugin Guide](docs/plugin-guide.md).
 
 ## Performance and roadmap
 
-For a minimal Linux deployment, the server passes the memory check when its idle resident set size (RSS) is **64 MB or less** (1 MB = 1,000,000 bytes). Reducing idle RSS below 20 MB remains a long-term optimization goal. Actual usage varies with the platform, configuration and enabled features. [Benchmark baseline and methodology](crates/colophon-server/benches/BASELINE.md)
+For a minimal Linux deployment, the memory gate is **64 MB or less** idle RSS (1 MB = 1,000,000 bytes), while bringing idle RSS below 20 MB remains a long-term goal. Actual usage varies by platform, configuration and enabled features; see [Benchmark baseline and methodology](crates/colophon-server/benches/BASELINE.md).
 
-The [Linux x86_64 build at fc7f574](https://github.com/wenaryHY/colophon/actions/runs/49128681726) measured **50.47 MB** for the executable and **20.36 MB** for the `.tar.gz` archive. On Debian under WSL2, the server ran in production mode without plugins. Idle RSS ranged from **23.51 to 27.20 MB** across 60 samples. We measured after first launch, publishing, restarting, and viewing the homepage and an article. Each check started after 15 seconds at rest and collected 15 samples at two-second intervals.
+In production-mode tests without plugins, the Linux x86_64 binary measured about 50.5 MB unpacked and about 20.4 MB as a `.tar.gz` archive, with idle RSS staying between 23.5 and 27.2 MB across Debian 12 and WSL2 Debian samples (covering initial startup, publishing, restart and page views). With the sample Wasm plugin enabled, cold-cache idle RSS reached 70.9 MB after publishing and dropped to 33.7 MB after a restart and page views. These figures exclude transient peaks during active requests.
 
-An [earlier plugin test at d2e3ab5](https://github.com/wenaryHY/colophon/actions/runs/49031044925) used the sample Wasm plugin and 18 logical CPUs. Cold-cache idle RSS reached 70.93 MB after publishing and fell to 33.72 MB after a restart and page views. These samples exclude peaks during active work.
+Planned work for upcoming releases:
 
-Planned work includes Wasm instance reuse, localized articles and pages, and desktop packaging.
+- Streaming Range reads for large videos to reduce peak memory during playback
+- Pinyin word-boundary truncation for Chinese post slugs
+- Wasm instance reuse, localized posts and pages, and desktop packaging polish
 
 ## Static export
 
@@ -189,20 +180,21 @@ Planned work includes Wasm instance reuse, localized articles and pages, and des
 colophon export --output ./static-data
 ```
 
-Use the exported `posts.json` and media in a static site generator, or fetch articles directly at build time with the [Astro REST example](examples/headless-astro/README.md).
+Use the exported `posts.json` and media files in any static site generator, or fetch content at build time using the [Astro REST example](examples/headless-astro/README.md).
 
 ## Community
 
-- **Issues**: [github.com/wenaryHY/colophon/issues](https://github.com/wenaryHY/colophon/issues)
-- **Contributing**: [CONTRIBUTING.md](CONTRIBUTING.md)
-- **Discussions**: [github.com/wenaryHY/colophon/discussions](https://github.com/wenaryHY/colophon/discussions)
+- Issues: [github.com/wenaryHY/colophon/issues](https://github.com/wenaryHY/colophon/issues)
+- Contributing: [CONTRIBUTING.md](CONTRIBUTING.md)
+- Discussions: [github.com/wenaryHY/colophon/discussions](https://github.com/wenaryHY/colophon/discussions)
+- Security: Please do not report vulnerabilities in public issues; see [SECURITY.md](SECURITY.md)
 
-Pull requests are welcome. See the [Contributing Guide](CONTRIBUTING.md) for setup instructions and the full workflow.
+Pull requests are welcome. See the [Contributing Guide](CONTRIBUTING.md) for local setup and workflow details.
 
 <details>
 <summary>Upgrading from an older version</summary>
 
-**v1.0.0** accepts only API keys starting with `col_`. When upgrading, create new keys in the admin panel and update the environment variables used by your CLI, MCP clients and CI.
+Starting with **v1.0.0**, Colophon only accepts API keys beginning with `col_`. If you are upgrading an existing database, issue new keys in the admin panel and update the environment variables used by your CLI, MCP clients and CI.
 
 </details>
 
@@ -210,4 +202,4 @@ Pull requests are welcome. See the [Contributing Guide](CONTRIBUTING.md) for set
 
 **AGPLv3** (starting from v1.0.0). See [LICENSE](LICENSE).
 
-You may self-host Colophon for free under the terms of the AGPLv3. If you wish to offer Colophon as a commercial SaaS without releasing your modifications, contact the authors to discuss an alternative license.
+You may self-host Colophon for free under the terms of the AGPLv3. If you want to offer Colophon as a commercial SaaS without releasing your modifications, contact the author to discuss an alternative license.
