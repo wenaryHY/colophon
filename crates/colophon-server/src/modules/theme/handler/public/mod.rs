@@ -139,10 +139,14 @@ pub async fn render_cookie_policy(
 
 /// catch-all 回退路由：未匹配到任何路径时渲染 404 页面
 pub async fn fallback_404(
+    uri: axum::http::Uri,
     State(state): State<Arc<AppState>>,
     Extension(csp_nonce): Extension<crate::shared::security::CspNonce>,
     headers: HeaderMap,
 ) -> Response {
+    if uri.path() == "/api/v1" || uri.path().starts_with("/api/v1/") {
+        return AppError::NotFound("API route not found".into()).into_response();
+    }
     render_404_page(&state, &headers, &csp_nonce.0).await
 }
 

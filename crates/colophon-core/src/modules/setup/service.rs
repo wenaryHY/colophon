@@ -219,4 +219,6 @@ async fn refresh_runtime_cache(state: &Arc<AppState>, model: &SetupWriteModel) {
     *state.site_url.write().await = model.site_url.clone();
     *state.admin_url.write().await = model.admin_url.clone();
     *state.setup_stage.write().await = SetupStage::Completed;
+    // A 404 before installation may already have populated the theme caches.
+    state.invalidate_all_caches().await;
 }

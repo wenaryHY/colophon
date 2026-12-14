@@ -5,7 +5,7 @@ pub mod public;
 
 use std::sync::Arc;
 
-use axum::{Router, extract::State, response::IntoResponse, routing::get};
+use axum::{Router, extract::State, response::IntoResponse};
 use tower::ServiceBuilder;
 use tower_http::{compression::CompressionLayer, trace::TraceLayer};
 use utoipa::OpenApi;
@@ -122,6 +122,7 @@ pub async fn build_router(state: Arc<AppState>) -> Router {
         .merge(unguarded)
         .merge(auth)
         .merge(v1)
+        .fallback(modules::theme::handler::fallback_404)
         .layer(
             ServiceBuilder::new()
                 .layer(trace_layer)
@@ -140,7 +141,6 @@ pub async fn build_router(state: Arc<AppState>) -> Router {
         .layer(axum::middleware::from_fn(
             crate::infra::metrics::track_metrics,
         ))
-        .fallback(get(modules::theme::handler::fallback_404))
         .with_state(state.clone());
 
     if state.config.is_production() {

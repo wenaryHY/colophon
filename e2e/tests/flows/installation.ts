@@ -2,6 +2,21 @@ import { test, expect } from '../fixtures';
 
 export function installation() {
   test('1. Complete setup wizard and enter admin', async ({ page }) => {
+    async function checkFallbacks() {
+      for (const path of ['/nonexistent-xyz', '/a/b/c', '/feed.xml']) {
+        const response = await page.request.get(path);
+        expect(response.status()).toBe(404);
+        expect(response.headers()['content-type']).toContain('text/html');
+        expect(await response.text()).not.toMatch(/Missing request extension|CspNonce/);
+      }
+      for (const method of ['GET', 'POST']) {
+        const response = await page.request.fetch('/api/v1/does-not-exist', {method});
+        expect(response.status()).toBe(404);
+        expect(response.headers()['content-type']).toContain('application/json');
+        expect((await response.json()).code).toBe(40400);
+      }
+    }
+    await checkFallbacks();
     await page.goto('/setup');
     const mark = await page.request.get('/static/logo-icon.svg');
     expect(mark.ok()).toBe(true);
@@ -20,6 +35,7 @@ export function installation() {
     await page.getByRole('button', { name: '立即进入后台' }).click();
 
     await expect(page).toHaveURL(/\/admin/);
+    await checkFallbacks();
     await expect(page.locator('nav').getByRole('button', { name: '文章', exact: true })).toBeVisible({ timeout: 15_000 });
   });
 
