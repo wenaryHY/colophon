@@ -31,7 +31,7 @@ interface Props {
 export function MediaPicker({ open, onClose, onInsert, onSelectImage }: Props) {
   const { t } = useI18n();
   const toast = useToast();
-  const limit = useUploadLimit(open);
+  const limit = useUploadLimit(open, !!onSelectImage);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   // ── tab 状态 ──
@@ -89,10 +89,11 @@ export function MediaPicker({ open, onClose, onInsert, onSelectImage }: Props) {
 
   function insert(item: MediaItem) {
     const originalUrl = item.public_url;
+    const label = item.original_name.replaceAll('\\', '\\\\').replaceAll('[', '\\[').replaceAll(']', '\\]');
     const isImage = /\.(jpg|jpeg|png|gif|webp|svg)$/i.test(item.original_name);
     const markdown = item.kind === 'video' ? `\n\n${videoMarkup(originalUrl)}\n\n` : isImage
-      ? `\n![${item.original_name}](${originalUrl})\n`
-      : `\n[${item.original_name}](${originalUrl})\n`;
+      ? `\n![${label}](${originalUrl})\n`
+      : `\n[${label}](${originalUrl})\n`;
     if (onSelectImage) {
       if (item.kind !== 'image') return;
       onSelectImage(item);
@@ -106,8 +107,9 @@ export function MediaPicker({ open, onClose, onInsert, onSelectImage }: Props) {
   function handleFileSelect(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
     if (!file) return;
-    if (limit.tooLarge(file)) {
-      toast(limit.hint, 'error');
+    const error = limit.error(file);
+    if (error) {
+      toast(error, 'error');
       e.target.value = '';
       return;
     }
@@ -209,6 +211,7 @@ export function MediaPicker({ open, onClose, onInsert, onSelectImage }: Props) {
               <option value="image">{t('imageType')}</option>
               <option value="audio">{t('audioType')}</option>
               <option value="video">{t('videoType')}</option>
+              <option value="file">{t('mediaFileType')}</option>
             </select>
             <select value={category} onChange={e => { setCategory(e.target.value); setPage(1); }}
               style={{ height: '36px', borderRadius: 'var(--radius-md)', border: 'none', padding: '0 8px', fontSize: '13px', background: 'var(--md-surface-container-low)', color: 'var(--md-on-surface)', cursor: 'pointer', outline: 'none' }}>
@@ -252,7 +255,7 @@ export function MediaPicker({ open, onClose, onInsert, onSelectImage }: Props) {
                         if (!isJustUploaded) el.style.background = 'var(--md-surface-container-low)';
                       }}
                     >
-                      {item.kind === 'image' ? (
+                      {item.kind === 'file' ? <span>{t('mediaFileType')}</span> : item.kind === 'image' ? (
                         (() => {
                           const url = item.public_url;
                           return (
@@ -345,7 +348,7 @@ export function MediaPicker({ open, onClose, onInsert, onSelectImage }: Props) {
               {isUploading ? t('uploading') : t('uploadPickerHint')}
             </p>
             <p style={{ fontSize: '12.5px', color: 'var(--md-outline)' }}>
-              {onSelectImage ? t('uploadPickerFormats') : t('uploadSupportedFormats')} · {limit.hint}
+              {limit.types} · {limit.hint}
             </p>
           </div>
 
@@ -353,7 +356,7 @@ export function MediaPicker({ open, onClose, onInsert, onSelectImage }: Props) {
             ref={fileInputRef}
             type="file"
             hidden
-            accept={onSelectImage ? "image/*" : ".jpg,.jpeg,.png,.webp,.gif,.mp3,.ogg,.wav,.m4a,.mp4,.webm"}
+            accept={limit.accept}
             onChange={handleFileSelect}
             disabled={isUploading}
           />

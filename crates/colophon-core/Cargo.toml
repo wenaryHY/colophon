@@ -57,6 +57,7 @@ ammonia.workspace = true
 async-trait.workspace = true
 reqwest.workspace = true
 hmac.workspace = true
+quick-xml.workspace = true
 extism.workspace = true
 tokio.workspace = true
 tokio-util.workspace = true

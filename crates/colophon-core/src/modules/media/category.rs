@@ -187,7 +187,7 @@ fn infer_category_by_extension(ext: &str) -> String {
         "jpg" | "jpeg" | "png" | "webp" | "gif" | "svg" | "bmp" => "image",
         "mp3" | "ogg" | "wav" | "m4a" | "flac" => "audio",
         "mp4" | "mov" | "avi" | "mkv" | "webm" => "video",
-        "pdf" | "doc" | "docx" | "xls" | "xlsx" | "ppt" | "pptx" | "txt" => "document",
+        "pdf" | "doc" | "docx" | "xls" | "xlsx" | "ppt" | "pptx" | "txt" | "md" => "document",
         "zip" | "rar" | "7z" | "tar" | "gz" => "archive",
         _ => "other",
     }

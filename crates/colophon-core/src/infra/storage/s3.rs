@@ -20,6 +20,11 @@ mod impl_s3 {
     use super::{AppError, S3StorageConfig, StorageBackend};
     use crate::infra::storage::traits::validate_storage_key;
 
+    fn needs_isolation(key: &str) -> bool {
+        let ext = key.rsplit_once('.').map_or("", |(_, ext)| ext);
+        ext == "svg" || crate::modules::media::service::inline_mime(ext).is_none()
+    }
+
     #[derive(Clone)]
     pub struct S3Storage {
         client: Client,
@@ -118,11 +123,17 @@ mod impl_s3 {
                     .essence_str()
                     .to_string();
 
+                let isolated = needs_isolation(&key);
                 self.client
                     .put_object()
                     .bucket(&self.bucket)
                     .key(&object_key)
-                    .content_type(content_type)
+                    .content_type(if isolated {
+                        "application/octet-stream".to_owned()
+                    } else {
+                        content_type
+                    })
+                    .set_content_disposition(isolated.then(|| "attachment".to_owned()))
                     .body(ByteStream::from(file_data.to_vec()))
                     .send()
                     .await
@@ -263,6 +274,9 @@ mod impl_s3 {
 
         fn get_public_url(&self, path: &str) -> String {
             let trimmed = path.trim_start_matches('/');
+            if needs_isolation(trimmed) {
+                return format!("/uploads/{trimmed}");
+            }
             match self.public_url {
                 Some(ref base) => format!("{base}/{trimmed}"),
                 None => format!("/uploads/{trimmed}"),

@@ -76,6 +76,7 @@ async-trait = "0.1"
 reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "json", "http2", "charset", "system-proxy"] }
 hmac = "0.12"
 
+quick-xml = "0.38.4"
 extism = "1.30"
 
 tokio-cron-scheduler = "0.15"

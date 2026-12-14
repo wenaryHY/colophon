@@ -94,7 +94,9 @@ colophon migrate-media --from local --to sqlite --dry-run
 | 功能 | 描述 |
 |---|---|
 | 媒体库 | 支持分类管理和 SQLite BLOB、本地目录或 S3 兼容存储 |
-| 支持格式 | 图片（WebP、PNG、JPEG、GIF、SVG）和音频（MP3、WAV、OGG） |
+| 默认上传格式 | PNG、JPEG（含 JPG）、WebP、GIF、MP4、WebM、MP3、WAV、OGG |
+| 按需开启 | 在**站点设置 → 媒体**中勾选 SVG、M4A、PDF、ZIP、TXT、MD。SVG 在入库前清洗，文档与压缩包按附件下载。 |
+| 允许全部文件类型 | 默认关闭，开启需要二次确认。SVG 仍会清洗，脚本、HTML、XML 和未知类型强制以沙箱附件下载。请自行核验文件安全性后再打开。 |
 | 封面图片 | 每篇文章可设封面，自动生成缩略图 |
 
 ### 发布

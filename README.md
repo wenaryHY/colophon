@@ -94,7 +94,9 @@ Remove `--dry-run` to copy the media and then configure the destination driver. 
 | Feature | Description |
 |---|---|
 | Media library | Categories and SQLite BLOB, local or S3-compatible storage |
-| Supported formats | Images (WebP, PNG, JPEG, GIF, SVG) and audio (MP3, WAV, OGG) |
+| Default uploads | PNG, JPEG (JPG), WebP, GIF, MP4, WebM, MP3, WAV and OGG |
+| Optional uploads | Enable SVG, M4A, PDF, ZIP, TXT or MD under **Site settings → Media**. SVGs are sanitized before storage. Documents and archives download as attachments. |
+| Allow all file types | Off by default. Confirm the warning before enabling. SVG sanitization still applies. Scripts, HTML, XML and unknown files are served as sandboxed downloads. Verify files before opening them. |
 | Cover images | Per-post cover with automatic thumbnail generation |
 
 ### Publishing

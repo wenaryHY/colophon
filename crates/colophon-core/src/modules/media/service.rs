@@ -11,18 +11,87 @@ use crate::{
 
 use super::{domain::MediaItem, dto::MediaQuery, repository};
 
-const ALLOWED_MIME_TYPES: &[&str] = &[
-    "image/jpeg",
-    "image/png",
-    "image/webp",
-    "image/gif",
-    "audio/mpeg",
-    "audio/ogg",
-    "audio/wav",
-    "audio/mp4",
-    "video/mp4",
-    "video/webm",
-];
+pub const DEFAULT_TYPES: &str = "png,jpeg,webp,gif,mp4,webm,mp3,wav,ogg";
+
+pub fn normalize_types(raw: &str) -> AppResult<String> {
+    let mut types = Vec::new();
+    if !raw.trim().is_empty() {
+        for item in raw.split(',') {
+            let mut ext = item.trim().to_ascii_lowercase();
+            if ext == "jpg" {
+                ext = "jpeg".into();
+            }
+            if classify_file(&ext).is_none() {
+                return Err(AppError::BadRequest("unsupported media type".into()));
+            }
+            if !types.contains(&ext) {
+                types.push(ext);
+            }
+        }
+    }
+    Ok(types.join(","))
+}
+
+#[must_use]
+pub fn inline_mime(ext: &str) -> Option<&'static str> {
+    classify_file(ext).and_then(|(kind, mime)| (kind != "file").then_some(mime))
+}
+
+async fn upload_type(
+    state: &AppState,
+    name: &str,
+    provided: Option<&str>,
+) -> AppResult<(String, &'static str, String)> {
+    if name.is_empty() || name.chars().any(char::is_control) {
+        return Err(AppError::BadRequest("invalid filename".into()));
+    }
+    let mut ext = std::path::Path::new(name)
+        .extension()
+        .and_then(|s| s.to_str())
+        .unwrap_or_default()
+        .to_ascii_lowercase();
+    let (allowed, all): (Option<String>, Option<String>) = sqlx::query_as(
+        "SELECT (SELECT value FROM settings WHERE key='media_allowed_types'),
+                (SELECT value FROM settings WHERE key='media_allow_all')",
+    )
+    .fetch_one(&state.pool)
+    .await?;
+    let key = if ext == "jpg" { "jpeg" } else { ext.as_str() };
+    if all.as_deref() != Some("true")
+        && (key.is_empty()
+            || !allowed
+                .as_deref()
+                .unwrap_or(DEFAULT_TYPES)
+                .split(',')
+                .any(|v| v == key))
+    {
+        return Err(AppError::BadRequest("unsupported file extension".into()));
+    }
+    let Some((kind, mime)) = classify_file(&ext) else {
+        // Unknown extensions are data, never trust the caller's Content-Type.
+        if ext.is_empty() || ext.len() > 32 || !ext.bytes().all(|b| b.is_ascii_alphanumeric()) {
+            ext = "bin".into();
+        }
+        return Ok((ext, "file", "application/octet-stream".into()));
+    };
+    if let Some(actual) = provided.and_then(|s| s.split(';').next()).map(str::trim)
+        && !matches!(actual, "" | "application/octet-stream")
+        && !actual.eq_ignore_ascii_case(mime)
+        && !matches!(
+            (ext.as_str(), actual),
+            ("md", "text/plain")
+                | ("zip", "application/x-zip-compressed")
+                | ("wav", "audio/x-wav")
+                | ("m4a", "audio/x-m4a")
+                | ("ogg", "application/ogg")
+        )
+    {
+        return Err(AppError::BadRequest(
+            "upload not allowed because MIME type does not match file extension".into(),
+        ));
+    }
+    Ok((ext, kind, mime.into()))
+}
 
 pub async fn upload_limit_mb(state: &AppState) -> AppResult<u64> {
     Ok(
@@ -39,6 +108,11 @@ fn classify_file(ext: &str) -> Option<(&'static str, &'static str)> {
         "png" => Some(("image", "image/png")),
         "webp" => Some(("image", "image/webp")),
         "gif" => Some(("image", "image/gif")),
+        "svg" => Some(("image", "image/svg+xml")),
+        "pdf" => Some(("file", "application/pdf")),
+        "zip" => Some(("file", "application/zip")),
+        "txt" => Some(("file", "text/plain")),
+        "md" => Some(("file", "text/markdown")),
         "mp4" => Some(("video", "video/mp4")),
         "webm" => Some(("video", "video/webm")),
         "mp3" => Some(("audio", "audio/mpeg")),
@@ -105,16 +179,19 @@ mod tests {
     #[test]
     fn classify_unsupported_returns_none() {
         assert!(classify_file("exe").is_none());
-        assert!(classify_file("pdf").is_none());
+
         assert!(classify_file("").is_none());
     }
 
     #[test]
-    fn allowed_mime_types_contains_expected() {
-        assert!(ALLOWED_MIME_TYPES.contains(&"image/jpeg"));
-        assert!(ALLOWED_MIME_TYPES.contains(&"image/png"));
-        assert!(ALLOWED_MIME_TYPES.contains(&"audio/mpeg"));
-        assert!(!ALLOWED_MIME_TYPES.contains(&"application/pdf"));
+    fn configurable_types_are_normalized() {
+        assert_eq!(
+            normalize_types("JPG, jpeg,svg,PNG").unwrap(),
+            "jpeg,svg,png"
+        );
+        assert!(normalize_types("svg,html").is_err());
+        assert_eq!(inline_mime("pdf"), None);
+        assert_eq!(inline_mime("svg"), Some("image/svg+xml"));
     }
 }
 
@@ -189,28 +266,8 @@ pub async fn upload_source(
     category: Option<String>,
     source: Option<&str>,
 ) -> AppResult<MediaItem> {
-    let ext = std::path::Path::new(&original_name)
-        .extension()
-        .and_then(|ext| ext.to_str())
-        .map(str::to_lowercase)
-        .ok_or_else(|| AppError::BadRequest("file extension is required".into()))?;
-    let (kind, expected_mime) =
-        classify_file(&ext).ok_or_else(|| AppError::BadRequest("unsupported media type".into()))?;
-    let mime_type = content_type
-        .filter(|ct| !ct.is_empty())
-        .or_else(|| mime_guess::from_ext(&ext).first().map(|m| m.to_string()))
-        .unwrap_or_else(|| expected_mime.to_string());
-
-    if !ALLOWED_MIME_TYPES.contains(&mime_type.as_str()) {
-        return Err(AppError::BadRequest("mime type is not allowed".into()));
-    }
-
-    if mime_type != expected_mime {
-        return Err(AppError::BadRequest(
-            "mime type does not match file extension".into(),
-        ));
-    }
-
+    let (ext, kind, mime_type) =
+        upload_type(&state, &original_name, content_type.as_deref()).await?;
     let bytes = data;
     let limit = upload_limit_mb(&state).await?;
     let max_bytes = limit.saturating_mul(1024 * 1024);
@@ -220,9 +277,26 @@ pub async fn upload_source(
         )));
     }
 
+    let bytes = if ext == "svg" {
+        tokio::task::spawn_blocking(move || super::svg::sanitize(&bytes))
+            .await
+            .map_err(|e| AppError::Anyhow(e.into()))??
+    } else {
+        bytes
+    };
+    if bytes.len() as u64 > max_bytes {
+        return Err(AppError::BadRequest(
+            "sanitized SVG exceeds upload limit".into(),
+        ));
+    }
     if let Some(hash) = source
         && let Some(item) = find_source(&state, hash).await?
     {
+        if item.mime_type != mime_type {
+            return Err(AppError::Conflict(
+                "source already stored with another type".into(),
+            ));
+        }
         return Ok(item);
     }
     let resolved_category =

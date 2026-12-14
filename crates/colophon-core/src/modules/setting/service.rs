@@ -29,6 +29,8 @@ const ALLOWED_SETTINGS: &[&str] = &[
     "active_theme",
     "theme_default_mode",
     "site_timezone",
+    "media_allowed_types",
+    "media_allow_all",
     "max_upload_size_mb",
     "post_revision_max_count",
     "trash_retention_days",
@@ -43,6 +45,20 @@ pub async fn list_settings(state: Arc<AppState>) -> AppResult<Vec<SettingItem>> 
             key: "max_upload_size_mb".into(),
             value: state.config.storage.max_upload_size_mb.to_string(),
         });
+    }
+    for (key, value) in [
+        (
+            "media_allowed_types",
+            crate::modules::media::service::DEFAULT_TYPES,
+        ),
+        ("media_allow_all", "false"),
+    ] {
+        if !items.iter().any(|item| item.key == key) {
+            items.push(SettingItem {
+                key: key.into(),
+                value: value.into(),
+            });
+        }
     }
     Ok(items)
 }
@@ -83,7 +99,8 @@ fn normalize_setting_value(key: &str, value: &str) -> AppResult<String> {
     match key {
         "site_url" => normalize_site_url(value),
         "admin_url" => normalize_admin_url(value),
-        "allow_register" | "allow_comment" | "comment_require_login" => {
+        "media_allowed_types" => crate::modules::media::service::normalize_types(value),
+        "media_allow_all" | "allow_register" | "allow_comment" | "comment_require_login" => {
             normalize_bool_string(value, key)
         }
         "trash_retention_days" => normalize_i64_range(value, key, 1, 90),

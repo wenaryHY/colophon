@@ -137,14 +137,15 @@ pub async fn serve_upload_static(
     let normalized_key = file_path.replace('\\', "/");
     let full_path = state.upload_dir.join(&normalized_key);
     let ext = full_path.extension().and_then(|s| s.to_str()).unwrap_or("");
-    let mime = static_mime_type(ext);
+    let inline = crate::modules::media::service::inline_mime(ext);
+    let mime = inline.unwrap_or("application/octet-stream");
 
     let accept_header = headers
         .get(header::ACCEPT)
         .and_then(|v| v.to_str().ok())
         .unwrap_or("");
     let supports_webp = accept_header.contains("image/webp");
-    if supports_webp {
+    if supports_webp && matches!(ext, "jpg" | "jpeg" | "png") {
         let webp_key = format!("{normalized_key}.webp");
         if let Ok(Some(d)) = state.storage.read(&webp_key).await {
             return (
@@ -187,7 +188,18 @@ pub async fn serve_upload_static(
             d,
         )
             .into_response();
-        apply_svg_sandbox_csp_if_svg(&mut resp);
+        if inline.is_none() {
+            resp.headers_mut().insert(
+                header::CONTENT_DISPOSITION,
+                header::HeaderValue::from_static("attachment"),
+            );
+            resp.headers_mut().insert(
+                header::CONTENT_SECURITY_POLICY,
+                header::HeaderValue::from_static("sandbox"),
+            );
+        } else {
+            apply_svg_sandbox_csp_if_svg(&mut resp);
+        }
         resp
     } else {
         let is_image = matches!(ext, "png" | "jpg" | "jpeg" | "gif" | "svg" | "webp");

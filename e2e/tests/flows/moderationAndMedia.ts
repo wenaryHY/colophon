@@ -1,3 +1,4 @@
+import { setTimeout as delay } from 'node:timers/promises';
 import { test, expect, TINY_PNG_BUFFER } from '../fixtures';
 
 export function moderationAndMedia() {
@@ -176,6 +177,81 @@ export function moderationAndMedia() {
       await checkVideo();
     } finally {
       await page.request.delete('/api/v1/admin/posts/' + post.id);
+    }
+  });
+
+  test('Media policy isolates SVG and untrusted downloads, with explicit opt-in on mobile', async ({page}) => {
+    const api = '/api/v1/admin';
+    const viewport = page.viewportSize()!;
+    const initial = (await (await page.request.get(api + '/settings')).json()).data;
+    const saved = Object.fromEntries(initial
+      .filter((item: {key: string}) => ['media_allowed_types', 'media_allow_all'].includes(item.key))
+      .map((item: {key:string, value:string}) => [item.key, item.value]));
+    const upload = async (name: string, mimeType: string, text: string) => {
+      // Share the normal 10 requests/s quota with settings fetches and the next serial flow.
+      await delay(400);
+      return page.request.post(api + '/media', {
+        multipart: {file: {name, mimeType, buffer: Buffer.from(text)}},
+      });
+    };
+    const save = async () => {
+      const response = page.waitForResponse(r => r.url().endsWith('/settings/batch'));
+      await page.getByRole('button',{name:'保存更改'}).click();
+      expect((await response).ok()).toBe(true);
+      await expect(page.getByRole('button',{name:'保存更改'})).toBeDisabled();
+    };
+    const icon = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><path d="M0 0 L1 1"/></svg>';
+    const unsafe = '<svg onload="bad()"><script>bad()</script><foreignObject><div>bad</div></foreignObject><rect width="7" onclick="bad()"/><a href="javascript:bad()"/></svg>';
+    const fetchAsset = async (name:string, mime:string, text:string) => {
+      const uploaded = await upload(name,mime,text);
+      expect(uploaded.status(), name).toBe(200);
+      const item = (await uploaded.json()).data;
+      expect(item.conversion_status).not.toBe('pending');
+      const response = await page.request.get(item.public_url, {headers:{Accept:'image/webp,*/*'}});
+      expect(response.status()).toBe(200);
+      expect(response.headers()['content-security-policy']).toBe('sandbox');
+      expect(response.headers()['x-content-type-options']).toBe('nosniff');
+      return response;
+    };
+    try {
+      expect(saved.media_allow_all).toBe('false');
+      expect((await upload('default.svg','image/svg+xml',icon)).status()).toBe(400);
+      expect((await upload('default.zip','application/zip','test')).status()).toBe(400);
+      await page.setViewportSize({width:390,height:844});
+      await page.goto('/admin/settings');
+      await page.locator('.pref-nav button').filter({hasText:/^媒体$/}).click();
+      await page.getByRole('checkbox',{name:'SVG', exact:true}).check();
+      await page.getByRole('checkbox',{name:'PDF', exact:true}).check();
+      await page.getByRole('checkbox',{name:'PNG', exact:true}).uncheck();
+      await save();
+      expect((await upload('off.png','image/png','data')).status()).toBe(400);
+      const clean = await fetchAsset('icon.svg','image/svg+xml',icon);
+      expect(clean.headers()['content-type']).toContain('image/svg+xml');
+      expect(await clean.text()).toContain('<path');
+      const sanitized = await (await fetchAsset('dirty.SVG','image/svg+xml',unsafe)).text();
+      expect(sanitized).toContain('<rect');
+      expect(sanitized).not.toMatch(/script|onload|onclick|foreignObject|javascript:|bad/i);
+      expect((await fetchAsset('a.pdf','application/pdf','%PDF')).headers()['content-disposition']).toBe('attachment');
+      const all = page.getByRole('checkbox',{name:'允许全部文件类型'});
+      await all.click();
+      await expect(page.getByRole('dialog')).toContainText('高风险');
+      await page.keyboard.press('Escape');
+      await expect(all).not.toBeChecked();
+      await all.click();
+      await page.getByRole('button',{name:'确认允许全部类型'}).click();
+      await expect(all).toBeChecked();
+      await save();
+      for (const ext of ['html','htm','js','mjs','xml','unknown']) {
+        const data = '<script>bad()</script>';
+        const response = await fetchAsset('untrusted.'+ext,'text/html',data);
+        expect(response.headers()['content-disposition']).toBe('attachment');
+        expect(response.headers()['content-type']).toContain('application/octet-stream');
+        expect(await response.text()).toBe(data);
+      }
+      expect(await (await fetchAsset('open.svg','image/svg+xml',unsafe)).text()).not.toContain('bad');
+    } finally {
+      await page.setViewportSize(viewport);
+      expect((await page.request.patch(api+'/settings/batch',{data:{settings:saved}})).ok()).toBe(true);
     }
   });
 }

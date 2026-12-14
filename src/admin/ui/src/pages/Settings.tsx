@@ -1,3 +1,5 @@
+import { ConfirmDialog } from '../components/ConfirmDialog';
+import { uploadFormats } from '../hooks/useUploadLimit';
 import { useState } from 'react';
 import { useQuery, useMutation } from '@tanstack/react-query';
 import {
@@ -24,7 +26,7 @@ function FormRow({label, hint, children}: {label:string; hint?:string; children:
   </div>;
 }
 
-const groups = ['basicInfo','commentsAndReg','contentRevisions','themeAppearance','trashCleanup','uiSettings'] as const;
+const groups = ['basicInfo','commentsAndReg','mediaSettings','contentRevisions','themeAppearance','trashCleanup','uiSettings'] as const;
 type Group = typeof groups[number];
 export default function Settings() {
   const toast = useToast();
@@ -44,6 +46,9 @@ export default function Settings() {
   const current = themes.find(theme => theme.active);
   if (current) original.active_theme = current.manifest.slug;
   const kv = {...original, ...changes};
+  const [confirmAll, setConfirmAll] = useState(false);
+  const allowAll = kv.media_allow_all === 'true';
+  const allowed = new Set((kv.media_allowed_types ?? '').split(',').filter(Boolean));
   const invalidLimit = 'max_upload_size_mb' in changes &&
     (!/^\d+$/.test(changes.max_upload_size_mb) || Number(changes.max_upload_size_mb) < 1 || Number(changes.max_upload_size_mb) > 256);
   const dirty = Object.keys(changes).length > 0;
@@ -170,12 +175,37 @@ export default function Settings() {
         </FormRow>
       </>}
 
-      {group === 'contentRevisions' && <>
-        <FormRow label={zh ? '媒体单文件上传大小上限（MB）' : 'Maximum media file size (MB)'}
-          hint={zh ? '请输入 1–256。SQLite BLOB 建议不超过 32 MB，大视频会增加内存占用和备份体积。' : 'Enter 1–256. For SQLite BLOB, keep this at 32 MB or less. Large videos increase memory use and backup size.'}>
+      {group === 'mediaSettings' && <>
+        <FormRow label={t('maxMediaSize')} hint={t('maxMediaHint')}>
           <Input type="number" min={1} max={256} aria-invalid={invalidLimit} value={kv.max_upload_size_mb ?? ''}
             onChange={e => update('max_upload_size_mb', e.target.value)} />
         </FormRow>
+        <FormRow label={t('allowedTypes')} hint={t('allowedTypesHint')}>
+          <div className="pref-formats">
+            {uploadFormats.map(ext => <label key={ext}>
+              <input type="checkbox" disabled={allowAll} checked={allowAll || allowed.has(ext)}
+                onChange={e => {
+                  const next = new Set(allowed);
+                  if (e.target.checked) next.add(ext);
+                  else next.delete(ext);
+                  update('media_allowed_types', Array.from(next).join(','));
+                }} />
+              {ext === 'jpeg' ? 'JPEG / JPG' : ext.toUpperCase()}
+            </label>)}
+          </div>
+        </FormRow>
+        <div className="pref-risk">
+          <label><input type="checkbox" checked={allowAll}
+            onChange={e => e.target.checked ? setConfirmAll(true) : update('media_allow_all', 'false')} />
+            {t('allowAllTypes')}</label>
+          <p>{t('allTypesWarning')}</p>
+        </div>
+        <ConfirmDialog open={confirmAll} title={t('allowAllTypes')} message={t('allTypesWarning')}
+          confirmText={t('confirmAllTypes')} onClose={() => setConfirmAll(false)}
+          onConfirm={() => update('media_allow_all', 'true')} />
+      </>}
+
+      {group === 'contentRevisions' && <>
         <FormRow label={t('revisionMaxCount')} hint={t('revisionMaxCountHint')}>
           <Input
             type="number"
