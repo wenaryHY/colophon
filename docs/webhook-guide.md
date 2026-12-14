@@ -33,7 +33,7 @@ Webhooks are managed from the admin panel under **Settings → Webhooks**, or pr
 ```bash
 curl -X POST http://localhost:2000/api/v1/webhooks \
   -H "Content-Type: application/json" \
-  -H "Authorization: Bearer YOUR_API_KEY" \
+  -H "X-API-Key: col_your_api_key_here" \
   -d '{
     "name": "Build hook",
     "url": "https://example.com/webhook",
@@ -150,13 +150,13 @@ The payload used for signing is the raw JSON request body, exactly as sent (incl
 
 ## REST API Reference
 
-All webhook CRUD operations are available under `/api/v1/webhooks`. Authentication requires a JWT session cookie or an API key with the `webhooks` scope.
+All webhook CRUD operations are available under `/api/v1/webhooks`. Authentication requires a JWT session cookie or a `col_` API key (passed via the `X-API-Key` header) with the `webhooks` scope.
 
 ### List Webhooks
 
 ```bash
 curl http://localhost:2000/api/v1/webhooks \
-  -H "Authorization: Bearer YOUR_API_KEY"
+  -H "X-API-Key: col_your_api_key_here"
 ```
 
 Returns an array of all webhook configurations.
@@ -165,14 +165,14 @@ Returns an array of all webhook configurations.
 
 ```bash
 curl http://localhost:2000/api/v1/webhooks/{webhook-id} \
-  -H "Authorization: Bearer YOUR_API_KEY"
+  -H "X-API-Key: col_your_api_key_here"
 ```
 
 ### Query Deliveries
 
 ```bash
 curl "http://localhost:2000/api/v1/webhooks/{webhook-id}/deliveries?page=1&page_size=20" \
-  -H "Authorization: Bearer YOUR_API_KEY"
+  -H "X-API-Key: col_your_api_key_here"
 ```
 
 Paginated. Response includes `data` (array of delivery records) and `total` (total count).
@@ -182,7 +182,7 @@ Paginated. Response includes `data` (array of delivery records) and `total` (tot
 ```bash
 curl -X PATCH http://localhost:2000/api/v1/webhooks/{webhook-id} \
   -H "Content-Type: application/json" \
-  -H "Authorization: Bearer YOUR_API_KEY" \
+  -H "X-API-Key: col_your_api_key_here" \
   -d '{"enabled": false, "max_retries": 2}'
 ```
 
@@ -192,7 +192,7 @@ All fields are optional — only include the fields you want to change. Setting 
 
 ```bash
 curl -X DELETE http://localhost:2000/api/v1/webhooks/{webhook-id} \
-  -H "Authorization: Bearer YOUR_API_KEY"
+  -H "X-API-Key: col_your_api_key_here"
 ```
 
 Returns `{"deleted": true}`. Delivery logs are preserved for audit purposes.
@@ -212,5 +212,5 @@ This is the fastest way to inspect payload format, headers, and timing before wi
 - **"No deliveries recorded"** — confirm the webhook is enabled and the event field matches (`post.after_publish`, not `post.after_publish` with extra whitespace).
 - **"Webhook returns 4xx"** — check that your receiver accepts `Content-Type: application/json` and the payload shape. 4xx errors are not retried.
 - **"Delivery timed out"** — your receiver may be taking longer than 10 seconds to respond. Consider acknowledging immediately and processing asynchronously.
-- **"Too many concurrent deliveries"** — increase `webhook.max_concurrency` in `config/colophon.toml` (restart required).
+- **"Too many concurrent deliveries"** — increase `webhook.max_concurrency` in `config/local.toml` (restart required).
 - **Check logs** — search for `module = "webhook"` in the application logs. Every delivery attempt, retry, and error is logged at the appropriate level.
