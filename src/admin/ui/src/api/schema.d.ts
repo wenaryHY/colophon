@@ -2029,7 +2029,10 @@ export interface components {
             /** @description ISO 8601 格式的过期时间，例如 "2026-12-31T23:59:59Z"，None 表示永不过期 */
             expires_at?: string | null;
             name: string;
-            /** @description API Key 权限：`"read_only"` 或 `"read_write"`，默认为 `"read_only"` */
+            /**
+             * @description API Key 权限。可传逗号分隔的细粒度 Scope，例如 `posts:drafts,posts:write,posts:preview`。
+             *     也支持 `read_only`（默认）和 `read_write`。
+             */
             permissions?: string;
         };
         /** @description 创建后返回的响应，仅此一次展示完整 key 明文 */

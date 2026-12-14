@@ -22,7 +22,11 @@ impl From<CliStorageDriver> for StorageDriver {
 }
 
 #[derive(Parser)]
-#[command(name = "colophon", version, about = "A personal blog engine")]
+#[command(
+    name = "colophon",
+    version,
+    about = "Run the Colophon CMS or manage a remote site"
+)]
 struct Cli {
     #[command(flatten)]
     remote: remote::Options,
@@ -34,49 +38,49 @@ struct Cli {
 enum Commands {
     #[command(flatten)]
     Remote(remote::Action),
-    /// 将数据库内容导出为 JSON 文件，供静态站点生成器使用
+    /// Export site content as JSON for static site generators.
     Export {
-        /// 导出目标目录（默认 ./export-data）
+        /// Output directory.
         #[arg(long, default_value = "./export-data")]
         output: PathBuf,
 
-        /// `SQLite` 数据库文件路径
+        /// Path to the site database.
         #[arg(long, default_value = "colophon.db")]
         database: PathBuf,
 
-        /// 上传文件目录，用于复制媒体文件（默认 ./uploads）
+        /// Directory containing the media files to copy.
         #[arg(long, default_value = "uploads")]
         upload_dir: PathBuf,
     },
-    /// 导出 `OpenAPI` JSON Schema
+    #[command(about = "Print the OpenAPI schema as JSON")]
     Openapi,
-    /// 在不同媒体存储后端（sqlite / local / s3）之间迁移媒体文件
+    #[command(about = "Migrate media between SQLite, local storage and S3")]
     MigrateMedia {
-        /// 源存储驱动
+        /// Source storage driver.
         #[arg(long, value_enum)]
         from: CliStorageDriver,
 
-        /// 目标存储驱动
+        /// Destination storage driver.
         #[arg(long, value_enum)]
         to: CliStorageDriver,
 
-        /// `SQLite` 数据库文件路径
+        /// Path to the site database.
         #[arg(long, default_value = "colophon.db")]
         database: PathBuf,
 
-        /// 本地上传目录（用于 local 后端读写）
+        /// Directory for the local storage driver.
         #[arg(long, default_value = "uploads")]
         upload_dir: PathBuf,
 
-        /// 仅演练统计，不写入目标后端、不删除源对象、不改库
+        /// Show the migration plan without changing data.
         #[arg(long, default_value_t = false)]
         dry_run: bool,
 
-        /// 覆盖目标后端已存在的同路径对象
+        /// Replace existing objects at the destination.
         #[arg(long, default_value_t = false)]
         overwrite: bool,
 
-        /// 迁移校验成功后删除源后端对象
+        /// Delete source objects after verifying the migration.
         #[arg(long, default_value_t = false)]
         delete_source: bool,
     },

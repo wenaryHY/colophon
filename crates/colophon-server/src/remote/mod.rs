@@ -11,10 +11,13 @@ mod sync;
 
 #[derive(clap::Args)]
 pub struct Options {
+    /// Override the remote site URL.
     #[arg(long, global = true)]
     url: Option<String>,
+    /// Select a saved connection profile.
     #[arg(long, global = true, default_value = "default")]
     profile: String,
+    /// Print machine-readable JSON.
     #[arg(long, global = true)]
     json: bool,
 }
@@ -35,6 +38,7 @@ pub enum Action {
         #[arg(long, default_value = "COLOPHON_API_KEY")]
         key_env: String,
     },
+    /// Manage remote posts and sync local Markdown drafts.
     #[command(subcommand)]
     Post(Post),
     /// Start the remote MCP server on stdio.
@@ -46,29 +50,34 @@ pub enum Action {
         #[arg(long)]
         workspace: Option<PathBuf>,
     },
+    /// List and upload media on the remote site.
     #[command(subcommand)]
     Media(Media),
 }
 #[derive(clap::Subcommand)]
 pub enum Media {
+    /// List remote media files.
     List,
+    /// Upload a local file to the media library.
     Upload { path: PathBuf },
 }
 #[derive(clap::Subcommand)]
 pub enum Post {
+    /// List post summaries and tags.
     List {
         #[arg(long, default_value_t = 1)]
         page: u32,
     },
-    Get {
-        id: String,
-    },
+    /// Fetch one post with its full content.
+    Get { id: String },
+    /// Create a draft from standard input.
     Create {
         #[arg(long)]
         title: Option<String>,
         #[arg(long, required = true)]
         stdin: bool,
     },
+    /// Update a draft from standard input at a specific revision.
     Update {
         id: String,
         #[arg(long)]
@@ -76,6 +85,7 @@ pub enum Post {
         #[arg(long, required = true)]
         stdin: bool,
     },
+    /// Push Markdown and local images to a remote draft.
     Push {
         path: Option<PathBuf>,
         #[arg(long, conflicts_with = "path")]
@@ -86,10 +96,8 @@ pub enum Post {
         #[arg(long)]
         create_tags: bool,
     },
-    Pull {
-        id: String,
-        path: PathBuf,
-    },
+    /// Save a remote post as a local Markdown file.
+    Pull { id: String, path: PathBuf },
     /// Report local and remote changes for tracked files. Never writes content.
     Sync,
     /// Associate a renamed file with an existing draft after checking its revision.
@@ -99,12 +107,10 @@ pub enum Post {
         #[arg(long)]
         revision: i64,
     },
-    Diff {
-        path: PathBuf,
-    },
-    Preview {
-        id: String,
-    },
+    /// Compare local and remote changes without writing.
+    Diff { path: PathBuf },
+    /// Create a temporary draft preview link.
+    Preview { id: String },
     /// Publish a synced Markdown file, or use a post ID with --revision.
     Publish {
         #[arg(value_name = "FILE_OR_ID")]
@@ -112,6 +118,7 @@ pub enum Post {
         #[arg(long)]
         revision: Option<i64>,
     },
+    /// Return a published post to draft status.
     Unpublish {
         id: String,
         #[arg(long)]

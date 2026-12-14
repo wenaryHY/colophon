@@ -3,7 +3,8 @@ use serde::{Deserialize, Serialize};
 #[derive(Debug, Deserialize, utoipa::ToSchema)]
 pub struct CreateApiKeyRequest {
     pub name: String,
-    /// API Key 权限：`"read_only"` 或 `"read_write"`，默认为 `"read_only"`
+    /// API Key 权限。可传逗号分隔的细粒度 Scope，例如 `posts:drafts,posts:write,posts:preview`。
+    /// 也支持 `read_only`（默认）和 `read_write`。
     #[serde(default = "default_permissions")]
     pub permissions: String,
     /// ISO 8601 格式的过期时间，例如 "2026-12-31T23:59:59Z"，None 表示永不过期

@@ -24,6 +24,10 @@ export function remote() {
       return JSON.parse(status===0 ? result.stdout : result.stderr);
     };
     try {
+      const help = spawnSync(binary, ['--help'], {cwd,env,encoding:'utf8'});
+      expect(help.status).toBe(0);
+      expect(help.stdout).toMatch(/post\s+Manage remote posts/);
+      expect(help.stdout).toMatch(/media\s+List and upload media/);
       const mock = createServer();
       const methods:string[]=[];
       mock.on('request',(request,response)=>{

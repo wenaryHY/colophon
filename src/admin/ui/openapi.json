@@ -5567,7 +5567,7 @@
           },
           "permissions": {
             "type": "string",
-            "description": "API Key 权限：`\"read_only\"` 或 `\"read_write\"`，默认为 `\"read_only\"`"
+            "description": "API Key 权限。可传逗号分隔的细粒度 Scope，例如 `posts:drafts,posts:write,posts:preview`。\n也支持 `read_only`（默认）和 `read_write`。"
           }
         }
       },
