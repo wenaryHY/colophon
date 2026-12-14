@@ -22,7 +22,7 @@ impl From<CliStorageDriver> for StorageDriver {
 }
 
 #[derive(Parser)]
-#[command(name = "colophon", about = "A personal blog engine")]
+#[command(name = "colophon", version, about = "A personal blog engine")]
 struct Cli {
     #[command(flatten)]
     remote: remote::Options,

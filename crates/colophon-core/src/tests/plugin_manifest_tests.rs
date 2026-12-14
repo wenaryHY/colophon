@@ -67,6 +67,17 @@ version = "0.0.1"
     }
 
     #[test]
+    fn bundled_plugin_accepts_workspace_version() {
+        use crate::modules::plugin::loader::PluginLoader;
+        let manifest: PluginManifest = toml::from_str(include_str!(
+            "../../../../plugins/hello-world-a3f9b2c1/plugin.toml"
+        ))
+        .unwrap();
+        let loader = PluginLoader::new(PathBuf::from("."), env!("CARGO_PKG_VERSION"));
+        assert!(loader.check_version(&manifest).unwrap());
+    }
+
+    #[test]
     fn version_check_passes_when_host_newer() {
         use crate::modules::plugin::loader::PluginLoader;
 

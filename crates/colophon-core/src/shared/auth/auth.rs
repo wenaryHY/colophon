@@ -2,7 +2,7 @@
 use std::sync::Arc;
 
 #[cfg(feature = "axum")]
-use crate::modules::api_key::service::{hash_api_key, parse_expiry};
+use crate::modules::api_key::service::{hash_api_key, parse_expiry, valid_key_format};
 #[cfg(feature = "axum")]
 use axum::{
     extract::{FromRef, FromRequestParts, OptionalFromRequestParts},
@@ -184,7 +184,7 @@ where
         // An explicit key must authenticate on its own, even in a browser session.
         if let Some(value) = parts.headers.get("X-API-Key") {
             let key = value.to_str().map_err(|_| AppError::Unauthorized)?;
-            if key.trim().is_empty() || parts.headers.get_all("X-API-Key").iter().count() != 1 {
+            if !valid_key_format(key) || parts.headers.get_all("X-API-Key").iter().count() != 1 {
                 return Err(AppError::Unauthorized);
             }
             let owned = key.to_string();

@@ -18,7 +18,6 @@ use utoipa::{
 #[openapi(
     info(
         title = "Colophon CMS API",
-        version = "1.0.0",
         description = "个人博客引擎 / 无头 CMS API 文档",
         license(
             name = "AGPL-3.0",

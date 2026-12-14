@@ -17,14 +17,23 @@ pub fn parse_expiry(value: &str) -> Option<chrono::DateTime<chrono::Utc>> {
         .map(|date| date.and_utc())
 }
 
+const KEY_PREFIX: &str = "col_";
+
+#[must_use]
+pub fn valid_key_format(key: &str) -> bool {
+    key.strip_prefix(KEY_PREFIX).is_some_and(|suffix| {
+        suffix.len() == 64 && suffix.bytes().all(|byte| byte.is_ascii_hexdigit())
+    })
+}
+
 /// 生成新的 API Key
 /// 返回：(完整明文key仅展示一次, `key_prefix`, `key_hash`)
 #[must_use]
 pub fn generate_api_key_and_hash() -> (String, String, String) {
     let random_bytes: [u8; 32] = rand::random();
-    let raw = format!("ink_{}", hex::encode(random_bytes));
-    // 取前 12 个字符作为前缀，用于 UI 展示：ink_xxxxxxxx
-    let prefix = raw[..12.min(raw.len())].to_string();
+    let raw = format!("{KEY_PREFIX}{}", hex::encode(random_bytes));
+    // 取前 12 个字符作为前缀，用于 UI 展示：col_xxxxxxxx
+    let prefix = raw[..12].to_string();
     let hash = hex::encode(Sha256::digest(raw.as_bytes()));
     (raw, prefix, hash)
 }
@@ -53,15 +62,19 @@ mod tests {
     }
 
     #[test]
-    fn generated_key_starts_with_ink_prefix() {
+    fn generated_key_starts_with_col_prefix() {
         let (raw, _, _) = generate_api_key_and_hash();
-        assert!(raw.starts_with("ink_"));
+        assert!(raw.starts_with("col_"));
+        assert!(valid_key_format(&raw));
+        assert!(!valid_key_format(&raw.replace("col_", "old_")));
+        assert!(!valid_key_format(&raw[..67]));
+        assert!(!valid_key_format(&format!("col_{}", "z".repeat(64))));
     }
 
     #[test]
     fn generated_key_has_expected_length() {
         let (raw, _, _) = generate_api_key_and_hash();
-        // "ink_" (4) + 64 hex chars = 68
+        // "col_" (4) + 64 hex chars = 68
         assert_eq!(raw.len(), 68);
     }
 

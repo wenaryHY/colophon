@@ -104,7 +104,7 @@ mod plugin_manager_tests {
     }
 
     async fn discover(state: &AppState, root: &tempfile::TempDir) -> PluginManager {
-        let loader = PluginLoader::new(root.path().to_owned(), "1.0.0");
+        let loader = PluginLoader::new(root.path().to_owned(), env!("CARGO_PKG_VERSION"));
         PluginManager::load_with(loader.discover(&state.pool).await.unwrap())
     }
 
@@ -217,7 +217,10 @@ mod plugin_manager_tests {
         let manifest = PluginManifest::from_file(&dir.join("plugin.toml"))
             .expect("hello-world plugin.toml should parse");
 
-        let loader = PluginLoader::new(dir.parent().unwrap().to_path_buf(), "1.0.0");
+        let loader = PluginLoader::new(
+            dir.parent().unwrap().to_path_buf(),
+            env!("CARGO_PKG_VERSION"),
+        );
         assert!(loader.check_version(&manifest).unwrap());
 
         let discovered = crate::modules::plugin::loader::DiscoveredPlugin {

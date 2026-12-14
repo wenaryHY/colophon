@@ -142,8 +142,14 @@ def main() -> None:
     parser.add_argument("arch", choices=["x86_64", "aarch64"])
     parser.add_argument("output", type=Path)
     args = parser.parse_args()
-    smoke_test(args.binary.resolve(strict=True))
-    smoke_test(args.binary.resolve(strict=True), https=True)
+    binary = args.binary.resolve(strict=True)
+    reported = subprocess.check_output([str(binary), "--version"], text=True, timeout=10).strip()
+    version = reported.split()[-1]
+    print(f"Testing {reported}")
+    if os.environ.get("GITHUB_REF_TYPE") == "tag" and args.label != f"v{version}":
+        raise RuntimeError(f"Tag {args.label} does not match {reported}")
+    smoke_test(binary)
+    smoke_test(binary, https=True)
     print(package(args.binary, args.label, args.platform, args.arch, args.output))
 
 

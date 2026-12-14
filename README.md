@@ -7,6 +7,8 @@ Colophon is a self-hosted CMS for a themed blog or a headless site. One executab
 
 The default Linux x86_64 build is **about 50 MB** unpacked and **about 20 MB** as a compressed download. In our minimal deployment test, idle RSS was **about 25 MB**. [Measurement details](#performance-and-roadmap)
 
+**v2.0.0-rc.1** accepts only API keys starting with `col_`. When upgrading, create new keys in the admin panel and update the environment variables used by your CLI, MCP clients and CI.
+
 ## Quick start
 
 Download your platform archive from [GitHub Releases](https://github.com/wenaryHY/colophon/releases). Put the executable in an empty directory, run it from that directory, and open `http://127.0.0.1:2000/admin` to complete setup. The default configuration, admin bundle and default theme are embedded. Colophon creates its database and working directories on first launch.

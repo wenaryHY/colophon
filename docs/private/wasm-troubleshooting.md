@@ -6,7 +6,7 @@
 
 日志中出现：
 ```
-Wasm 运行时错误: failed to create cache directory: /var/lib/inkforge/.cache/wasmtime
+Wasm 运行时错误: failed to create cache directory: /var/lib/colophon/.cache/wasmtime
 ```
 
 ### 根因
@@ -14,7 +14,7 @@ Wasm 运行时错误: failed to create cache directory: /var/lib/inkforge/.cache
 extism 内嵌的 wasmtime 引擎**不认** `WASMTIME_CACHE_PATH`、`WASMTIME_CACHE_DISABLE` 等环境变量。
 它只根据 `$HOME/.cache/wasmtime` 推导缓存路径。
 
-colophon 用户的 passwd HOME=`/var/lib/inkforge`，但该目录不存在且 `ProtectHome=true` 阻止访问。
+colophon 用户的 passwd HOME=`/var/lib/colophon`，但该目录不存在且 `ProtectHome=true` 阻止访问。
 
 ### 修复
 
@@ -189,6 +189,6 @@ journalctl -u colophon --since "30 seconds ago" | grep "wasm module compiled"
 journalctl -u colophon --since "30 seconds ago" | grep "wasm hooks registered"
 
 # 3. 无缓存错误
-journalctl -u colophon --since "30 seconds ago" | grep -i "inkforge\|cache.*fail" | wc -l
+journalctl -u colophon --since "30 seconds ago" | grep -i "colophon\|cache.*fail" | wc -l
 # 预期：0
 ```

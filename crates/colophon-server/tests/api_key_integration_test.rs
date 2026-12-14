@@ -183,17 +183,8 @@ async fn test_api_key_lifecycle() {
         .as_str()
         .expect("id field missing in response");
 
-    // 断言返回完整 key（ink_ 前缀）
-    assert!(
-        full_key.starts_with("ink_"),
-        "API key should start with 'ink_', got: {}",
-        full_key
-    );
-    assert!(
-        full_key.len() > 12,
-        "API key should be longer than prefix, got length {}",
-        full_key.len()
-    );
+    assert!(full_key.starts_with("col_"));
+    assert_eq!(full_key.len(), 68);
     assert_eq!(
         api_key_data["name"].as_str().unwrap(),
         "my-test-key",
