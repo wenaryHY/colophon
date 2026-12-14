@@ -9,8 +9,6 @@ The default Linux x86_64 build is **about 50 MB** unpacked and **about 20 MB** a
 
 Linux release builds for x86_64 and ARM64 use static musl and rustls. Packaging rejects an ELF interpreter, shared libraries or versioned glibc imports. Both architectures must start in Debian 12, Ubuntu 22.04 and Rocky Linux 9 containers.
 
-**v1.0.0** accepts only API keys starting with `col_`. When upgrading, create new keys in the admin panel and update the environment variables used by your CLI, MCP clients and CI.
-
 ## Quick start
 
 Download your platform archive from [GitHub Releases](https://github.com/wenaryHY/colophon/releases). Put the executable in an empty directory, run it from that directory, and open `http://127.0.0.1:2000/admin` to complete setup. The default configuration, admin bundle and default theme are embedded. Colophon creates its database and working directories on first launch.
@@ -200,6 +198,13 @@ Use the exported `posts.json` and media in a static site generator, or fetch art
 - **Discussions**: [github.com/wenaryHY/colophon/discussions](https://github.com/wenaryHY/colophon/discussions)
 
 Pull requests are welcome. See the [Contributing Guide](CONTRIBUTING.md) for setup instructions and the full workflow.
+
+<details>
+<summary>Upgrading from an older version</summary>
+
+**v1.0.0** accepts only API keys starting with `col_`. When upgrading, create new keys in the admin panel and update the environment variables used by your CLI, MCP clients and CI.
+
+</details>
 
 ## License
 

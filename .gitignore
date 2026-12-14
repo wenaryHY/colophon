@@ -93,3 +93,7 @@ e2e/playwright-report/
 # Local Markdown sync state
 .colophon-sync.json
 .colophon-sync.lock
+
+# Others
+/agy-swarm-forge/
+/demo.html

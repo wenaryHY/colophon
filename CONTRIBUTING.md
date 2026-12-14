@@ -23,8 +23,8 @@ Not sure if a change is appropriate? Open an issue first to discuss.
 
 ## Before You Start
 
-- Rust 1.75+
-- Node.js 22+
+- Rust 1.94+
+- Node.js 22.12+
 - SQLite 3
 
 ```bash
@@ -51,16 +51,17 @@ npm run dev
 **Production build:**
 
 ```bash
-cargo build --release -p colophon
+npm run build --prefix src/admin/ui
+SQLX_OFFLINE=true cargo build --locked --release -p colophon-server --bin colophon
 ```
 
-The admin UI is automatically embedded during `cargo build`.
+The admin UI is embedded during `cargo build`, so run `npm run build --prefix src/admin/ui` **before your first build and after any change to the admin UI code**.
 
 **Testing:**
 
 ```bash
 # Backend
-cargo test -p colophon
+cargo test --workspace
 
 # Frontend type check + build
 cd src/admin/ui && npm run build
@@ -121,7 +122,7 @@ The backend must independently validate, sanitize, and authorize all incoming da
 
 - New features must include tests covering the main path and at least one edge case.
 - Bug fixes must include a regression test that reproduces the bug (red-green-refactor).
-- Backend: `cargo test -p colophon`. Frontend: `cd src/admin/ui && npm test`.
+- Backend: `cargo test --workspace`. Frontend: `cd src/admin/ui && npm test`.
 
 ---
 
@@ -180,7 +181,7 @@ You may use AI tools, but you must understand every line you submit.
 - [ ] UI works at 320px width (if applicable)
 
 **Testing**
-- [ ] Relevant tests added; `cargo test -p colophon` passes
+- [ ] Relevant tests added; `cargo test --workspace` passes
 - [ ] `cd src/admin/ui && npm run build` succeeds
 - [ ] No committed keys, tokens, or AI tool traces
 

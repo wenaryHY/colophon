@@ -9,8 +9,6 @@ Linux x86_64 默认构建的可执行文件**约 50 MB**，下载压缩包**约 
 
 Linux x86_64 和 ARM64 发布构建使用静态 musl 与 rustls。打包时检查 ELF 解释器、动态依赖和 glibc 版本符号，并在 Debian 12、Ubuntu 22.04 和 Rocky Linux 9 容器中验证启动。
 
-**v1.0.0** 仅接受以 `col_` 开头的 API 密钥。升级后请在后台重新签发密钥，并更新 CLI、MCP 和 CI 使用的环境变量。
-
 ## 快速开始
 
 从 [GitHub Releases](https://github.com/wenaryHY/colophon/releases) 下载平台压缩包。把可执行文件解压到空目录，在该目录启动，然后打开 `http://127.0.0.1:2000/admin` 完成首装。默认配置、后台构建产物和默认主题均内嵌，首次启动会创建数据库和工作目录。
@@ -196,10 +194,17 @@ colophon export --output ./static-data
 ## 社区
 
 - **Issues**: [github.com/wenaryHY/colophon/issues](https://github.com/wenaryHY/colophon/issues)
-- **参与贡献**: [CONTRIBUTING.md](CONTRIBUTING.md)
+- **参与贡献**: [CONTRIBUTING.zh-CN.md](CONTRIBUTING.zh-CN.md)
 - **Discussions**: [github.com/wenaryHY/colophon/discussions](https://github.com/wenaryHY/colophon/discussions)
 
-欢迎提交 Pull Request。环境搭建说明和完整工作流见 [贡献指南](CONTRIBUTING.md)。
+欢迎提交 Pull Request。环境搭建说明和完整工作流见 [贡献指南](CONTRIBUTING.zh-CN.md)。
+
+<details>
+<summary>从旧版升级</summary>
+
+**v1.0.0** 仅接受以 `col_` 开头的 API 密钥。升级后请在后台重新签发密钥，并更新 CLI、MCP 和 CI 使用的环境变量。
+
+</details>
 
 ## 许可证
 

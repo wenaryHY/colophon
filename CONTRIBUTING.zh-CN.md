@@ -22,8 +22,8 @@
 
 ## 开始之前
 
-- Rust 1.75+
-- Node.js 22+
+- Rust 1.94+
+- Node.js 22.12+
 - SQLite 3
 
 ```bash
@@ -46,16 +46,17 @@ npm run dev
 **生产环境构建：**
 
 ```bash
-cargo build --release -p colophon
+npm run build --prefix src/admin/ui
+SQLX_OFFLINE=true cargo build --locked --release -p colophon-server --bin colophon
 ```
 
-管理面板的前端静态资源会在 `cargo build` 时自动嵌入二进制文件中。
+管理面板的前端静态资源会在 `cargo build` 时嵌入二进制文件，因此**首次构建或修改管理后台代码前，需先执行 `npm run build --prefix src/admin/ui`**。
 
 **运行测试：**
 
 ```bash
 # 后端测试
-cargo test -p colophon
+cargo test --workspace
 
 # 前端类型检查与构建
 cd src/admin/ui && npm run build
@@ -118,7 +119,7 @@ cd src/admin/ui && npm run lint
 
 - 新功能必须附带测试，覆盖主路径以及至少一个边界情况。
 - 修复 Bug 时必须附带回归测试，以重现该 Bug（红-绿-重构流程）。
-- 后端测试：`cargo test -p colophon`。前端测试：`cd src/admin/ui && npm test`。
+- 后端测试：`cargo test --workspace`。前端测试：`cd src/admin/ui && npm test`。
 
 ---
 
@@ -177,7 +178,7 @@ cd src/admin/ui && npm run lint
 - [ ] UI 在 320px 宽度下工作正常（如适用）
 
 **测试**
-- [ ] 已添加相关测试；`cargo test -p colophon` 通过
+- [ ] 已添加相关测试；`cargo test --workspace` 通过
 - [ ] `cd src/admin/ui && npm run build` 构建成功
 - [ ] 不含提交的密钥、Token 或任何 AI 工具留下的痕迹
 
