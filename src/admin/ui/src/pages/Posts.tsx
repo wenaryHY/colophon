@@ -3,7 +3,8 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useQuery, useMutation } from '@tanstack/react-query';
 import { apiData, API_PREFIX, paginationPages, getQueryClient } from '../lib/api';
 import { SlotRenderer } from '../components/SlotRenderer';
-import type { AdminPost, Category, PaginatedResponse, Setting } from '../types';
+import type { components } from '../api/schema';
+import type { Category, PaginatedResponse, Setting } from '../types';
 import { PageHeader } from '../components/PageHeader';
 import { CollectionBar } from '../components/CollectionBar';
 import { Button } from '../components/Button';
@@ -100,7 +101,7 @@ export default function Posts() {
       if (search) params.set('keyword', search);
       if (categoryId) params.set('category_id', categoryId);
       if (status) params.set('status', status);
-      return apiData<PaginatedResponse<AdminPost>>(`${API_PREFIX}/admin/posts?${params.toString()}`);
+      return apiData<PaginatedResponse<components['schemas']['AdminPostListItem']>>(`${API_PREFIX}/admin/posts?${params.toString()}`);
     },
   });
 

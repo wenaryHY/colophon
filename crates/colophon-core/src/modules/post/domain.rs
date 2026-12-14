@@ -70,6 +70,30 @@ pub struct AdminPost {
     pub deleted_at: Option<String>,
 }
 
+#[derive(Debug, Clone, Serialize, FromRow, ToSchema)]
+pub struct AdminPostSummary {
+    pub revision: i64,
+    pub id: String,
+    pub author_id: String,
+    pub title: String,
+    pub slug: String,
+    pub excerpt: Option<String>,
+    pub cover_media_id: Option<String>,
+    pub status: PostStatus,
+    pub visibility: Visibility,
+    pub category_id: Option<String>,
+    pub allow_comment: bool,
+    pub pinned: bool,
+    pub content_type: ContentType,
+    pub custom_html_path: Option<String>,
+    pub page_render_mode: String,
+    pub published_at: Option<String>,
+    pub scheduled_at: Option<String>,
+    pub created_at: String,
+    pub updated_at: String,
+    pub deleted_at: Option<String>,
+}
+
 #[derive(Debug, Clone, FromRow)]
 pub struct CommentTargetPost {
     pub id: String,

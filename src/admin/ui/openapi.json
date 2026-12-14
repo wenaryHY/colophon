@@ -1250,7 +1250,7 @@
           "admin.posts"
         ],
         "summary": "GET /api/v1/admin/posts — 列出后台文章（管理员）",
-        "description": "返回所有状态的文章（包括草稿、已发布、私有），用于后台管理。\n需要 Admin 权限（通过 `AdminUser` 提取器验证）。\n\n# Query Parameters\n- `keyword` (optional): 标题/内容关键词模糊匹配\n- `status` (optional): 按状态过滤（`draft` | `published`）\n- `content_type` (optional): 按类型过滤（`post` | `page`）\n- `page` (optional, default: 1): 页码\n- `page_size` (optional, default: 10, max: 100): 每页数量\n\n# Response\n返回 `ApiResponse<PaginatedResponse<AdminPostResponse>>`，每个 item 包含：\n- `post`: 文章完整信息（包括状态、可见性等后台字段）\n- `tags`: 关联标签列表\n\n# Authentication\n需要携带有效的 session cookie（Admin 角色）。\n\n# Example\n```bash\n# 列出所有草稿\ncurl -b cookies.txt \"http://localhost:2000/api/v1/admin/posts?status=draft\"\n\n# 列出所有页面类型\ncurl -b cookies.txt \"http://localhost:2000/api/v1/admin/posts?content_type=page\"\n```",
+        "description": "返回所有状态的文章（包括草稿、已发布、私有），用于后台管理。\n需要 Admin 权限（通过 `AdminUser` 提取器验证）。\n\n# Query Parameters\n- `keyword` (optional): 标题/内容关键词模糊匹配\n- `status` (optional): 按状态过滤（`draft` | `published`）\n- `content_type` (optional): 按类型过滤（`post` | `page`）\n- `page` (optional, default: 1): 页码\n- `page_size` (optional, default: 10, max: 100): 每页数量\n\n# Response\n返回 `ApiResponse<PaginatedResponse<AdminPostListItem>>`，每个 item 包含：\n- `post`: 文章摘要和管理字段，正文请从文章详情接口获取\n- `tags`: 关联标签列表\n\n# Authentication\n需要携带有效的 session cookie（Admin 角色）。\n\n# Example\n```bash\n# 列出所有草稿\ncurl -b cookies.txt \"http://localhost:2000/api/v1/admin/posts?status=draft\"\n\n# 列出所有页面类型\ncurl -b cookies.txt \"http://localhost:2000/api/v1/admin/posts?content_type=page\"\n```",
         "operationId": "list_admin_posts",
         "parameters": [
           {
@@ -1336,7 +1336,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiResponse_PaginatedResponse_AdminPostResponse"
+                  "$ref": "#/components/schemas/ApiResponse_PaginatedResponse_AdminPostListItem"
                 }
               }
             }
@@ -2897,6 +2897,27 @@
           }
         }
       },
+      "AdminPostListItem": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/AdminPostSummary"
+          },
+          {
+            "type": "object",
+            "required": [
+              "tags"
+            ],
+            "properties": {
+              "tags": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/Tag"
+                }
+              }
+            }
+          }
+        ]
+      },
       "AdminPostResponse": {
         "allOf": [
           {
@@ -2933,6 +2954,108 @@
             }
           }
         ]
+      },
+      "AdminPostSummary": {
+        "type": "object",
+        "required": [
+          "revision",
+          "id",
+          "author_id",
+          "title",
+          "slug",
+          "status",
+          "visibility",
+          "allow_comment",
+          "pinned",
+          "content_type",
+          "page_render_mode",
+          "created_at",
+          "updated_at"
+        ],
+        "properties": {
+          "allow_comment": {
+            "type": "boolean"
+          },
+          "author_id": {
+            "type": "string"
+          },
+          "category_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "content_type": {
+            "$ref": "#/components/schemas/ContentType"
+          },
+          "cover_media_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "created_at": {
+            "type": "string"
+          },
+          "custom_html_path": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "deleted_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "excerpt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "type": "string"
+          },
+          "page_render_mode": {
+            "type": "string"
+          },
+          "pinned": {
+            "type": "boolean"
+          },
+          "published_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "revision": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "scheduled_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "slug": {
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/PostStatus"
+          },
+          "title": {
+            "type": "string"
+          },
+          "updated_at": {
+            "type": "string"
+          },
+          "visibility": {
+            "$ref": "#/components/schemas/Visibility"
+          }
+        }
       },
       "ApiKeyListItem": {
         "type": "object",
@@ -3766,7 +3889,7 @@
           }
         }
       },
-      "ApiResponse_PaginatedResponse_AdminPostResponse": {
+      "ApiResponse_PaginatedResponse_AdminPostListItem": {
         "type": "object",
         "description": "通用 API 响应包装。\n\nutoipa 5 移除了 `#[aliases]` 支持，泛型 `ApiResponse<T>` 通过 `schemas()` 直接注册\n具体实例（如 `ApiResponse<LoginResponseData>`）来生成具名 schema。",
         "required": [
@@ -3791,7 +3914,7 @@
                 "items": {
                   "allOf": [
                     {
-                      "$ref": "#/components/schemas/AdminPost"
+                      "$ref": "#/components/schemas/AdminPostSummary"
                     },
                     {
                       "type": "object",
@@ -3799,22 +3922,6 @@
                         "tags"
                       ],
                       "properties": {
-                        "content_document": {
-                          "oneOf": [
-                            {
-                              "type": "null"
-                            },
-                            {
-                              "$ref": "#/components/schemas/ArticleDocument"
-                            }
-                          ]
-                        },
-                        "custom_html_source": {
-                          "type": [
-                            "string",
-                            "null"
-                          ]
-                        },
                         "tags": {
                           "type": "array",
                           "items": {
@@ -6348,7 +6455,7 @@
           }
         }
       },
-      "PaginatedResponse_AdminPostResponse": {
+      "PaginatedResponse_AdminPostListItem": {
         "type": "object",
         "required": [
           "items",
@@ -6360,7 +6467,7 @@
             "items": {
               "allOf": [
                 {
-                  "$ref": "#/components/schemas/AdminPost"
+                  "$ref": "#/components/schemas/AdminPostSummary"
                 },
                 {
                   "type": "object",
@@ -6368,22 +6475,6 @@
                     "tags"
                   ],
                   "properties": {
-                    "content_document": {
-                      "oneOf": [
-                        {
-                          "type": "null"
-                        },
-                        {
-                          "$ref": "#/components/schemas/ArticleDocument"
-                        }
-                      ]
-                    },
-                    "custom_html_source": {
-                      "type": [
-                        "string",
-                        "null"
-                      ]
-                    },
                     "tags": {
                       "type": "array",
                       "items": {

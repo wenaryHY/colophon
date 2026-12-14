@@ -3,7 +3,8 @@ use std::collections::HashMap;
 use sqlx::FromRow;
 
 use crate::modules::post::domain::{
-    AdminPost, CommentTargetPost, PublicPostDetail, PublicPostSummary, SitemapItem,
+    AdminPost, AdminPostSummary, CommentTargetPost, PublicPostDetail, PublicPostSummary,
+    SitemapItem,
 };
 use crate::modules::post::post_types::{ContentType, PostStatus, Visibility};
 use crate::modules::tag::domain::Tag;
@@ -481,12 +482,16 @@ pub async fn list_admin_posts<'e, E>(
     category_id: Option<&str>,
     limit: i64,
     offset: i64,
-) -> Result<Vec<AdminPost>, sqlx::Error>
+) -> Result<Vec<AdminPostSummary>, sqlx::Error>
 where
     E: sqlx::Executor<'e, Database = sqlx::Sqlite>,
 {
-    let mut builder =
-        sqlx::QueryBuilder::<sqlx::Sqlite>::new("SELECT * FROM posts WHERE deleted_at IS NULL");
+    let mut builder = sqlx::QueryBuilder::<sqlx::Sqlite>::new(
+        "SELECT revision, id, author_id, title, slug, excerpt, cover_media_id, status, visibility,
+            category_id, allow_comment, pinned, content_type, custom_html_path, page_render_mode,
+            published_at, scheduled_at, created_at, updated_at, deleted_at
+            FROM posts WHERE deleted_at IS NULL",
+    );
 
     if let Some(id) = category_id {
         builder.push(" AND category_id = ").push_bind(id);
@@ -514,7 +519,7 @@ where
     builder.push(" OFFSET ").push_bind(offset);
 
     builder
-        .build_query_as::<AdminPost>()
+        .build_query_as::<AdminPostSummary>()
         .fetch_all(executor)
         .await
 }

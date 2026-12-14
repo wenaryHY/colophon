@@ -219,7 +219,7 @@ pub async fn get_public_post(state: Arc<AppState>, slug: &str) -> AppResult<Publ
 pub async fn list_admin_posts(
     state: Arc<AppState>,
     query: PostQuery,
-) -> AppResult<PaginatedResponse<AdminPostResponse>> {
+) -> AppResult<PaginatedResponse<super::dto::AdminPostListItem>> {
     let (page, page_size, offset) = query.pagination().normalized(10, 100);
     let posts = repository::list_admin_posts(
         &state.pool,
@@ -247,12 +247,7 @@ pub async fn list_admin_posts(
     let mut items = Vec::with_capacity(posts.len());
     for post in posts {
         let tags = tags_map.get(&post.id).cloned().unwrap_or_default();
-        items.push(AdminPostResponse {
-            custom_html_source: None,
-            post,
-            tags,
-            content_document: None,
-        });
+        items.push(super::dto::AdminPostListItem { post, tags });
     }
 
     Ok(PaginatedResponse::new(items, page, page_size, total))

@@ -79,7 +79,10 @@ use crate::{
 
 use super::{
     document::{ArticleDocument, render_for_storage},
-    dto::{AdminPostResponse, CreatePostRequest, PostQuery, PublicPostResponse, SearchQuery},
+    dto::{
+        AdminPostListItem, AdminPostResponse, CreatePostRequest, PostQuery, PublicPostResponse,
+        SearchQuery,
+    },
     post_types::{ContentType, PostStatus, Visibility},
     service,
 };
@@ -247,8 +250,8 @@ pub async fn search_posts(
 /// - `page_size` (optional, default: 10, max: 100): 每页数量
 ///
 /// # Response
-/// 返回 `ApiResponse<PaginatedResponse<AdminPostResponse>>`，每个 item 包含：
-/// - `post`: 文章完整信息（包括状态、可见性等后台字段）
+/// 返回 `ApiResponse<PaginatedResponse<AdminPostListItem>>`，每个 item 包含：
+/// - `post`: 文章摘要和管理字段，正文请从文章详情接口获取
 /// - `tags`: 关联标签列表
 ///
 /// # Authentication
@@ -268,7 +271,7 @@ pub async fn search_posts(
     tag = "admin.posts",
     params(PostQuery),
     responses(
-        (status = 200, description = "文章列表", body = ApiResponse<PaginatedResponse<AdminPostResponse>>),
+        (status = 200, description = "文章列表", body = ApiResponse<PaginatedResponse<AdminPostListItem>>),
         (status = 401, description = "未认证"),
         (status = 403, description = "无管理员权限"),
     ),
@@ -278,7 +281,7 @@ pub async fn list_admin_posts(
     State(state): State<Arc<AppState>>,
     _admin: AdminUser,
     Query(query): Query<PostQuery>,
-) -> AppResult<Json<ApiResponse<PaginatedResponse<AdminPostResponse>>>> {
+) -> AppResult<Json<ApiResponse<PaginatedResponse<AdminPostListItem>>>> {
     Ok(Json(ApiResponse::success(
         service::list_admin_posts(state, query).await?,
     )))

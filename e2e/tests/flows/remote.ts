@@ -30,6 +30,8 @@ export function remote() {
         methods.push(request.method!);
         if (methods.length === 1 || request.method === 'POST') {
           response.writeHead(429,{'Retry-After':'1'}).end();
+        } else if (request.url?.includes('/posts?')) {
+          response.end(JSON.stringify({items:[{id:'legacy',content_html:'html',content_md:'text'}]}));
         } else {
           response.end(JSON.stringify({site:'local',scopes:['posts:drafts','posts:preview']}));
         }
@@ -41,6 +43,8 @@ export function remote() {
         const local={...env,COLOPHON_URL:'http://127.0.0.1:'+address.port,COLOPHON_API_KEY:'synthetic'};
         await expect(promisify(execFile)(binary,['post','preview','mock'],{cwd,env:local,timeout:8000})).rejects.toMatchObject({code:7});
         expect(methods).toEqual(['GET','GET','POST']);
+        const legacy = await promisify(execFile)(binary,['post','list','--json'],{cwd,env:local,timeout:8000});
+        expect(JSON.parse(legacy.stdout).items).toEqual([{id:'legacy'}]);
       } finally { mock.close(); }
       await run(['post','list','--json']);
       expect(await readdir(cwd)).toEqual([]);
@@ -90,6 +94,17 @@ export function remote() {
       const push=['post','push','note.md','--json'];
       const first=(await run(push));
       expect(first.content_md).toContain('/uploads/');
+      const list = await run(['post','list','--json']);
+      const rows = (await (await page.request.get('/api/v1/admin/posts?content_type=post')).json()).data;
+      for (const result of [list, rows]) {
+        const summary = result.items.find((item: { id: string }) => item.id === first.id);
+        expect(summary.revision).toBe(first.revision);
+        expect(summary.tags).toEqual(first.tags);
+        for (const key of ['content_md','content_html','content_document','custom_html_source']) {
+          expect(summary).not.toHaveProperty(key);
+        }
+      }
+      expect((await run(['post','get',first.id])).content_md).toBe(first.content_md);
       expect(first.cover_media_id).toBeTruthy();
       expect(await readFile(file,'utf8')).toBe(markdown);
       expect((await run(push)).revision).toBe(first.revision);
@@ -99,7 +114,11 @@ export function remote() {
       expect(next.cover_media_id).toBe(first.cover_media_id);
       expect(next.slug).toBe('new-remote-note');
       expect((await run(['post','sync']))['note.md'].modified).toBe(false);
+      await writeFile(path.join(cwd,'img.png'),Buffer.concat([TINY_PNG_BUFFER, Buffer.from('edited')]));
+      await run(['post','publish','note.md'],5);
+      await writeFile(path.join(cwd,'img.png'),TINY_PNG_BUFFER);
       await writeFile(file,markdown+'Local changes');
+      await run(['post','publish','./note.md'],5);
       await run(['post','pull',first.id,'note.md'],5);
       expect(await readFile(file,'utf8')).toContain('Local changes');
       const url=(await run(['post','preview',first.id])).url;
@@ -110,6 +129,9 @@ export function remote() {
       await expect.poll(() => page.frameLocator('iframe').locator('img').first().evaluate(img => (img as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
       const changed=await run(['post','update',first.id,'--revision',String(next.revision),'--stdin'],0,'Remote edit');
       expect(changed.content_md).toBe('Remote edit');
+      await writeFile(file,markdown.replace('remote-note','new-remote-note'));
+      await run(['post','publish','./note.md'],5);
+      await writeFile(file,markdown+'Local changes');
       expect((await run(push,5)).code).toBe(5);
       expect((await run(['post','diff','note.md'])).remote_changed).toBe(true);
       await run(['post','pull',first.id,'copy.md']);
@@ -136,6 +158,14 @@ export function remote() {
       expect(published.status).toBe('published');
       const draft=await run(['post','unpublish',first.id,'--revision',String(published.revision)]);
       expect(draft.status).toBe('draft');
+      await run(['post','pull',first.id,'review.md']);
+      const review = path.join(cwd,'review.md');
+      const before = await readFile(review,'utf8');
+      const live = await run(['post','publish','./review.md']);
+      expect(live.id).toBe(first.id);
+      expect(live.status).toBe('published');
+      expect((await run(['post','diff','review.md'])).remote_changed).toBe(false);
+      expect(await readFile(review,'utf8')).toBe(before);
       await page.request.delete('/api/v1/admin/posts/'+first.id);
     } finally {
       await page.request.delete(keys+'/'+key.id);

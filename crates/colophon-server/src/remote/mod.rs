@@ -105,10 +105,12 @@ pub enum Post {
     Preview {
         id: String,
     },
+    /// Publish a synced Markdown file, or use a post ID with --revision.
     Publish {
-        id: String,
+        #[arg(value_name = "FILE_OR_ID")]
+        target: String,
         #[arg(long)]
-        revision: i64,
+        revision: Option<i64>,
     },
     Unpublish {
         id: String,
@@ -220,6 +222,25 @@ impl Api {
     }
     async fn get(&self, path: &str) -> Result<Value> {
         send(self.client.get(self.admin(path))).await
+    }
+    async fn list_posts(&self, page: u32) -> Result<Value> {
+        let mut result = self
+            .get(&format!("posts?content_type=post&page={page}"))
+            .await?;
+        // Older servers include the complete article in each row.
+        if let Some(items) = result["items"].as_array_mut() {
+            for row in items.iter_mut().filter_map(Value::as_object_mut) {
+                for field in [
+                    "content_md",
+                    "content_html",
+                    "content_document",
+                    "custom_html_source",
+                ] {
+                    row.remove(field);
+                }
+            }
+        }
+        Ok(result)
     }
     async fn post(&self, id: &str) -> Result<Value> {
         self.get(&format!("posts/{}", safe_id(id)?)).await
@@ -404,13 +425,18 @@ impl Remote {
                 return Ok(None);
             }
             Action::Post(post) => match post {
-                Post::List { page } => {
-                    api.get(&format!("posts?content_type=post&page={page}"))
-                        .await?
-                }
+                Post::List { page } => api.list_posts(*page).await?,
                 Post::Get { id } => api.post(id).await?,
                 Post::Preview { id } => api.preview(id).await?,
-                Post::Publish { id, revision } | Post::Unpublish { id, revision } => {
+                Post::Publish {
+                    target,
+                    revision: None,
+                } => sync::publish(&api, Path::new(target)).await?,
+                Post::Publish {
+                    target: id,
+                    revision: Some(revision),
+                }
+                | Post::Unpublish { id, revision } => {
                     let status = if matches!(post, Post::Publish { .. }) {
                         "published"
                     } else {

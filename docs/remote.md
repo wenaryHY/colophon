@@ -23,7 +23,8 @@
 
 ```sh
 colophon login --url https://blog.example.org
-colophon post list --page 1 --json
+colophon post list --page 1 --json  # 只列摘要和标签
+colophon post get POST_ID --json     # 获取正文
 colophon login --profile work --url https://work.example.org --key-env COLOPHON_WORK_KEY
 colophon post list --profile work --json
 ```
@@ -54,11 +55,14 @@ colophon post bind notes/renamed.md POST_ID --revision 3
 cat article.md | colophon post create --stdin --title '标题'
 cat article.md | colophon post update POST_ID --stdin --revision 3
 cat article.md | colophon post push --stdin --base-dir .
-colophon post publish POST_ID --revision 4
+colophon post publish ./article.md   # 发布当前站点上次同步的版本
+colophon post publish --revision 4 POST_ID
 colophon post unpublish POST_ID --revision 5
 colophon media list
 colophon media upload notes/photo.png
 ```
+
+按路径发布会读取 `.colophon-sync.json` 中当前站点对应的文章 ID 和版本号。修改 Markdown 或本地图片后，请先运行 `colophon post push`。若本地有未同步修改或远端版本已变化，发布会停止并返回退出码 5。发布成功后只更新本地同步记录，原始笔记保持不变。
 
 - YAML 可包含 `title`、`slug`、`excerpt`、`category_id`、`tag_ids`、`cover` 或 `cover_media_id`。推送只写 Markdown 草稿。图片路径相对文章文件，不能越出根目录。服务端核对转换前原图的 SHA-256。WebP 为异步生成的衍生资源，正文引用媒体的稳定公开地址。
 - push 在提交副本中替换图片引用。首次成功后将站点 ID、路径、文章 ID、版本号与摘要存入 `.colophon-sync.json`。请忽略该文件和 `.colophon-sync.lock`。stdin 模式没有文件绑定，每次 push 创建新草稿。

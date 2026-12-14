@@ -98,6 +98,13 @@ pub struct PublicPostResponse {
 }
 
 #[derive(Debug, Serialize, utoipa::ToSchema)]
+pub struct AdminPostListItem {
+    #[serde(flatten)]
+    pub post: super::domain::AdminPostSummary,
+    pub tags: Vec<Tag>,
+}
+
+#[derive(Debug, Serialize, utoipa::ToSchema)]
 pub struct AdminPostResponse {
     #[serde(flatten)]
     pub post: super::domain::AdminPost,

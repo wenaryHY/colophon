@@ -260,6 +260,38 @@ impl Workspace {
     }
 }
 
+pub async fn publish(api: &Api, path: &Path) -> Result<Value> {
+    let mut w = Workspace::open(path).await?;
+    let last = &w.state["sites"][&api.site][&w.key];
+    let id = last["post_id"].as_str().context(
+        "file is not synced to this site; run post push first or specify POST_ID --revision N",
+    )?;
+    let revision = last["remote_revision"]
+        .as_i64()
+        .context("missing sync revision")?;
+    let text = fs::read_to_string(&w.path).await?;
+    let base = w.path.parent().context("missing parent")?;
+    let (_, hash) = prepare(api, &text, base, Some(&w.root), false, false).await?;
+    if last["last_synced_hash"] != hash {
+        return Err(Failure(
+            5,
+            409,
+            "local changes; run post push before publishing".into(),
+        )
+        .into());
+    }
+    let result = api
+        .write(
+            Some(id),
+            Some(revision),
+            json!({"status":"published"}),
+            None,
+        )
+        .await?;
+    w.save(api, &result, &hash).await?;
+    Ok(result)
+}
+
 pub async fn push(api: &Api, path: &Path, diff: bool, create_tags: bool) -> Result<Value> {
     let mut w = Workspace::open(path).await?;
     let text = fs::read_to_string(&w.path).await?;

@@ -130,7 +130,7 @@ impl Agent {
         let id = || string("id");
         let revision = args["revision"].as_i64();
         match name {
-            "list_posts" => api.get("posts?content_type=post").await,
+            "list_posts" => api.list_posts(1).await,
             "get_post" => api.post(id()?).await,
             "diff_post" => {
                 let remote = api.post(id()?).await?;

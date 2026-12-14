@@ -432,8 +432,8 @@ export interface paths {
          *     - `page_size` (optional, default: 10, max: 100): 每页数量
          *
          *     # Response
-         *     返回 `ApiResponse<PaginatedResponse<AdminPostResponse>>`，每个 item 包含：
-         *     - `post`: 文章完整信息（包括状态、可见性等后台字段）
+         *     返回 `ApiResponse<PaginatedResponse<AdminPostListItem>>`，每个 item 包含：
+         *     - `post`: 文章摘要和管理字段，正文请从文章详情接口获取
          *     - `tags`: 关联标签列表
          *
          *     # Authentication
@@ -1110,10 +1110,36 @@ export interface components {
             updated_at: string;
             visibility: components["schemas"]["Visibility"];
         };
+        AdminPostListItem: components["schemas"]["AdminPostSummary"] & {
+            tags: components["schemas"]["Tag"][];
+        };
         AdminPostResponse: components["schemas"]["AdminPost"] & {
             content_document?: null | components["schemas"]["ArticleDocument"];
             custom_html_source?: string | null;
             tags: components["schemas"]["Tag"][];
+        };
+        AdminPostSummary: {
+            allow_comment: boolean;
+            author_id: string;
+            category_id?: string | null;
+            content_type: components["schemas"]["ContentType"];
+            cover_media_id?: string | null;
+            created_at: string;
+            custom_html_path?: string | null;
+            deleted_at?: string | null;
+            excerpt?: string | null;
+            id: string;
+            page_render_mode: string;
+            pinned: boolean;
+            published_at?: string | null;
+            /** Format: int64 */
+            revision: number;
+            scheduled_at?: string | null;
+            slug: string;
+            status: components["schemas"]["PostStatus"];
+            title: string;
+            updated_at: string;
+            visibility: components["schemas"]["Visibility"];
         };
         ApiKeyListItem: {
             created_at: string;
@@ -1417,13 +1443,11 @@ export interface components {
          *     utoipa 5 移除了 `#[aliases]` 支持，泛型 `ApiResponse<T>` 通过 `schemas()` 直接注册
          *     具体实例（如 `ApiResponse<LoginResponseData>`）来生成具名 schema。
          */
-        ApiResponse_PaginatedResponse_AdminPostResponse: {
+        ApiResponse_PaginatedResponse_AdminPostListItem: {
             /** Format: int32 */
             code: number;
             data?: {
-                items: (components["schemas"]["AdminPost"] & {
-                    content_document?: null | components["schemas"]["ArticleDocument"];
-                    custom_html_source?: string | null;
+                items: (components["schemas"]["AdminPostSummary"] & {
                     tags: components["schemas"]["Tag"][];
                 })[];
                 pagination: components["schemas"]["PaginationMeta"];
@@ -2226,10 +2250,8 @@ export interface components {
             }[];
             pagination: components["schemas"]["PaginationMeta"];
         };
-        PaginatedResponse_AdminPostResponse: {
-            items: (components["schemas"]["AdminPost"] & {
-                content_document?: null | components["schemas"]["ArticleDocument"];
-                custom_html_source?: string | null;
+        PaginatedResponse_AdminPostListItem: {
+            items: (components["schemas"]["AdminPostSummary"] & {
                 tags: components["schemas"]["Tag"][];
             })[];
             pagination: components["schemas"]["PaginationMeta"];
@@ -3453,7 +3475,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ApiResponse_PaginatedResponse_AdminPostResponse"];
+                    "application/json": components["schemas"]["ApiResponse_PaginatedResponse_AdminPostListItem"];
                 };
             };
             /** @description 未认证 */
