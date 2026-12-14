@@ -7,9 +7,9 @@ Colophon is a self-hosted CMS for a themed blog or a headless site. One executab
 
 The default Linux x86_64 build is **about 50 MB** unpacked and **about 20 MB** as a compressed download. In our minimal deployment test, idle RSS was **about 25 MB**. [Measurement details](#performance-and-roadmap)
 
-Linux release builds for x86_64 and ARM64 use static musl and rustls. Packaging rejects an ELF interpreter, shared libraries or versioned glibc imports. Both architectures must start in Debian 12, Ubuntu 22.04 and Rocky Linux 9 containers. The original v2.0.0-rc.1 tag predates this fix.
+Linux release builds for x86_64 and ARM64 use static musl and rustls. Packaging rejects an ELF interpreter, shared libraries or versioned glibc imports. Both architectures must start in Debian 12, Ubuntu 22.04 and Rocky Linux 9 containers.
 
-**v2.0.0-rc.1** accepts only API keys starting with `col_`. When upgrading, create new keys in the admin panel and update the environment variables used by your CLI, MCP clients and CI.
+**v1.0.0** accepts only API keys starting with `col_`. When upgrading, create new keys in the admin panel and update the environment variables used by your CLI, MCP clients and CI.
 
 ## Quick start
 

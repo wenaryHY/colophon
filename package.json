@@ -1,6 +1,6 @@
 {
   "name": "colophon",
-  "version": "2.0.0-rc.1",
+  "version": "1.0.0",
   "private": true,
   "scripts": {
     "dev": "concurrently -n rust,vite -c blue,green \"cargo run -p colophon-server --bin colophon\" \"npm run dev --prefix src/admin/ui\"",

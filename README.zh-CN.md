@@ -7,9 +7,9 @@ Colophon 是自托管 CMS，可运行带主题的博客，也可为 Headless 站
 
 Linux x86_64 默认构建的可执行文件**约 50 MB**，下载压缩包**约 20 MB**。最小部署下实测空闲常驻内存（RSS）**约 25 MB**。[查看测量方法](#性能与路线图)
 
-Linux x86_64 和 ARM64 发布构建使用静态 musl 与 rustls。打包时检查 ELF 解释器、动态依赖和 glibc 版本符号，并在 Debian 12、Ubuntu 22.04 和 Rocky Linux 9 容器中验证启动。原始 v2.0.0-rc.1 标签不包含此修复。
+Linux x86_64 和 ARM64 发布构建使用静态 musl 与 rustls。打包时检查 ELF 解释器、动态依赖和 glibc 版本符号，并在 Debian 12、Ubuntu 22.04 和 Rocky Linux 9 容器中验证启动。
 
-**v2.0.0-rc.1** 仅接受以 `col_` 开头的 API 密钥。升级后请在后台重新签发密钥，并更新 CLI、MCP 和 CI 使用的环境变量。
+**v1.0.0** 仅接受以 `col_` 开头的 API 密钥。升级后请在后台重新签发密钥，并更新 CLI、MCP 和 CI 使用的环境变量。
 
 ## 快速开始
 

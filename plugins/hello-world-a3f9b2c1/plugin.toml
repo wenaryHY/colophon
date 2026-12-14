@@ -6,7 +6,7 @@ description = "Wasm 插件示例：拦截 post.before_save Filter 钩子，修�
 author = "Colophon Team"
 
 [engine]
-colophon = ">=2.0.0-rc.1"
+colophon = ">=1.0.0"
 
 [hooks]
 listen = [
