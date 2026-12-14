@@ -93,17 +93,38 @@ pub async fn private(mut response: Response) -> Response {
 #[utoipa::path(post,path="/api/v1/admin/posts/{id}/preview-token",params(("id"=String,Path)),responses((status=200,body=serde_json::Value)))]
 pub async fn issue(
     State(state): State<Arc<AppState>>,
-    _admin: AdminUser,
+    admin: AdminUser,
     grant: Option<Extension<Grant>>,
     Path(id): Path<String>,
 ) -> AppResult<Json<Value>> {
-    let grant = grant.ok_or(AppError::Forbidden)?;
     let token = hex::encode(rand::random::<[u8; 32]>());
     let digest = hex::encode(Sha256::digest(token.as_bytes()));
+    let mut tx = state.pool.begin().await?;
     sqlx::query("DELETE FROM preview_tokens WHERE expires<=unixepoch()")
-        .execute(&state.pool)
+        .execute(&mut *tx)
         .await?;
-    let inserted=sqlx::query("INSERT INTO preview_tokens SELECT ?,?,id,revision,unixepoch()+600 FROM posts WHERE id=? AND deleted_at IS NULL AND status='draft' AND content_type='post'").bind(digest).bind(&grant.key_id).bind(&id).execute(&state.pool).await?;
+    sqlx::query("DELETE FROM session_preview_tokens WHERE expires<=unixepoch()")
+        .execute(&mut *tx)
+        .await?;
+    let inserted = if let Some(Extension(grant)) = grant {
+        sqlx::query(
+            "INSERT INTO preview_tokens (digest,key_id,post_id,revision,expires)
+            SELECT ?,?,id,revision,unixepoch()+600 FROM posts
+            WHERE id=? AND deleted_at IS NULL AND status='draft' AND content_type='post'",
+        )
+        .bind(digest)
+        .bind(grant.key_id)
+        .bind(&id)
+        .execute(&mut *tx)
+        .await?
+    } else {
+        sqlx::query("INSERT INTO session_preview_tokens
+            SELECT ?,u.id,u.token_version,p.id,p.revision,unixepoch()+600
+            FROM posts p JOIN users u ON u.id=? AND u.role='admin' AND u.status='active' AND u.deleted_at IS NULL
+            WHERE p.id=? AND p.deleted_at IS NULL AND p.status='draft' AND p.content_type='post'")
+            .bind(digest).bind(admin.0.id).bind(&id).execute(&mut *tx).await?
+    };
+    tx.commit().await?;
     if inserted.rows_affected() != 1 {
         return Err(AppError::NotFound(id));
     }
@@ -130,7 +151,16 @@ if(token)fetch(location.pathname,{headers:{Authorization:"Bearer "+token},creden
         .and_then(|v| v.strip_prefix("Bearer "))
         .ok_or(AppError::Unauthorized)?;
     let hash = hex::encode(Sha256::digest(token.as_bytes()));
-    let (revision,expiry):(i64,Option<String>)=sqlx::query_as("SELECT t.revision,k.expires_at FROM preview_tokens t JOIN api_keys k ON k.id=t.key_id JOIN users u ON u.id=k.user_id WHERE u.role='admin' AND t.digest=? AND t.post_id=? AND t.expires>unixepoch()").bind(hash).bind(&id).fetch_optional(&state.pool).await?.ok_or(AppError::Unauthorized)?;
+    let (revision,expiry):(i64,Option<String>)=sqlx::query_as(
+        "SELECT t.revision,k.expires_at FROM preview_tokens t
+         JOIN api_keys k ON k.id=t.key_id JOIN users u ON u.id=k.user_id
+         WHERE u.role='admin' AND u.status='active' AND u.deleted_at IS NULL
+           AND t.digest=?1 AND t.post_id=?2 AND t.expires>unixepoch()
+         UNION ALL
+         SELECT t.revision,NULL FROM session_preview_tokens t JOIN users u ON u.id=t.user_id
+         WHERE u.role='admin' AND u.status='active' AND u.deleted_at IS NULL AND u.token_version=t.token_version
+           AND t.digest=?1 AND t.post_id=?2 AND t.expires>unixepoch()")
+        .bind(hash).bind(&id).fetch_optional(&state.pool).await?.ok_or(AppError::Unauthorized)?;
     if expiry
         .as_deref()
         .is_some_and(|v| parse_expiry(v).is_none_or(|e| e <= chrono::Utc::now()))

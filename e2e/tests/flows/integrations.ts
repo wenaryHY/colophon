@@ -31,6 +31,12 @@ export function integrations() {
     const {data:post} = await first.json();
     expect((await (await create()).json()).data.id).toBe(post.id);
     const path = posts+'/'+post.id;
+    const sessionPreview = await api.post(path+'/preview-token');
+    expect(sessionPreview.status()).toBe(200);
+    const [url, token] = (await sessionPreview.json()).url.split('#');
+    const readSession = (path = url) => api.get(path, {headers: {Authorization: 'Bearer ' + token}});
+    expect((await readSession()).status()).toBe(200);
+    expect((await readSession(url+'-other')).status()).toBe(401);
     const issuePreview = await api.post(path+'/preview-token',{headers});
     expect(issuePreview.status()).toBe(200);
     const [preview, secret] = (await issuePreview.json()).url.split('#');
@@ -46,6 +52,7 @@ export function integrations() {
     expect((await update({status:'published'})).status()).toBe(403);
     expect((await update({title:'Updated'})).status()).toBe(200);
     expect((await readPreview(preview)).status()).toBe(403);
+    expect((await readSession()).status()).toBe(403);
     expect((await update({title:'Stale'})).status()).toBe(409);
     expect((await api.delete(path,{headers})).status()).toBe(403);
     expect((await api.delete(keys+'/'+key.id)).ok()).toBe(true);
