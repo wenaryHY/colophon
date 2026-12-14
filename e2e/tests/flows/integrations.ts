@@ -93,6 +93,15 @@ export function integrations() {
       await page.goto('/admin/api-keys');
       await page.getByRole('button', {name:'新建密钥'}).click();
       await page.locator('#create-key input[required]').fill('Reader & Blog');
+      const permissions = page.locator('#create-key select');
+      await permissions.selectOption('scoped');
+      const scopes = page.locator('.key-scopes');
+      await expect(scopes.getByRole('checkbox')).toHaveCount(10);
+      await expect(scopes.locator('small')).toHaveCount(10);
+      await scopes.getByRole('checkbox', {name:/读取文章与草稿/}).check();
+      await expect(scopes).toContainText('backup:restore');
+      expect(await scopes.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+      await permissions.selectOption('read_only');
       const expiry = '2099-01-01T12:00';
       await page.locator('input[type=datetime-local]').fill(expiry);
       const created = page.waitForResponse(r => r.url().endsWith('/admin/api-keys') && r.request().method() === 'POST');

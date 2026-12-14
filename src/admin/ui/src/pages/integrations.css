@@ -29,3 +29,15 @@
   .integration-actions { grid-column: 1/-1; justify-content: flex-start; }
   .integration-actions .integration-switch { margin-left: auto; }
 }
+
+.key-scopes {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr));
+  gap: 12px;
+  min-width: 0;
+  border: 0;
+  padding: 8px 0;
+}
+.key-scopes label { display: flex; flex-direction: row; align-items: flex-start; gap: 8px; cursor: pointer; }
+.key-scopes input[type=checkbox] { flex: none; width: 18px; height: 18px; }
+.key-scopes code, .key-scopes small { display: block; margin-top: 4px; font-size: 12px; line-height: 1.5; color: var(--md-on-surface-variant); overflow-wrap: anywhere; }

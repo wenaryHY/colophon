@@ -1,3 +1,4 @@
+import { scopeLabels } from '../i18n/dict/scopes';
 import { Copy, Pencil, Plus, KeyRound } from 'lucide-react';
 import './integrations.css';
 import { useState } from 'react';
@@ -198,9 +199,19 @@ export default function ApiKeys() {
             <option value="read_write">{t('readWrite')} (read_write)</option>
             <option value="scoped">{zh ? '自定义权限' : 'Custom scopes'}</option>
           </select></label>
-          {permissions === 'scoped' && <fieldset style={{ display:'grid', gridTemplateColumns:'repeat(auto-fit,minmax(145px,1fr))', gap:8, minWidth:0 }}>
-            {['posts:drafts','posts:write','posts:publish','posts:delete','posts:preview','media:read','media:write','taxonomy:write','backup:create','backup:restore'].map(scope =>
-              <label key={scope} style={{display:'flex',flexDirection:'row',alignItems:'center'}}><input type="checkbox" style={{width:18,height:18}} checked={scopes.includes(scope)} onChange={e => setScopes(e.target.checked ? [...scopes, scope] : scopes.filter(x=>x!==scope))}/>{scope}</label>)}
+          {permissions === 'scoped' && <fieldset className="key-scopes">
+            <legend>{zh ? '自定义权限' : 'Custom scopes'}</legend>
+            {Object.entries(scopeLabels).map(([scope, labels]) => (
+              <label key={scope}>
+                <input type="checkbox" checked={scopes.includes(scope)}
+                  onChange={e => setScopes(e.target.checked ? [...scopes, scope] : scopes.filter(x => x !== scope))} />
+                <span>
+                  <strong>{labels[lang].title}</strong>
+                  <code>{scope}</code>
+                  <small>{labels[lang].description}</small>
+                </span>
+              </label>
+            ))}
           </fieldset>}
           <label>{t('apiKeyExpires')}<input type="datetime-local" value={newKeyExpiresAt} onChange={e => setNewKeyExpiresAt(e.target.value)} />
             <small>{zh ? '按本地时间设置，留空表示永不过期。' : 'Local time. Leave empty for no expiration.'}</small></label>
