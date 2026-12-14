@@ -123,3 +123,5 @@ a{color:inherit;text-decoration:none}
     grid-template-columns: 1fr;
   }
 }
+
+.article-content video { display: block; max-width: 100%; height: auto; }

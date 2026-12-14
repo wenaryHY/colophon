@@ -1,3 +1,5 @@
+import { Node } from '@tiptap/core';
+import { videoMarkup } from '../../lib/video';
 import { createPortal } from 'react-dom';
 import { useEffect, useImperativeHandle, useRef, useState, type Ref } from 'react';
 import { useEditor, EditorContent, type JSONContent } from '@tiptap/react';
@@ -29,6 +31,19 @@ interface Props {
   onDocumentChange?: (document: ArticleDocument | undefined) => void;
 }
 
+const Video = Node.create({
+  name: 'video',
+  group: 'inline',
+  inline: true,
+  atom: true,
+  addAttributes: () => ({ src: { default: null } }),
+  parseHTML: () => [{ tag: 'video[src]' }],
+  renderHTML: ({ HTMLAttributes }) => ['video', {
+    src: HTMLAttributes.src, controls: '', playsinline: '', preload: 'metadata', style: 'display:block;max-width:100%',
+  }],
+  renderMarkdown: node => videoMarkup(node.attrs?.src ?? ''),
+});
+
 const PRESET_COLORS = [
   '#000000', '#434343', '#666666', '#999999', '#b7b7b7', '#cccccc',
   '#980000', '#ff0000', '#ff9900', '#ffff00', '#00ff00', '#00ffff',
@@ -51,6 +66,7 @@ export function TiptapPanel({ toolbarTarget, ref, value, onChange, onHtmlChange,
       }),
       TaskList,
       TaskItem.configure({ nested: true }),
+      Video,
       Image.configure({ inline: false }),
       Placeholder.configure({
         placeholder: t('startWriting'),

@@ -20,7 +20,18 @@ const ALLOWED_MIME_TYPES: &[&str] = &[
     "audio/ogg",
     "audio/wav",
     "audio/mp4",
+    "video/mp4",
+    "video/webm",
 ];
+
+pub async fn upload_limit_mb(state: &AppState) -> AppResult<u64> {
+    Ok(
+        crate::modules::setting::repository::get_optional_string(&state.pool, "max_upload_size_mb")
+            .await?
+            .and_then(|v| v.parse().ok())
+            .unwrap_or(state.config.storage.max_upload_size_mb),
+    )
+}
 
 fn classify_file(ext: &str) -> Option<(&'static str, &'static str)> {
     match ext {
@@ -28,6 +39,8 @@ fn classify_file(ext: &str) -> Option<(&'static str, &'static str)> {
         "png" => Some(("image", "image/png")),
         "webp" => Some(("image", "image/webp")),
         "gif" => Some(("image", "image/gif")),
+        "mp4" => Some(("video", "video/mp4")),
+        "webm" => Some(("video", "video/webm")),
         "mp3" => Some(("audio", "audio/mpeg")),
         "ogg" => Some(("audio", "audio/ogg")),
         "wav" => Some(("audio", "audio/wav")),
@@ -199,11 +212,11 @@ pub async fn upload_source(
     }
 
     let bytes = data;
-    let max_bytes = state.config.storage.max_upload_size_mb * 1024 * 1024;
+    let limit = upload_limit_mb(&state).await?;
+    let max_bytes = limit.saturating_mul(1024 * 1024);
     if bytes.len() as u64 > max_bytes {
         return Err(AppError::BadRequest(format!(
-            "file exceeds max size of {} MB",
-            state.config.storage.max_upload_size_mb
+            "file exceeds max size of {limit} MB"
         )));
     }
 

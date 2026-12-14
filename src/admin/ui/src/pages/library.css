@@ -42,7 +42,7 @@
   min-height: 38px; min-width: 0; font-size: 13px; text-overflow: ellipsis; flex: 1;
 }
 .asset-detail { display: grid; grid-template-columns: minmax(0,1fr); gap: 14px; font-size: 14px; }
-.asset-detail img { background: var(--muted); border-radius: 18px; width: 100%; max-height: 44dvh; object-fit: contain; }
+.asset-detail video, .asset-detail img { background: var(--muted); border-radius: 18px; width: 100%; max-height: 44dvh; object-fit: contain; }
 .asset-detail audio, .asset-detail input { width: 100%; }
 .asset-detail input { margin-top: 6px; min-height: 44px; }
 @media (max-width: 1120px) {

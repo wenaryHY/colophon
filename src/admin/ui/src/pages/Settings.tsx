@@ -44,6 +44,8 @@ export default function Settings() {
   const current = themes.find(theme => theme.active);
   if (current) original.active_theme = current.manifest.slug;
   const kv = {...original, ...changes};
+  const invalidLimit = 'max_upload_size_mb' in changes &&
+    (!/^\d+$/.test(changes.max_upload_size_mb) || Number(changes.max_upload_size_mb) < 1 || Number(changes.max_upload_size_mb) > 256);
   const dirty = Object.keys(changes).length > 0;
   function update(key:string,value:string) {
     setChanges(prev => {
@@ -92,7 +94,7 @@ export default function Settings() {
       <PageHeader title={zh ? '站点设置' : 'Site settings'} subtitle={dirty ? (zh ? '有未保存的修改' : 'Unsaved changes') : t('basicInfoDesc')}
         actions={<>
           {dirty && <Button variant="ghost" disabled={busy} onClick={()=>setChanges({})}>{zh?'撤销更改':'Discard changes'}</Button>}
-          <Button disabled={!dirty || busy} onClick={()=>saveSettingsMutation.mutate()} loading={busy}>{t('saveChanges')}</Button>
+          <Button disabled={!dirty || busy || invalidLimit} onClick={()=>saveSettingsMutation.mutate()} loading={busy}>{t('saveChanges')}</Button>
         </>} />
       {error ? <p role="alert">{error.message}</p> : isLoading ? t('loading') :
       <div className="pref-shell">
@@ -169,6 +171,11 @@ export default function Settings() {
       </>}
 
       {group === 'contentRevisions' && <>
+        <FormRow label={zh ? '媒体单文件上传大小上限（MB）' : 'Maximum media file size (MB)'}
+          hint={zh ? '请输入 1–256。SQLite BLOB 建议不超过 32 MB，大视频会增加内存占用和备份体积。' : 'Enter 1–256. For SQLite BLOB, keep this at 32 MB or less. Large videos increase memory use and backup size.'}>
+          <Input type="number" min={1} max={256} aria-invalid={invalidLimit} value={kv.max_upload_size_mb ?? ''}
+            onChange={e => update('max_upload_size_mb', e.target.value)} />
+        </FormRow>
         <FormRow label={t('revisionMaxCount')} hint={t('revisionMaxCountHint')}>
           <Input
             type="number"

@@ -61,7 +61,7 @@ export type MediaItem = Omit<
   Schemas['MediaItem'],
   'kind' | 'updated_at' | 'conversion_status' | 'conversion_retries' | 'conversion_error' | 'deleted_at'
 > & {
-  kind: 'image' | 'audio';
+  kind: 'image' | 'audio' | 'video';
 };
 
 export type SelectOption = Schemas['SelectOption'];

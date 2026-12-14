@@ -80,7 +80,7 @@ impl axum_governor::KeyExtractor for ForwardedIpExtractor {
 const THEME_HTML_CSP_TEMPLATE: &str = "default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'self'; form-action 'self'; upgrade-insecure-requests; img-src 'self' data: blob: https:; media-src 'self' data: blob: https:; font-src 'self' data: https://fonts.gstatic.com; style-src 'self' 'unsafe-inline' 'nonce-{NONCE}' https://fonts.googleapis.com; script-src 'self' 'nonce-{NONCE}' https://static.cloudflareinsights.com; connect-src 'self' ws: wss:; frame-src 'none'";
 const CUSTOM_HTML_CSP_TEMPLATE: &str = "default-src 'self' data: blob:; base-uri 'none'; object-src 'none'; frame-ancestors 'none'; form-action 'none'; upgrade-insecure-requests; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self' data:; style-src 'self' 'unsafe-inline' 'nonce-{NONCE}'; script-src 'self' 'nonce-{NONCE}'; connect-src 'none'; frame-src 'none'; worker-src 'self' blob:";
 /// 预览页面 CSP — script-src 为 'none'，不需要 nonce
-pub const PREVIEW_CSP_TEMPLATE: &str = "default-src 'self'; script-src 'none'; object-src 'none'; base-uri 'self'; upgrade-insecure-requests; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https:; media-src 'none'; frame-src 'none';";
+pub const PREVIEW_CSP_TEMPLATE: &str = "default-src 'self'; script-src 'none'; object-src 'none'; base-uri 'self'; upgrade-insecure-requests; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https:; media-src 'self'; frame-src 'none';";
 
 fn forwarded_ip(headers: &HeaderMap) -> Option<String> {
     headers

@@ -29,6 +29,7 @@ const ALLOWED_SETTINGS: &[&str] = &[
     "active_theme",
     "theme_default_mode",
     "site_timezone",
+    "max_upload_size_mb",
     "post_revision_max_count",
     "trash_retention_days",
     "trash_cleanup_hour",
@@ -36,7 +37,14 @@ const ALLOWED_SETTINGS: &[&str] = &[
 ];
 
 pub async fn list_settings(state: Arc<AppState>) -> AppResult<Vec<SettingItem>> {
-    Ok(repository::list(&state.pool).await?)
+    let mut items = repository::list(&state.pool).await?;
+    if !items.iter().any(|item| item.key == "max_upload_size_mb") {
+        items.push(SettingItem {
+            key: "max_upload_size_mb".into(),
+            value: state.config.storage.max_upload_size_mb.to_string(),
+        });
+    }
+    Ok(items)
 }
 
 pub async fn update_setting(
@@ -83,6 +91,7 @@ fn normalize_setting_value(key: &str, value: &str) -> AppResult<String> {
         "trash_cleanup_minute" => normalize_i64_range(value, key, 0, 59),
         "site_timezone" => normalize_timezone(value),
         // 0 表示不限制；上限 100 以控制单篇文章的快照体积
+        "max_upload_size_mb" => normalize_i64_range(value, key, 1, 256),
         "post_revision_max_count" => normalize_i64_range(value, key, 0, 100),
         _ => Ok(value.trim().to_string()),
     }

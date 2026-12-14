@@ -12,6 +12,19 @@ vi.mock('../i18n', () => ({
 }));
 
 describe('TiptapPanel with @tiptap/markdown', () => {
+  it('inserts video and reopens the serialized Markdown as a video node', () => {
+    const ref = createRef<MarkdownEditorHandle>();
+    const change = vi.fn();
+    const first = render(<TiptapPanel ref={ref} value="" onChange={change} />);
+    act(() => ref.current?.insertMarkdown('\n\n<video src="/uploads/demo.webm" controls playsinline preload="metadata"></video>\n\n'));
+    expect(first.container.querySelector('video')).toHaveAttribute('controls');
+    const markdown = change.mock.calls.at(-1)?.[0];
+    expect(markdown).toContain('<video src="/uploads/demo.webm"');
+    first.unmount();
+    const second = render(<TiptapPanel value={markdown} onChange={change} />);
+    expect(second.container.querySelector('video')).toHaveAttribute('src', '/uploads/demo.webm');
+  });
+
   it('renders initial markdown and round-trips markdown updates', () => {
     const onChange = vi.fn();
     const editorRef = createRef<MarkdownEditorHandle>();

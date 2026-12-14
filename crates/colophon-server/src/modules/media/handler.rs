@@ -92,7 +92,25 @@ pub async fn upload_media(
 
     // 流式 multipart 解析，边收边处理
     let stream = body.into_data_stream();
-    let mut multipart = Multipart::new(stream, boundary);
+    let limit = service::upload_limit_mb(&state).await?;
+    let bytes = limit.saturating_mul(1024 * 1024);
+    let limits = multer::SizeLimit::new()
+        .whole_stream(bytes.saturating_add(1024 * 1024))
+        .per_field(4096)
+        .for_field("file", bytes);
+    let mut multipart = Multipart::with_constraints(
+        stream,
+        boundary,
+        multer::Constraints::new().size_limit(limits),
+    );
+    let parse_error = |err: multer::Error| match err {
+        multer::Error::FieldSizeExceeded { .. } | multer::Error::StreamSizeExceeded { .. } => {
+            AppError::PayloadTooLarge(format!(
+                "multipart limit exceeded (file maximum {limit} MB)"
+            ))
+        }
+        _ => AppError::BadRequest(format!("invalid multipart: {err}")),
+    };
 
     let mut digest = Sha256::new();
     let mut file_data: Option<Vec<u8>> = None;
@@ -100,11 +118,7 @@ pub async fn upload_media(
     let mut file_content_type: Option<String> = None;
     let mut category: Option<String> = None;
 
-    while let Some(mut field) = multipart
-        .next_field()
-        .await
-        .map_err(|e| AppError::BadRequest(format!("multipart 解析失败: {e}")))?
-    {
+    while let Some(mut field) = multipart.next_field().await.map_err(parse_error)? {
         match field.name() {
             Some("file") => {
                 // 与旧行为一致：取第一个 file 字段，跳过后续的
@@ -115,36 +129,15 @@ pub async fn upload_media(
                 file_content_type = field.content_type().map(std::string::ToString::to_string);
 
                 // 流式读取文件内容 chunk，累加并检查大小上限
-                let max_bytes = usize::try_from(
-                    state
-                        .config
-                        .storage
-                        .max_upload_size_mb
-                        .saturating_mul(1024 * 1024),
-                )
-                .unwrap_or(usize::MAX);
                 let mut data = Vec::new();
-                while let Some(chunk) = field
-                    .chunk()
-                    .await
-                    .map_err(|e| AppError::BadRequest(format!("文件读取失败: {e}")))?
-                {
+                while let Some(chunk) = field.chunk().await.map_err(parse_error)? {
                     digest.update(&chunk);
                     data.extend_from_slice(&chunk);
-                    if data.len() > max_bytes {
-                        return Err(AppError::BadRequest(format!(
-                            "file exceeds max size of {} MB",
-                            state.config.storage.max_upload_size_mb
-                        )));
-                    }
                 }
                 file_data = Some(data);
             }
             Some("category") => {
-                let bytes = field
-                    .bytes()
-                    .await
-                    .map_err(|e| AppError::BadRequest(format!("category 读取失败: {e}")))?;
+                let bytes = field.bytes().await.map_err(parse_error)?;
                 category = String::from_utf8(bytes.to_vec()).ok();
             }
             _ => {

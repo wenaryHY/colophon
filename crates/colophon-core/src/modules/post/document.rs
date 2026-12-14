@@ -244,6 +244,14 @@ impl RenderedDocument {
                 self.text.push('\n');
                 return Ok(());
             }
+            "video" => {
+                let src = safe_url(get_text(&node.attrs, "src"))?;
+                let _ = write!(
+                    self.html,
+                    r#"<video controls playsinline preload="metadata" src="{src}"></video>"#
+                );
+                return Ok(());
+            }
             "image" => {
                 return self.image(get_text(&node.attrs, "src"), get_text(&node.attrs, "alt"));
             }
@@ -278,6 +286,7 @@ pub fn render_document(document: &ArticleDocument) -> AppResult<RenderedDocument
     let mut result = RenderedDocument::default();
     result.children(&document.root, 0)?;
     let mut sanitizer = ammonia::Builder::default();
+    crate::shared::content::content::allow_video(&mut sanitizer);
     sanitizer.add_tags(&["aside", "figure", "mark"]);
     sanitizer.add_allowed_classes("aside", &["article-callout", "article-card"]);
     sanitizer.add_allowed_classes("figure", &["article-gallery"]);

@@ -1,3 +1,5 @@
+import { useUploadLimit } from '../hooks/useUploadLimit';
+import { videoMarkup } from '../lib/video';
 /**
  * MediaPicker - 从媒体库选择文件并插入编辑器的弹窗组件
  *
@@ -29,6 +31,7 @@ interface Props {
 export function MediaPicker({ open, onClose, onInsert, onSelectImage }: Props) {
   const { t } = useI18n();
   const toast = useToast();
+  const limit = useUploadLimit(open);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   // ── tab 状态 ──
@@ -87,7 +90,7 @@ export function MediaPicker({ open, onClose, onInsert, onSelectImage }: Props) {
   function insert(item: MediaItem) {
     const originalUrl = item.public_url;
     const isImage = /\.(jpg|jpeg|png|gif|webp|svg)$/i.test(item.original_name);
-    const markdown = isImage
+    const markdown = item.kind === 'video' ? `\n\n${videoMarkup(originalUrl)}\n\n` : isImage
       ? `\n![${item.original_name}](${originalUrl})\n`
       : `\n[${item.original_name}](${originalUrl})\n`;
     if (onSelectImage) {
@@ -103,6 +106,11 @@ export function MediaPicker({ open, onClose, onInsert, onSelectImage }: Props) {
   function handleFileSelect(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
     if (!file) return;
+    if (limit.tooLarge(file)) {
+      toast(limit.hint, 'error');
+      e.target.value = '';
+      return;
+    }
     setUploadingFile(file);
     void doUpload(file);
   }
@@ -117,7 +125,8 @@ export function MediaPicker({ open, onClose, onInsert, onSelectImage }: Props) {
       toast(t('uploadSuccess'), 'success');
       setNewlyUploadedId(uploaded.id);
       // 刷新列表，切到第一页
-      await fetchItems(keyword, kind, category, 1);
+      setKind(uploaded.kind);
+      await fetchItems(keyword, uploaded.kind, category, 1);
       setPage(1);
       setActiveTab('browse');
       toast(t('switchingToLibrary'), 'info');
@@ -199,6 +208,7 @@ export function MediaPicker({ open, onClose, onInsert, onSelectImage }: Props) {
               <option value="">{t('allTypes')}</option>
               <option value="image">{t('imageType')}</option>
               <option value="audio">{t('audioType')}</option>
+              <option value="video">{t('videoType')}</option>
             </select>
             <select value={category} onChange={e => { setCategory(e.target.value); setPage(1); }}
               style={{ height: '36px', borderRadius: 'var(--radius-md)', border: 'none', padding: '0 8px', fontSize: '13px', background: 'var(--md-surface-container-low)', color: 'var(--md-on-surface)', cursor: 'pointer', outline: 'none' }}>
@@ -251,6 +261,8 @@ export function MediaPicker({ open, onClose, onInsert, onSelectImage }: Props) {
                             />
                           );
                         })()
+                      ) : item.kind === 'video' ? (
+                        <span style={{ lineHeight: '80px' }}>▶ {t('videoType')}</span>
                       ) : (
                         <div style={{ width: '80px', height: '80px', borderRadius: 'var(--radius-sm)', background: 'var(--md-surface-container-lowest)', display: 'flex', alignItems: 'center', justifyContent: 'center', border: 'none' }}>
                           <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="var(--md-outline)" strokeWidth="1.6"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>
@@ -333,7 +345,7 @@ export function MediaPicker({ open, onClose, onInsert, onSelectImage }: Props) {
               {isUploading ? t('uploading') : t('uploadPickerHint')}
             </p>
             <p style={{ fontSize: '12.5px', color: 'var(--md-outline)' }}>
-              {t('uploadPickerFormats')}
+              {onSelectImage ? t('uploadPickerFormats') : t('uploadSupportedFormats')} · {limit.hint}
             </p>
           </div>
 
@@ -341,7 +353,7 @@ export function MediaPicker({ open, onClose, onInsert, onSelectImage }: Props) {
             ref={fileInputRef}
             type="file"
             hidden
-            accept="image/*"
+            accept={onSelectImage ? "image/*" : ".jpg,.jpeg,.png,.webp,.gif,.mp3,.ogg,.wav,.m4a,.mp4,.webm"}
             onChange={handleFileSelect}
             disabled={isUploading}
           />

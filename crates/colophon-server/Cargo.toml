@@ -26,6 +26,7 @@ colophon-core = { path = "../colophon-core", features = ["axum"] }
 axum.workspace = true
 utoipa.workspace = true
 utoipa-swagger-ui.workspace = true
+http-range-header = "0.4"
 multer.workspace = true
 futures-util.workspace = true
 axum-extra.workspace = true

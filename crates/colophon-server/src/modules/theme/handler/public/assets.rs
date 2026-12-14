@@ -8,6 +8,44 @@ use axum::{
 
 use crate::state::AppState;
 
+fn video_response(data: Vec<u8>, mime: &'static str, headers: &HeaderMap) -> Response {
+    let len = data.len() as u64;
+    let common = [
+        (header::CONTENT_TYPE, mime),
+        (header::ACCEPT_RANGES, "bytes"),
+    ];
+    if !headers.contains_key(header::IF_RANGE)
+        && let Some(raw) = headers.get(header::RANGE).and_then(|h| h.to_str().ok())
+        && !raw.contains(',')
+        && let Ok(request) = http_range_header::parse_range_header(raw)
+    {
+        if len == 0 {
+            return StatusCode::RANGE_NOT_SATISFIABLE.into_response();
+        }
+        if let Ok(ranges) = request.validate(len)
+            && let [range] = ranges.as_slice()
+        {
+            let start = *range.start();
+            let end = *range.end();
+            let chunk = axum::body::Bytes::from(data)
+                .slice(usize::try_from(start).unwrap()..=usize::try_from(end).unwrap());
+            return (
+                StatusCode::PARTIAL_CONTENT,
+                common,
+                [(header::CONTENT_RANGE, format!("bytes {start}-{end}/{len}"))],
+                chunk,
+            )
+                .into_response();
+        }
+        return (
+            StatusCode::RANGE_NOT_SATISFIABLE,
+            [(header::CONTENT_RANGE, format!("bytes */{len}"))],
+        )
+            .into_response();
+    }
+    (common, data).into_response()
+}
+
 fn static_mime_type(ext: &str) -> &'static str {
     match ext {
         "css" => "text/css",
@@ -21,6 +59,8 @@ fn static_mime_type(ext: &str) -> &'static str {
         "woff2" => "font/woff2",
         "ttf" => "font/ttf",
         "ico" => "image/x-icon",
+        "mp4" => "video/mp4",
+        "webm" => "video/webm",
         "mp3" => "audio/mpeg",
         "ogg" => "audio/ogg",
         "wav" => "audio/wav",
@@ -136,6 +176,9 @@ pub async fn serve_upload_static(
     };
 
     if let Some(d) = payload {
+        if mime.starts_with("video/") {
+            return video_response(d, mime, &headers);
+        }
         let mut resp = (
             [
                 (header::CONTENT_TYPE, mime),

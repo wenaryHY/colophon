@@ -21,6 +21,8 @@ pub enum AppError {
     Forbidden,
     #[error("请求参数错误: {0}")]
     BadRequest(String),
+    #[error("{0}")]
+    PayloadTooLarge(String),
     #[error("资源已存在: {0}")]
     Conflict(String),
     #[error("请求过于频繁: {0}")]
@@ -121,6 +123,11 @@ impl IntoResponse for AppError {
                 StatusCode::FORBIDDEN,
                 super::codes::FORBIDDEN,
                 "禁止访问".to_string(),
+            ),
+            Self::PayloadTooLarge(msg) => (
+                StatusCode::PAYLOAD_TOO_LARGE,
+                super::codes::BAD_REQUEST,
+                msg,
             ),
             Self::BadRequest(msg) | Self::Multipart(msg) => {
                 (StatusCode::BAD_REQUEST, super::codes::BAD_REQUEST, msg)

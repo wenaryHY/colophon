@@ -1,3 +1,5 @@
+import { useUploadLimit } from '../hooks/useUploadLimit';
+import { videoMarkup } from '../lib/video';
 import { useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useQuery, useMutation } from '@tanstack/react-query';
@@ -25,6 +27,7 @@ export default function Upload() {
   const { t, lang } = useI18n();
   const zh = lang === 'zh';
   const toast = useToast();
+  const limit = useUploadLimit();
   const { categories } = useMediaCategories();
   const [params, setParams] = useSearchParams();
   const category = params.get('category') || '';
@@ -183,14 +186,18 @@ export default function Upload() {
     const insertFn = window.colophonInsertMarkdown;
     if (!insertFn) { toast(t('openEditorFirst'), 'error'); return; }
     const isImage = /\.(jpg|jpeg|png|gif|webp|svg)$/i.test(url);
-    const text = isImage ? `\n![](${url})\n` : `\n[文件](${url})\n`;
+    const text = /\.(mp4|webm)$/i.test(url) ? `\n\n${videoMarkup(url)}\n\n` : isImage ? `\n![](${url})\n` : `\n[文件](${url})\n`;
     insertFn(text);
     toast(t('insertedToEditor'), 'success');
   }
 
   async function upload(files: FileList | null) {
     if (!files || uploading) return;
-    for (const file of Array.from(files)) await doUpload(file);
+    for (const file of Array.from(files)) {
+      if (limit.tooLarge(file)) toast(file.name + ' · ' + limit.hint, 'error');
+      else await doUpload(file);
+    }
+    if (fileInputRef.current) fileInputRef.current.value = '';
     changePage(1);
     await invalidateMedia();
   }
@@ -215,7 +222,7 @@ export default function Upload() {
         {uploading ? <>
           <span>{uploadingFileName} · {formatFileSize(uploadingFileSize)} · {progress}%</span>
           <progress value={progress} max={100} />
-        </> : <span>{t('uploadAreaTitle')}<small>{t('uploadSupportedFormats')}</small></span>}
+        </> : <span>{t('uploadAreaTitle')}<small>{t('uploadSupportedFormats')} · {limit.hint}</small></span>}
       </button>
       {result && !uploading && <div className="library-result" role="status">
         {result.success ? <>
@@ -234,6 +241,7 @@ export default function Upload() {
           <option value="">{t('allTypes')}</option>
           <option value="image">{t('imageType')}</option>
           <option value="audio">{t('audioType')}</option>
+          <option value="video">{t('videoType')}</option>
         </select>
         <Link className="collection-quiet" to="/media-categories"><IconFolder />{t('mediaCategoriesTitle')}</Link>
       </div>
@@ -263,7 +271,7 @@ export default function Upload() {
               <li className="media-tile" key={item.id} data-selected={selected.includes(item.id)}>
                 <button className="media-preview" aria-label={item.original_name}
                   onClick={() => { setPreviewId(item.id); setRenameValue(item.original_name); }}>
-                  {item.kind === 'image' ? <img src={item.public_url} loading="lazy" alt="" /> : <span aria-hidden="true">♫</span>}
+                  {item.kind === 'image' ? <img src={item.public_url} loading="lazy" alt="" /> : <span aria-hidden="true">{item.kind === 'video' ? '▶' : '♫'}</span>}
                 </button>
                 <label className="media-check">
                   <input type="checkbox" checked={selected.includes(item.id)} disabled={manage.isPending} aria-label={item.original_name}
@@ -271,7 +279,7 @@ export default function Upload() {
                 </label>
                 <div className="library-info">
                   <div><strong title={item.original_name}>{item.original_name}</strong>
-                    <small>{item.kind === 'image' ? t('imageLabel') : t('audioLabel')} · {formatFileSize(item.size_bytes)}
+                    <small>{item.kind === 'image' ? t('imageLabel') : item.kind === 'video' ? t('videoType') : t('audioLabel')} · {formatFileSize(item.size_bytes)}
                       {item.conversion_status === 'converted' && ' · WebP'}
                       {item.conversion_status === 'pending' && ' · ' + t('processing')}
                     </small>
@@ -301,7 +309,7 @@ export default function Upload() {
             onClick={() => rename.mutate(preview.id)}>{t('save')}</Button>
         </>}>
         <div className="asset-detail">
-          {preview.kind === 'image' ? <img src={preview.public_url} alt={preview.original_name} /> : <audio controls src={preview.public_url} />}
+          {preview.kind === 'image' ? <img src={preview.public_url} alt={preview.original_name} /> : preview.kind === 'video' ? <video controls playsInline preload="metadata" src={preview.public_url} /> : <audio controls src={preview.public_url} />}
           <a href={preview.public_url} target="_blank" rel="noreferrer">{preview.mime_type} · {formatFileSize(preview.size_bytes)} ↗</a>
           <label>{t('renameAction')}<input value={renameValue} onChange={e => setRenameValue(e.target.value)}
             onKeyDown={e => {
