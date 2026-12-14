@@ -14,7 +14,7 @@ import tarfile
 import tempfile
 import time
 from urllib.error import URLError
-from urllib.request import HTTPSHandler, ProxyHandler, Request, build_opener
+from urllib.request import HTTPCookieProcessor, HTTPSHandler, ProxyHandler, Request, build_opener
 from zipfile import ZIP_DEFLATED, ZipFile
 
 
@@ -49,6 +49,13 @@ def smoke_test(binary: Path, *, https: bool = False) -> None:
         directory = Path(folder)
         executable = directory / binary.name
         shutil.copy2(binary, executable)
+        if https:
+            # Exercise Extism in the shipped executable, including the Wasmtime JIT.
+            plugin = Path(__file__).resolve().parents[1] / "plugins" / "hello-world-a3f9b2c1"
+            dest = directory / "plugins" / plugin.name
+            dest.mkdir(parents=True)
+            for filename in ("plugin.toml", "plugin.wasm"):
+                shutil.copy2(plugin / filename, dest / filename)
         with socket.socket() as listener:
             listener.bind(("127.0.0.1", 0))
             port = listener.getsockname()[1]
@@ -57,7 +64,7 @@ def smoke_test(binary: Path, *, https: bool = False) -> None:
         env = {key: value for key, value in os.environ.items() if not key.startswith("COLOPHON__")}
         env.update(COLOPHON__SERVER__HOST="127.0.0.1", COLOPHON__SERVER__PORT=str(port))
         handlers = [manual_https(directory, env, port)] if https else []
-        opener = build_opener(ProxyHandler({}), *handlers)
+        opener = build_opener(ProxyHandler({}), HTTPCookieProcessor(), *handlers)
 
         def fetch(path: str, data: dict | None = None) -> bytes:
             request = Request(
@@ -101,6 +108,20 @@ def smoke_test(binary: Path, *, https: bool = False) -> None:
                 })
                 if b"Colophon standalone smoke test" not in fetch("/"):
                     raise RuntimeError("The embedded default theme did not render")
+                if https:
+                    fetch("/api/v1/auth/login", {
+                        "login": "release-test", "password": "release-test-only-password",
+                    })
+                    for step, enabled in enumerate((True, False, True)):
+                        if step:
+                            fetch(f"/api/v1/admin/plugins/{plugin.name}/toggle", {})
+                        title = f"Plugin check {step}"
+                        post = json.loads(fetch("/api/v1/admin/posts", {
+                            "title": title, "content_md": "Release verification",
+                        }))["data"]
+                        expected = title + (" [Wasm Validated]" if enabled else "")
+                        if post["title"] != expected:
+                            raise RuntimeError("Wasm filter failed or ran multiple times")
             except Exception:
                 print(log_path.read_text(encoding="utf-8", errors="replace"))
                 raise

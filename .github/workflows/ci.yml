@@ -48,6 +48,16 @@ jobs:
           sudo apt-get install -y mold libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf
           mkdir -p src/admin/dist
 
+      - name: Reject native TLS in Linux server dependencies
+        shell: bash
+        run: |
+          for arch in x86_64 aarch64; do
+            cargo tree --locked -p colophon-server --target "$arch-unknown-linux-musl" --prefix none > "$RUNNER_TEMP/server-tree"
+            if grep -E '^(openssl(-sys)?|native-tls|hyper-tls|tokio-native-tls) ' "$RUNNER_TEMP/server-tree"; then
+              exit 1
+            fi
+          done
+
       - name: Check formatting
         run: cargo fmt --all --check
 
