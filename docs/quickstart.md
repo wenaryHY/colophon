@@ -1,18 +1,18 @@
 # Quick Start
 
-Colophon compiles to a single static binary — no reverse proxy, no separate Node process, no runtime dependency beyond `libsqlite3`. You will be writing in under two minutes.
+Colophon compiles to a single static binary — no reverse proxy, no separate Node process, and no external database required. You will be writing in under two minutes.
 
 ## Prerequisites
 
-- **Rust 1.85+** — `rustup default stable`
-- **Node.js 22+** — for building the React admin panel
+- **Rust 1.94+** — `rustup default stable`
+- **Node.js 22.12+** — for building the React admin panel
 - **SQLite 3** — shipped with most Linux distributions; macOS has it built in
 
 Verify your toolchain:
 
 ```bash
-rustc --version   # rustc 1.85.0 or later
-node --version    # v22.0.0 or later
+rustc --version   # rustc 1.94.0 or later
+node --version    # v22.12.0 or later
 sqlite3 --version # 3.x
 ```
 
@@ -21,14 +21,15 @@ sqlite3 --version # 3.x
 ```bash
 git clone https://github.com/wenaryHY/colophon.git
 cd colophon
-cd src/admin/ui && npm ci && cd -
-cargo build --release -p colophon
-cargo run --release
+npm ci --prefix src/admin/ui
+npm run build --prefix src/admin/ui
+SQLX_OFFLINE=true cargo build --locked --release -p colophon-server --bin colophon
+./target/release/colophon
 ```
 
 Open **http://localhost:2000/admin** — the setup wizard guides you through creating your admin account and picking a theme. No config file editing required.
 
-On first launch, Colophon creates a SQLite database at `colophon.db` in the project root, runs migrations automatically, and starts serving on port 2000. Both the admin panel and the public site share the same port.
+On first launch, Colophon creates a SQLite database at `colophon.db` in the working directory, runs migrations automatically, and starts serving on port 2000. Both the admin panel and the public site share the same port.
 
 ## First Post
 
@@ -41,20 +42,20 @@ Your post is now live at `http://localhost:2000/posts/{slug}` — for example, i
 
 ## Deploy to a VPS
 
-For Linux servers, the fastest path is the one-command deploy script:
+For Linux servers, you can use the [systemd service unit](../deploy/colophon.service) and the [single-binary blog deployment example](../examples/single-binary-blog/README.md), or run the deploy script:
 
 ```bash
 bash deploy-fast.sh
 ```
 
-It builds the frontend and Rust binary inside your local environment, uploads everything to your server via `scp`, backs up the database, swaps the binary, restarts the `systemd` service, and runs a health check — all in one shot. See the [Deployment Guide](./deploy.md) for server setup prerequisites (user, data directories, systemd unit).
+It builds the frontend and Rust binary inside your local environment, uploads everything to your server via `scp`, backs up the database, swaps the binary, restarts the `systemd` service, and runs a health check.
 
 If you prefer Docker:
 
 ```bash
 docker build -t colophon .
 docker run -d \
-  -p 3000:3000 \
+  -p 2000:2000 \
   -e COLOPHON__AUTH__SECRET="$(openssl rand -hex 32)" \
   -v colophon-uploads:/app/uploads \
   -v colophon-backups:/app/backups \
@@ -66,6 +67,6 @@ The Docker image includes Litestream for continuous SQLite replication to S3-com
 
 ## Next Steps
 
-- [Plugin Development](./plugin-guide.md) — extend Colophon with Rust-native plugins
+- [Plugin Development](./plugin-guide.md) — extend Colophon with Extism WebAssembly plugins
 - [Webhook Configuration](./webhook-guide.md) — trigger external services on post events
 - [Architecture Overview](./architecture.md) — understand the design and performance characteristics

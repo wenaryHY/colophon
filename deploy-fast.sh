@@ -130,7 +130,7 @@ log_success "前端构建完成"
 # ── 步骤 3: Rust 构建 ────────────────────────────────────────
 log_step "3" "Rust release 构建 (多核并行)"
 
-cargo build --release -p colophon
+SQLX_OFFLINE=true cargo build --locked --release -p colophon-server --bin colophon
 
 readonly BINARY_PATH="${PROJECT_DIR}/target/release/colophon"
 if [ ! -f "${BINARY_PATH}" ]; then
@@ -261,7 +261,11 @@ rm -f "${FRONTEND_DIST_DIR}/admin.html"
 # ── 结果 ──────────────────────────────────────────────────────
 if [ ${DEPLOY_EXIT_CODE} -eq 0 ]; then
     echo ""
-    log_success " 部署完成! https://wenary.me"
+    if [ -n "${DEPLOY_SITE_URL:-}" ]; then
+        log_success " 部署完成! ${DEPLOY_SITE_URL}"
+    else
+        log_success " 部署完成!"
+    fi
 else
     echo ""
     log_error "部署失败，请检查服务器日志"

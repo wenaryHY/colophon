@@ -67,7 +67,6 @@ for key, title, desc in diagrams:
 html_parts.extend([
     '<div class="report">',
     '  <h2>📋 针对性优化报告</h2>',
-    '  <p><a href="./OPTIMIZATION_REPORT.md"><strong>OPTIMIZATION_REPORT.md</strong></a> — 由 researcher 深度审查 53 个源文件后产出，按 P0/P1/P2/P3 分级，每条含 file:line 引用与修复代码示例。</p>',
     '  <ul>',
     '    <li><strong>P0 ×2</strong>：HTML 注入（span/mark style）、refresh token family 重放检测缺失</li>',
     '    <li><strong>P1 ×4</strong>：SQLite 写入并发（池/VACUUM）、主题渲染热路径同步 canonicalize、replace_tags N+1、媒体列表动态 SQL+LIKE</li>',
@@ -76,7 +75,7 @@ html_parts.extend([
     '  </ul>',
     '</div>',
     '<hr>',
-    '<p style="color:#888;font-size:.85rem;">本索引由 <code>_gen_index.py</code> 自动生成。源文件：6 个 <code>.drawio</code> + <code>OPTIMIZATION_REPORT.md</code>。</p>',
+    '<p style="color:#888;font-size:.85rem;">本索引由 <code>_gen_index.py</code> 自动生成。源文件：6 个 <code>.drawio</code>。</p>',
     '</body>',
     '</html>',
 ])

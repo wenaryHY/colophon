@@ -1,5 +1,6 @@
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -9,8 +10,9 @@ const rootDir = path.resolve(__dirname, '..');
 function buildEnv() {
   const env = { ...process.env };
   if (process.platform === 'win32') {
-    const scoopRustup = 'C:\\Users\\Wenary\\scoop\\persist\\rustup\\.rustup';
-    const scoopCargo = 'C:\\Users\\Wenary\\scoop\\persist\\rustup\\.cargo';
+    const scoopRoot = env.SCOOP_PERSIST_DIR ?? path.join(os.homedir(), 'scoop', 'persist');
+    const scoopRustup = path.join(scoopRoot, 'rustup', '.rustup');
+    const scoopCargo = path.join(scoopRoot, 'rustup', '.cargo');
     if (!env.RUSTUP_HOME && fs.existsSync(scoopRustup)) {
       env.RUSTUP_HOME = scoopRustup;
     }

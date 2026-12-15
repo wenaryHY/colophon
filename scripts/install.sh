@@ -3,7 +3,7 @@ set -euo pipefail
 
 # ─────────────────────────────────────────────
 #  Colophon Installer
-#  Usage: curl -fsSL https://raw.githubusercontent.com/wenaryHY/colophon/main/scripts/install.sh | bash
+#  Usage: curl -fsSL https://raw.githubusercontent.com/wenaryHY/colophon/master/scripts/install.sh | bash
 # ─────────────────────────────────────────────
 
 GITHUB_REPO="wenaryHY/colophon"

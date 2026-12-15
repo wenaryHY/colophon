@@ -72,7 +72,10 @@ themes/*/static/css/design-system-demo.html
 target_tmp_verify/
 cargo_check_output.txt
 docs/private/
+docs/security/
+docs/architecture/OPTIMIZATION_REPORT.md
 scripts/colophon-publish.sh
+scripts/reflection.md
 .cursor/
 .choccy/
 .orbit/

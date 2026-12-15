@@ -29,16 +29,14 @@ echo "[INFO] 目标服务器: ${SERVER_USER}@${SERVER_IP}:${SERVER_PATH}"
 echo "[1/4] Normalizing line endings..."
 find migrations -name "*.sql" -exec dos2unix -q {} \; 2>/dev/null || echo "  (dos2unix not found, skipping)"
 
-# 2. 编译 Rust release
-echo "[2/4] Building Rust release..."
-cargo build --release
+# 2. 构建前端
+echo "[2/4] Building frontend..."
+npm ci --prefix src/admin/ui --silent 2>/dev/null || npm install --prefix src/admin/ui --silent 2>/dev/null
+npm run build --prefix src/admin/ui 2>&1 | tail -1
 
-# 3. 构建前端
-echo "[3/4] Building frontend..."
-cd src/admin/ui
-npm install --silent 2>/dev/null
-npm run build 2>&1 | tail -1
-cd "${PROJECT_DIR}"
+# 3. 编译 Rust release
+echo "[3/4] Building Rust release..."
+SQLX_OFFLINE=true cargo build --locked --release -p colophon-server --bin colophon
 
 # 4. 部署到服务器
 

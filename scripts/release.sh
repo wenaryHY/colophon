@@ -82,22 +82,20 @@ STAGING_DIR="target/release-pkg/colophon-${TAG}-linux-${ARCH}"
 echo ""
 echo "=== Building Colophon ${TAG} (${ARCH}) ==="
 
-# ── 4. Build backend ──
+# ── 4. Build admin frontend ──
 echo ""
-echo "[1/5] cargo build --release ..."
-cargo build --release
-
-# ── 5. Build admin frontend ──
-echo ""
-echo "[2/5] Building admin frontend..."
+echo "[1/5] Building admin frontend..."
 ROOT_DIR="$(git rev-parse --show-toplevel)"
-cd "${ROOT_DIR}/src/admin/ui"
-npm install --silent 2>/dev/null
-npm run build 2>&1 | tail -3
-cd "$ROOT_DIR"
+npm ci --prefix "${ROOT_DIR}/src/admin/ui" --silent 2>/dev/null || npm install --prefix "${ROOT_DIR}/src/admin/ui" --silent 2>/dev/null
+npm run build --prefix "${ROOT_DIR}/src/admin/ui" 2>&1 | tail -3
 
 # Copy admin.html into dist (self-contained tarball)
 cp src/admin/admin.html src/admin/dist/admin.html 2>/dev/null || true
+
+# ── 5. Build backend ──
+echo ""
+echo "[2/5] Building Rust release..."
+SQLX_OFFLINE=true cargo build --locked --release -p colophon-server --bin colophon
 
 # ── 6. Assemble release directory ──
 echo ""

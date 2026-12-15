@@ -4,9 +4,10 @@
 
 cd "$(dirname "$0")"
 
-if [ ! -d "benches" ]; then
-    echo "Error: benches directory not found"
+BENCH_DIR="crates/colophon-server/benches"
+if [ ! -d "$BENCH_DIR" ]; then
+    echo "Error: ${BENCH_DIR} directory not found"
     exit 1
 fi
 
-bash benches/run_all.sh
+bash "${BENCH_DIR}/run_all.sh"

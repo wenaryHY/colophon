@@ -4,7 +4,7 @@ services:
     # 换成你推到 Docker Hub 后的镜像名：
     # image: yourname/colophon:latest
     ports:
-      - "${COLOPHON_PORT:-3000}:3000"
+      - "${COLOPHON_PORT:-2000}:2000"
     volumes:
       - colophon-data:/app/data
       - colophon-uploads:/app/uploads
@@ -20,7 +20,7 @@ services:
       RUST_LOG: "${RUST_LOG:-info}"
     restart: unless-stopped
     healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:3000/api/v1/health"]
+      test: ["CMD", "curl", "-f", "http://localhost:2000/api/v1/health"]
       interval: 30s
       timeout: 3s
       retries: 3

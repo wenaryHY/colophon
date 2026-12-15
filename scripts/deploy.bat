@@ -1,3 +1,5 @@
 @echo off
-wsl --cd /mnt/d/codes/colophon -- bash scripts/deploy.sh
+pushd "%~dp0.."
+wsl -- bash scripts/deploy.sh
+popd
 pause
