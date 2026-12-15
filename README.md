@@ -150,8 +150,8 @@ Configure target URLs in the admin panel to receive JSON HTTP POST payloads on p
 flowchart LR
     AdminUI["Admin UI"] --> Core["Colophon Core"]
     Core <-->|"Extism SDK"| Plugin["Plugin.wasm (sandboxed)"]
-    Plugin --> Hooks["hooks(): filter or action hooks"]
-    Plugin --> Settings["settings(): custom runtime config"]
+    Plugin --> Hooks["handle_hook(): filter or action hooks"]
+    Plugin --> Settings["plugin.toml ([[settings]]): custom runtime config"]
 ```
 
 Drop pre-compiled `.wasm` modules into `plugins/` and Colophon discovers and runs them inside an **Extism** WebAssembly sandbox without recompiling the main binary. Every plugin is isolated by default:

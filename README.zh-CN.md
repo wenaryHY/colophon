@@ -150,8 +150,8 @@ flowchart LR
 flowchart LR
     AdminUI["管理后台"] --> Core["Colophon 核心"]
     Core <-->|"Extism SDK"| Plugin["Plugin.wasm (沙箱隔离)"]
-    Plugin --> Hooks["hooks(): 过滤或异步钩子"]
-    Plugin --> Settings["settings(): 自定义运行配置"]
+    Plugin --> Hooks["handle_hook(): 过滤或异步钩子"]
+    Plugin --> Settings["plugin.toml ([[settings]]): 自定义运行配置"]
 ```
 
 将预编译好的 `.wasm` 插件放入 `plugins/` 目录，Colophon 会自动发现并通过 Extism 在独立沙箱里加载运行，不需要重新编译主程序。插件在沙箱内受到以下限制：
