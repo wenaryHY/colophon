@@ -25,7 +25,7 @@ tar -xzf colophon-v1.0.0-linux-x86_64.tar.gz
 
 ### 从源码构建
 
-Rust 工作区位于 `crates/` 和 `src-tauri/`，管理后台前端代码在 `src/admin/ui/`。根目录的 `.colophon.lock` 用于 Schema CLI 变更跟踪，`uploads/` 目录只保留占位文件。相关设计文档见 [架构图](docs/assets/)、[终端写作与 MCP 指南](docs/remote.md) 以及 [CLI 与 MCP 设计文档](docs/terminal-headless-design.md)。
+Rust 工作区位于 `crates/` 和 `src-tauri/`，管理后台前端代码在 `src/admin/ui/`。根目录的 `.colophon.lock` 用于 Schema CLI 变更跟踪，`uploads/` 目录只保留占位文件。相关设计文档见 [终端写作与 MCP 指南](docs/remote.md) 和 [CLI 与 MCP 设计文档](docs/terminal-headless-design.md)。
 
 构建需要 Rust 1.94 及以上版本和 Node.js 22.12 及以上版本（仓库在 Linux x86_64 下的 Cargo 配置默认使用 `mold` 链接器）：
 

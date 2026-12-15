@@ -25,7 +25,7 @@ See [Single-binary blog](examples/single-binary-blog/README.md) and [Headless CM
 
 ### Build from source
 
-The Rust workspace lives under `crates/` and `src-tauri/`, and the admin frontend is in `src/admin/ui/`. Keep `.colophon.lock` for Schema CLI change tracking; only the placeholder under `uploads/` is tracked. Additional docs: [Architecture diagrams](docs/assets/) · [Remote CLI and stdio MCP guide (Chinese)](docs/remote.md) · [CLI and MCP design (Chinese)](docs/terminal-headless-design.md)
+The Rust workspace lives under `crates/` and `src-tauri/`, and the admin frontend is in `src/admin/ui/`. Keep `.colophon.lock` for Schema CLI change tracking; only the placeholder under `uploads/` is tracked. Additional docs: [Remote CLI and stdio MCP guide (Chinese)](docs/remote.md) · [CLI and MCP design (Chinese)](docs/terminal-headless-design.md)
 
 Building requires Rust 1.94+ and Node.js 22.12+ (the repository's Linux x86_64 Cargo config uses the `mold` linker):
 
