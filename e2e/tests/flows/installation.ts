@@ -36,6 +36,9 @@ export function installation() {
 
     await expect(page).toHaveURL(/\/admin/);
     await checkFallbacks();
+    const firstFeed = await page.request.get('/rss.xml');
+    expect(firstFeed.status()).toBe(200);
+    expect(await firstFeed.text()).toMatch(/<updated>\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ<\/updated>/);
     await expect(page.locator('nav').getByRole('button', { name: '文章', exact: true })).toBeVisible({ timeout: 15_000 });
   });
 

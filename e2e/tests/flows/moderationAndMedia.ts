@@ -1,4 +1,5 @@
 import { setTimeout as delay } from 'node:timers/promises';
+import { checkSubscription } from './subscription';
 import { test, expect, TINY_PNG_BUFFER } from '../fixtures';
 
 export function moderationAndMedia() {
@@ -157,7 +158,7 @@ export function moderationAndMedia() {
     }
   });
 
-  test('A recorded WebM plays in the library and on the published page', async ({page}) => {
+  test('A recorded WebM plays in the library and via the Atom subscription', async ({page}) => {
     await page.goto('/admin/upload');
     const bytes = await page.evaluate(async () => {
       const canvas = document.createElement('canvas');
@@ -189,15 +190,27 @@ export function moderationAndMedia() {
       await expect.poll(() => player.evaluate((el: HTMLVideoElement) => el.currentTime)).toBeGreaterThan(0);
     };
     await checkVideo();
+    const media = await page.request.post('/api/v1/admin/media', {
+      multipart: {file: {name: 'feed.png', mimeType: 'image/png', buffer: TINY_PNG_BUFFER}},
+    });
+    const image = (await media.json()).data.public_url;
+    const title = '读者来信 & 图片 <视频>';
+    const excerpt = '中文摘要 & 终端 <测试>';
     const created = await page.request.post('/api/v1/admin/posts', {data: {
-      title: 'Video playback', status: 'published',
-      content_md: '<video src="' + item.public_url + '" controls playsinline preload="metadata"></video>',
+      title, excerpt, slug: 'feed-a&b', status: 'published',
+      content_md: '![订阅配图](' + image + ')\n\n<video src="' + item.public_url + '" controls playsinline preload="metadata"></video>',
     }});
     const {data: post} = await created.json();
+    const siteTitle = async (site_title: string) => {
+      const res = await page.request.patch('/api/v1/admin/settings/batch', {data:{settings:{site_title}}});
+      expect(res.ok()).toBe(true);
+    };
     try {
-      await page.goto('/posts/' + post.slug);
+      await siteTitle('订阅 & Colophon');
+      await checkSubscription(page,post.slug,title,excerpt);
       await checkVideo();
     } finally {
+      await siteTitle('E2E Test Site');
       await page.request.delete('/api/v1/admin/posts/' + post.id);
     }
   });

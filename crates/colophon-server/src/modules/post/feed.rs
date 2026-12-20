@@ -1,3 +1,5 @@
+use crate::modules::seo::xml::{escape, timestamp};
+use chrono::{SecondsFormat, Utc};
 use std::fmt::Write;
 use std::sync::Arc;
 
@@ -31,10 +33,10 @@ pub async fn render_atom_feed(
             xml,
         )
             .into_response(),
-        Err(err_msg) => (
+        Err(_) => (
             StatusCode::INTERNAL_SERVER_ERROR,
             [(header::CONTENT_TYPE, "text/plain; charset=utf-8")],
-            err_msg,
+            "Could not load the feed",
         )
             .into_response(),
     }
@@ -61,6 +63,7 @@ async fn generate_atom_feed_xml(state: &AppState, headers: &HeaderMap) -> Result
         .unwrap_or_else(|_| "Colophon".to_string());
 
     let mut entries = String::new();
+    let mut latest = None;
     for post in &posts {
         let path_prefix = if post.content_type == ContentType::Page {
             "pages"
@@ -68,10 +71,23 @@ async fn generate_atom_feed_xml(state: &AppState, headers: &HeaderMap) -> Result
             "posts"
         };
         let post_url = format!("{}/{}/{}", site_url, path_prefix, post.slug);
-        let updated = post.published_at.as_deref().unwrap_or(&post.updated_at);
-        let published = post.published_at.as_deref().unwrap_or(&post.created_at);
-        let content = post.excerpt.as_deref().unwrap_or("");
-        let author = escape_xml(&post.author_display_name);
+        let published = post
+            .published_at
+            .as_deref()
+            .and_then(timestamp)
+            .or_else(|| timestamp(&post.created_at))
+            .or_else(|| timestamp(&post.updated_at))
+            .unwrap_or_default();
+        let updated = timestamp(&post.updated_at)
+            .unwrap_or(published)
+            .max(published);
+        latest = latest.max(Some(updated));
+        let content = post
+            .excerpt
+            .as_deref()
+            .filter(|s| !s.trim().is_empty())
+            .unwrap_or(&post.title);
+        let author = escape(&post.author_display_name);
 
         let _ = write!(
             entries,
@@ -82,21 +98,22 @@ async fn generate_atom_feed_xml(state: &AppState, headers: &HeaderMap) -> Result
     <published>{published}</published>
     <updated>{updated}</updated>
     <author><name>{author}</name></author>
-    <content type="html">{content}</content>
+    <content type="text">{content}</content>
   </entry>
 "#,
-            title = escape_xml(&post.title),
-            url = escape_xml(&post_url),
-            published = escape_xml(published),
-            updated = escape_xml(updated),
-            content = escape_xml(content),
+            title = escape(&post.title),
+            url = escape(&post_url),
+            published = published.to_rfc3339_opts(SecondsFormat::Secs, true),
+            updated = updated.to_rfc3339_opts(SecondsFormat::Secs, true),
+            content = escape(content),
         );
     }
 
-    let feed_updated = posts
-        .first()
-        .and_then(|p| p.published_at.as_deref().or(Some(p.updated_at.as_str())))
-        .unwrap_or("");
+    let feed_updated = latest
+        .unwrap_or_else(Utc::now)
+        .to_rfc3339_opts(SecondsFormat::Secs, true);
+    let site_title = escape(&site_title);
+    let site_url = escape(&site_url);
 
     let xml = format!(
         r#"<?xml version="1.0" encoding="UTF-8"?>
@@ -113,16 +130,7 @@ async fn generate_atom_feed_xml(state: &AppState, headers: &HeaderMap) -> Result
     Ok(xml)
 }
 
-/// GET /feed → /rss.xml 301 永久重定向。
+/// GET /feed → /rss.xml 308 永久重定向。
 pub async fn redirect_feed_to_rss() -> Redirect {
     Redirect::permanent("/rss.xml")
-}
-
-/// XML 特殊字符转义（&, <, >, ", '）。
-fn escape_xml(s: &str) -> String {
-    s.replace('&', "&amp;")
-        .replace('<', "&lt;")
-        .replace('>', "&gt;")
-        .replace('"', "&quot;")
-        .replace('\'', "&apos;")
 }

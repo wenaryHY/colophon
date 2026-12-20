@@ -1,3 +1,4 @@
+import { subscriptionVisibility } from './flows/subscription';
 import { remote } from './flows/remote';
 import { test } from './fixtures';
 import { installation } from './flows/installation';
@@ -26,4 +27,5 @@ test.describe.serial('Colophon Full Acceptance Flow', () => {
   maintenance();
   preferences();
   reader();
+  subscriptionVisibility();
 });

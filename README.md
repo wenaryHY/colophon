@@ -100,6 +100,7 @@ flowchart TD
 | Sections and blocks | Reorder theme sections on the homepage and saved pages with iframe preview; articles support callouts, galleries, columns, buttons and article cards |
 | Hierarchical taxonomy | Nested category trees and multi-tag associations |
 | Full-text search | SQLite FTS5 with incremental indexing on content changes |
+| Subscriptions | Subscribe to `/rss.xml` in an Atom 1.0 reader. `/feed` redirects there. The feed lists up to 20 public summaries with links to the original pages for images and video. |
 | SEO metadata | Auto-generated sitemap, robots.txt, OpenGraph and JSON-LD |
 | Unified trash bin | Posts, categories, tags and comments share one trash with restore and scheduled purge |
 

@@ -1,3 +1,4 @@
+use super::xml::{escape, timestamp};
 use std::fmt::Write;
 use std::sync::Arc;
 
@@ -46,6 +47,11 @@ pub async fn generate_sitemap_xml_with_fallback(
     let site_url = setting_repository::get_string(&state.pool, "site_url", fallback_site_url)
         .await
         .map_err(|e| e.to_string())?;
+    let site_url = if site_url.trim().is_empty() {
+        fallback_site_url
+    } else {
+        &site_url
+    };
     build_sitemap_xml_inner(site_url.trim_end_matches('/'), state).await
 }
 
@@ -77,7 +83,7 @@ async fn build_sitemap_xml_inner(site_url: &str, state: &AppState) -> Result<Str
 
     // 首页
     let now = chrono::Utc::now().format("%Y-%m-%d").to_string();
-    let home_url = format!("{site_url}/");
+    let home_url = escape(&format!("{site_url}/"));
     let _ = writeln!(
         xml,
         r"  <url>
@@ -97,13 +103,16 @@ async fn build_sitemap_xml_inner(site_url: &str, state: &AppState) -> Result<Str
         } else {
             "posts"
         };
-        let post_url = format!("{site_url}/{path_prefix}/{}", post.slug);
-        let lastmod = &post.updated_at[..10];
+        let post_url = escape(&format!("{site_url}/{path_prefix}/{}", post.slug));
+        let lastmod = timestamp(&post.updated_at)
+            .or_else(|| post.published_at.as_deref().and_then(timestamp))
+            .map(|date| format!("<lastmod>{}</lastmod>", date.date_naive()))
+            .unwrap_or_default();
         let _ = writeln!(
             xml,
             r"  <url>
     <loc>{post_url}</loc>
-    <lastmod>{lastmod}</lastmod>
+    {lastmod}
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
 {hreflang}
@@ -203,13 +212,16 @@ pub async fn serve_sitemap(
                 (header::CACHE_CONTROL, "max-age=3600, s-maxage=3600"),
             ],
             xml,
-        ),
+        )
+            .into_response(),
         Err(_) => (
+            axum::http::StatusCode::INTERNAL_SERVER_ERROR,
             [
                 (header::CONTENT_TYPE, "text/plain"),
                 (header::CACHE_CONTROL, "no-cache"),
             ],
-            String::from("500 Internal Server Error"),
-        ),
+            "500 Internal Server Error",
+        )
+            .into_response(),
     }
 }
