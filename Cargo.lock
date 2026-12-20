@@ -1654,6 +1654,7 @@ dependencies = [
  "image",
  "jsonwebtoken",
  "lettre",
+ "libsqlite3-sys",
  "mime_guess",
  "minijinja",
  "notify",

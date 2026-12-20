@@ -1,9 +1,11 @@
+mod blob;
+
 use std::future::Future;
 use std::pin::Pin;
 
 use sqlx::SqlitePool;
 
-use super::traits::{StorageBackend, validate_storage_key};
+use super::traits::{StorageBackend, StorageFuture, StreamSource, validate_storage_key};
 use crate::shared::error::AppError;
 
 #[derive(Clone)]
@@ -67,6 +69,13 @@ impl StorageBackend for SqliteBlobStorage {
             .fetch_optional(&self.pool)
             .await?;
             Ok(row)
+        })
+    }
+
+    fn open_stream<'a>(&'a self, path: &'a str) -> StorageFuture<'a, Option<StreamSource>> {
+        Box::pin(async move {
+            let key = validate_storage_key(path)?;
+            blob::open(self.pool.clone(), key).await
         })
     }
 
@@ -163,6 +172,52 @@ mod tests {
             .unwrap();
         crate::db::run_migrations(&pool).await.unwrap();
         pool
+    }
+
+    #[tokio::test]
+    async fn sqlite_video_stream_reads_only_requested_chunks_and_releases_pool() {
+        use futures_util::TryStreamExt;
+        let pool = SqlitePoolOptions::new()
+            .max_connections(1)
+            .connect("sqlite::memory:")
+            .await
+            .unwrap();
+        crate::db::run_migrations(&pool).await.unwrap();
+        let storage = SqliteBlobStorage::new(pool.clone(), "/uploads".into());
+        let key = "media/movie.webm";
+        assert!(storage.open_stream(key).await.unwrap().is_none());
+        assert!(storage.open_stream("../movie.webm").await.is_err());
+        let data: Vec<_> = (0..=250u8).cycle().take(1024 * 1024 + 29).collect();
+        storage.save(&data, key).await.unwrap();
+        let source = storage.open_stream(key).await.unwrap().unwrap();
+        assert_eq!(source.size, data.len() as u64);
+        let mut stream = source.stream(17..1_000_001).await.unwrap();
+        let mut offset = 17;
+        while let Some(bytes) = stream.try_next().await.unwrap() {
+            assert!(!bytes.is_empty() && bytes.len() <= 128 * 1024);
+            assert_eq!(bytes, &data[offset..offset + bytes.len()]);
+            offset += bytes.len();
+            // A paused HTTP consumer cannot monopolize even a one-slot pool.
+            tokio::time::timeout(std::time::Duration::from_secs(3), pool.acquire())
+                .await
+                .unwrap()
+                .unwrap();
+        }
+        assert_eq!(offset, 1_000_001);
+        let source = storage.open_stream(key).await.unwrap().unwrap();
+        let size = source.size;
+        let mut tail = source.stream(size - 29..size).await.unwrap();
+        assert_eq!(
+            tail.try_next().await.unwrap().unwrap(),
+            &data[1024 * 1024..]
+        );
+        assert!(tail.try_next().await.unwrap().is_none());
+        let source = storage.open_stream(key).await.unwrap().unwrap();
+        let mut stream = source.stream(0..size).await.unwrap();
+        stream.try_next().await.unwrap().unwrap();
+        storage.delete(key).await.unwrap();
+        storage.save(&data, "media/another.webm").await.unwrap();
+        assert!(stream.try_next().await.is_err());
     }
 
     #[tokio::test]
