@@ -144,3 +144,68 @@ jobs:
         env:
           SQLX_OFFLINE: 'true'
         run: cargo test -p colophon-server --features test-mode
+
+  browser:
+    name: Playwright and deployment checks
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      SQLX_OFFLINE: 'true'
+      CARGO_PROFILE_DEV_DEBUG: '0'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: |
+            src/admin/ui/package-lock.json
+            e2e/package-lock.json
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1
+        with:
+          toolchain: stable
+      - name: Verify deployment backup and rollback
+        run: |
+          for script in deploy-fast.sh scripts/{deploy,install,check_linux,check_elf}.sh; do
+            bash -n "$script"
+          done
+          python3 -B scripts/test_activate.py
+      - name: Install build and browser dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y mold fonts-noto-cjk
+          npm ci --prefix src/admin/ui
+          npm ci --prefix e2e
+          cd e2e
+          npx playwright install --with-deps chromium
+      - name: Prebuild real admin UI and test server before the browser timeout
+        run: |
+          npm run build --prefix src/admin/ui
+          cargo build --locked -p colophon-server --bin colophon --features test-mode
+      - name: Chromium acceptance
+        env:
+          E2E_SKIP_UI_BUILD: '1'
+        run: npm run test:e2e
+
+  docker:
+    name: Docker (${{ matrix.arch }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { runner: ubuntu-24.04, arch: amd64 }
+          - { runner: ubuntu-24.04-arm, arch: arm64 }
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Check Compose and build the native image
+        run: |
+          COLOPHON_AUTH_SECRET="$(openssl rand -hex 32)" docker compose config --quiet
+          docker build --tag colophon:ci .
+      - name: Verify startup, installation and persistent data
+        run: python3 scripts/test_docker.py colophon:ci

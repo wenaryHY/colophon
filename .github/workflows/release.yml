@@ -11,6 +11,7 @@ on:
       - '.cargo/**'
       - '.github/workflows/release.yml'
       - 'scripts/check_linux.sh'
+      - 'scripts/check_elf.sh'
       - 'scripts/release_artifact.py'
       - 'plugins/**/plugin.toml'
 

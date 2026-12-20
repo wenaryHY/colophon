@@ -10,8 +10,9 @@ const uploadDir = path.join(tmpDir, 'uploads');
 function resolveRustEnv(baseEnv) {
   const env = { ...baseEnv };
   if (process.platform === 'win32') {
-    const scoopRustup = 'C:\\Users\\Wenary\\scoop\\persist\\rustup\\.rustup';
-    const scoopCargo = 'C:\\Users\\Wenary\\scoop\\persist\\rustup\\.cargo';
+    const scoopRoot = env.SCOOP_PERSIST_DIR ?? path.join(require('node:os').homedir(), 'scoop', 'persist');
+    const scoopRustup = path.join(scoopRoot, 'rustup', '.rustup');
+    const scoopCargo = path.join(scoopRoot, 'rustup', '.cargo');
     if (!env.RUSTUP_HOME && fs.existsSync(scoopRustup)) {
       env.RUSTUP_HOME = scoopRustup;
     }
