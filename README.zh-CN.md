@@ -5,7 +5,11 @@
 
 Colophon 是一个基于 Rust 和 SQLite 开发的开源博客与 Headless CMS。它将前台主题、管理后台、REST API、终端工具和 MCP 服务打包在同一个可执行文件里，不需要额外安装 Node.js、独立数据库或反向代理就能直接运行。
 
-<!-- 在这里放入管理后台或前台主题的截图 / 演示动图 -->
+![Colophon 文章编辑器](docs/screenshots/editor.png)
+
+[管理仪表盘](docs/screenshots/dashboard.png) · [前台首页](docs/screenshots/home.png) · [手机阅读](docs/screenshots/reader.png)
+
+截图来自本地运行的 Colophon，文章和站点资料为演示数据。
 
 Linux x86_64 默认构建的可执行文件大约 50 MB，压缩后的发行包大约 20 MB，最小部署下的实测空载内存约 25 MB（详见[性能与路线图](#性能与路线图)）。Linux 的 x86_64 与 ARM64 发行包均采用 musl 静态编译和 rustls，不依赖宿主机的 GLIBC 版本和 OpenSSL 动态库，已在 Debian 12、Ubuntu 22.04 和 Rocky Linux 9 精简容器里验证启动。
 

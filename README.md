@@ -5,7 +5,11 @@
 
 Colophon is a self-hosted blog and headless CMS built with Rust and SQLite. One executable serves the public site, admin panel, REST API, CLI tools and an embedded stdio MCP server—without requiring Node.js, an external database or a reverse proxy.
 
-<!-- Add admin panel or homepage screenshots / demo GIF here -->
+![Colophon Markdown editor](docs/screenshots/editor.png)
+
+[Dashboard](docs/screenshots/dashboard.png) · [Public homepage](docs/screenshots/home.png) · [Mobile reading](docs/screenshots/reader.png)
+
+Screenshots use a local demo site with sample posts.
 
 The default Linux x86_64 binary is about 50 MB unpacked and about 20 MB as a compressed archive, with an idle RSS of about 25 MB in a minimal deployment (see [Performance and roadmap](#performance-and-roadmap)). Linux x86_64 and ARM64 release builds are statically linked with musl and rustls, carrying no GLIBC version requirement or OpenSSL shared library dependencies, and are verified in Debian 12, Ubuntu 22.04 and Rocky Linux 9 containers.
 
