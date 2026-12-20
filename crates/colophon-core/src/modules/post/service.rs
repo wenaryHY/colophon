@@ -3,7 +3,6 @@ use std::sync::Arc;
 
 use chrono::{DateTime, NaiveDateTime, TimeZone, Utc};
 use chrono_tz::Tz;
-use slug::slugify;
 use uuid::Uuid;
 
 use crate::{
@@ -13,6 +12,7 @@ use crate::{
         error::{AppError, AppResult},
         http::require_non_empty,
         response::{PaginatedResponse, deleted_json},
+        slug::generate_post_slug,
     },
     state::AppState,
 };
@@ -352,10 +352,7 @@ pub async fn create_once(
         .filter(|s| !s.is_empty())
         .unwrap_or_default();
 
-    let desired_slug = body
-        .slug
-        .filter(|value| !value.trim().is_empty())
-        .map_or_else(|| slugify(&body.title), |value| value.trim().to_string());
+    let desired_slug = generate_post_slug(&title, body.slug.as_deref());
     let slug = resolve_unique_post_slug(&state.pool, &desired_slug, None).await?;
 
     let site_timezone = load_site_timezone(&state.pool).await;

@@ -95,6 +95,7 @@ flowchart TD
 | Feature | Description |
 |---|---|
 | Posts and Pages | Separate content types with dedicated URL namespaces |
+| Chinese titles | Generated post and page slugs stop at a syllable boundary within 48 characters before any collision suffix. Custom and existing URLs are preserved. |
 | Dual-mode editor | Tiptap visual editing and CodeMirror Markdown source (articles containing card blocks use the visual editor) |
 | Sections and blocks | Reorder theme sections on the homepage and saved pages with iframe preview; articles support callouts, galleries, columns, buttons and article cards |
 | Hierarchical taxonomy | Nested category trees and multi-tag associations |
@@ -179,7 +180,6 @@ In production-mode tests without plugins, the Linux x86_64 binary measured about
 
 Planned work for upcoming releases:
 
-- Pinyin word-boundary truncation for Chinese post slugs
 - Wasm instance reuse, localized posts and pages, and desktop packaging polish
 
 ## Static export
