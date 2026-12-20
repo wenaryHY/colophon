@@ -76,6 +76,12 @@ info "Downloading ${ASSET_NAME}..."
 curl -fSL --progress-bar -o "${TMPDIR}/${ASSET_NAME}" "$DOWNLOAD_URL" \
     || error "Download failed. Check network and retry."
 
+curl -fsSL --retry 3 -o "$TMPDIR/archive.sha256" "$DOWNLOAD_URL.sha256" \
+    || error "Checksum download failed."
+read -r expected filename < "$TMPDIR/archive.sha256"
+[[ "$filename" == "$ASSET_NAME" ]] || error "Unexpected checksum filename."
+(cd "$TMPDIR" && printf '%s  %s\n' "$expected" "$ASSET_NAME" | sha256sum --check --strict) || error "Invalid release checksum."
+
 info "Extracting..."
 tar -xzf "${TMPDIR}/${ASSET_NAME}" -C "$TMPDIR" --strip-components=1
 

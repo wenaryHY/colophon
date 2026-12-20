@@ -42,13 +42,11 @@ Your post is now live at `http://localhost:2000/posts/{slug}` — for example, i
 
 ## Deploy to a VPS
 
-For Linux servers, you can use the [systemd service unit](../deploy/colophon.service) and the [single-binary blog deployment example](../examples/single-binary-blog/README.md), or run the deploy script:
+For initial installation, see the [systemd service unit](../deploy/colophon.service) and [single-binary example](../examples/single-binary-blog/README.md). For an existing systemd installation, copy `.env.deploy.example` to `.env.deploy` and check the remote executable, database, service and health URL before running `bash deploy-fast.sh`. The Windows wrapper and `scripts/deploy.sh` use the same upgrade procedure.
 
-```bash
-bash deploy-fast.sh
-```
+Use a Linux or WSL build host matching the server architecture. Install rustup, musl-tools, binutils, Node.js and OpenSSH. The remote user needs Python 3.9+ with SQLite, write access to the installation and backup directories, and permission to control the service.
 
-It builds the frontend and Rust binary inside your local environment, uploads everything to your server via `scp`, backs up the database, swaps the binary, restarts the `systemd` service, and runs a health check.
+The script builds a static musl executable, stops the service, makes an integrity-checked SQLite snapshot, then switches the executable and any existing admin bundle. A failed start or unhealthy database triggers a file rollback and restart. It leaves database restoration to the operator to avoid discarding writes. Keep backups of external media and custom files. Disk theme overrides and systemd settings remain untouched. Allow downtime for the SQLite copy and check, especially with large media libraries.
 
 If you prefer Docker:
 
