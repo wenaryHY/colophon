@@ -18,7 +18,7 @@ mod impl_s3 {
     use aws_sdk_s3::primitives::ByteStream;
 
     use super::{AppError, S3StorageConfig, StorageBackend};
-    use crate::infra::storage::traits::validate_storage_key;
+    use crate::infra::storage::traits::{StorageFuture, StreamSource, validate_storage_key};
 
     fn needs_isolation(key: &str) -> bool {
         let ext = key.rsplit_once('.').map_or("", |(_, ext)| ext);
@@ -173,6 +173,62 @@ mod impl_s3 {
             })
         }
 
+        fn open_stream<'a>(&'a self, path: &'a str) -> StorageFuture<'a, Option<StreamSource>> {
+            Box::pin(async move {
+                let key = self.object_key(&validate_storage_key(path)?);
+                let metadata = match self
+                    .client
+                    .head_object()
+                    .bucket(&self.bucket)
+                    .key(&key)
+                    .send()
+                    .await
+                {
+                    Ok(meta) => meta,
+                    Err(SdkError::ServiceError(err)) if err.err().is_not_found() => {
+                        return Ok(None);
+                    }
+                    Err(e) => return Err(AppError::Anyhow(anyhow::anyhow!("S3 head failed: {e}"))),
+                };
+                let size = metadata
+                    .content_length()
+                    .and_then(|n| u64::try_from(n).ok())
+                    .ok_or_else(|| AppError::Internal("Missing S3 object size".into()))?;
+                let get = self
+                    .client
+                    .get_object()
+                    .bucket(&self.bucket)
+                    .key(key)
+                    .set_if_match(metadata.e_tag().map(str::to_owned));
+                Ok(Some(StreamSource::new(size, move |span| async move {
+                    let len = span.end - span.start;
+                    let partial = len != size;
+                    let range = format!("{}-{}", span.start, span.end - 1);
+                    let request = if partial {
+                        get.range(format!("bytes={range}"))
+                    } else {
+                        get
+                    };
+                    let object = request
+                        .send()
+                        .await
+                        .map_err(|e| AppError::Anyhow(anyhow::anyhow!("S3 get failed: {e}")))?;
+                    // Never send the beginning of a complete object as a seeked response.
+                    if object.content_length().and_then(|n| u64::try_from(n).ok()) != Some(len)
+                        || (partial
+                            && object.content_range()
+                                != Some(format!("bytes {range}/{size}").as_str()))
+                    {
+                        return Err(AppError::Internal("Unexpected S3 byte range".into()));
+                    }
+                    Ok(tokio_util::io::ReaderStream::with_capacity(
+                        object.body.into_async_read(),
+                        64 * 1024,
+                    ))
+                })))
+            })
+        }
+
         fn delete<'a>(
             &'a self,
             path: &'a str,
@@ -285,6 +341,99 @@ mod impl_s3 {
 
         fn driver_name(&self) -> &'static str {
             "s3"
+        }
+    }
+    #[cfg(test)]
+    mod tests {
+        use super::*;
+        use futures_util::TryStreamExt;
+        use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
+
+        fn client(endpoint: &str) -> Client {
+            let config = aws_sdk_s3::Config::builder()
+                .behavior_version_latest()
+                .region(Region::new("us-east-1"))
+                .credentials_provider(Credentials::new(
+                    "colophon-test",
+                    "temporary-test-key",
+                    None,
+                    None,
+                    "fixture",
+                ))
+                .force_path_style(true)
+                .endpoint_url(endpoint)
+                .build();
+            Client::from_conf(config)
+        }
+
+        #[tokio::test]
+        async fn s3_stream_requests_only_the_selected_bytes() {
+            let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+            let endpoint = format!("http://{}", listener.local_addr().unwrap());
+            let server = tokio::spawn(async move {
+                for method in ["HEAD", "GET"] {
+                    let (socket, _) = listener.accept().await.unwrap();
+                    let mut reader = BufReader::new(socket);
+                    let mut headers = String::new();
+                    while !headers.ends_with("\r\n\r\n") {
+                        assert!(reader.read_line(&mut headers).await.unwrap() > 0);
+                    }
+                    assert!(headers.starts_with(&format!("{method} /media/demo/movie.mp4")));
+                    let response = if method == "HEAD" {
+                        "HTTP/1.1 200 OK\r\nContent-Length: 90000000\r\nETag: \"abc\"\r\nConnection: close\r\n\r\n"
+                    } else {
+                        let headers = headers.to_ascii_lowercase();
+                        assert!(headers.contains("\r\nrange: bytes=999-1001\r\n"));
+                        assert!(headers.contains("\r\nif-match: \"abc\"\r\n"));
+                        "HTTP/1.1 206 Partial Content\r\nContent-Length: 3\r\nContent-Range: bytes 999-1001/90000000\r\nConnection: close\r\n\r\nxyz"
+                    };
+                    reader
+                        .get_mut()
+                        .write_all(response.as_bytes())
+                        .await
+                        .unwrap();
+                }
+            });
+            let storage = S3Storage::new(client(&endpoint), "media".into(), "demo", None);
+            let object = storage.open_stream("movie.mp4").await.unwrap().unwrap();
+            assert_eq!(object.size, 90_000_000);
+            let mut stream = object.stream(999..1002).await.unwrap();
+            let mut body = Vec::new();
+            while let Some(bytes) = stream.try_next().await.unwrap() {
+                body.extend_from_slice(&bytes);
+            }
+            assert_eq!(body, b"xyz");
+            server.await.unwrap();
+        }
+
+        #[tokio::test]
+        #[ignore = "requires a disposable local MinIO server with fixture credentials"]
+        async fn s3_stream_minio_roundtrip() {
+            let port: u16 = std::env::var("MINIO_TEST_PORT").unwrap().parse().unwrap();
+            let client = client(&format!("http://127.0.0.1:{port}"));
+            let bucket = format!("video-test-{}", uuid::Uuid::new_v4());
+            client.create_bucket().bucket(&bucket).send().await.unwrap();
+            let storage = S3Storage::new(client.clone(), bucket.clone(), "tenant", None);
+            let data: Vec<_> = (0..=250u8).cycle().take(2_000_000).collect();
+            let key = "media/demo.mp4";
+            assert!(storage.open_stream(key).await.unwrap().is_none());
+            storage.save(&data, key).await.unwrap();
+            for range in [0..1, 100_001..310_003, 1_999_984..2_000_000, 0..2_000_000] {
+                let source = storage.open_stream(key).await.unwrap().unwrap();
+                let mut stream = source.stream(range.clone()).await.unwrap();
+                let mut body = Vec::new();
+                while let Some(chunk) = stream.try_next().await.unwrap() {
+                    assert!(chunk.len() <= 64 * 1024);
+                    body.extend_from_slice(&chunk);
+                }
+                assert_eq!(
+                    body,
+                    &data[usize::try_from(range.start).unwrap()
+                        ..usize::try_from(range.end).unwrap()]
+                );
+            }
+            storage.delete(key).await.unwrap();
+            client.delete_bucket().bucket(&bucket).send().await.unwrap();
         }
     }
 }

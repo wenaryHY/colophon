@@ -70,19 +70,7 @@ pub trait StorageBackend: Send + Sync {
 
     fn read<'a>(&'a self, path: &'a str) -> StorageFuture<'a, Option<Vec<u8>>>;
 
-    fn open_stream<'a>(&'a self, path: &'a str) -> StorageFuture<'a, Option<StreamSource>> {
-        Box::pin(async move {
-            Ok(self.read(path).await?.map(|data| {
-                StreamSource::new(data.len() as u64, move |range| async move {
-                    let start = usize::try_from(range.start).unwrap();
-                    let end = usize::try_from(range.end).unwrap();
-                    Ok(futures_util::stream::once(async move {
-                        Ok(Bytes::from(data).slice(start..end))
-                    }))
-                })
-            }))
-        })
-    }
+    fn open_stream<'a>(&'a self, path: &'a str) -> StorageFuture<'a, Option<StreamSource>>;
 
     fn delete<'a>(&'a self, path: &'a str) -> StorageFuture<'a, ()>;
 
