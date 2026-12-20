@@ -94,6 +94,19 @@ fn images(md: &str) -> Result<Vec<(std::ops::Range<usize>, String)>> {
     Ok(result)
 }
 
+#[derive(Default)]
+pub(super) struct PushStats {
+    pub uploaded: usize,
+    pub reused: usize,
+    pub unchanged: bool,
+}
+
+struct Prepared {
+    body: Value,
+    hash: String,
+    media: PushStats,
+}
+
 async fn prepare(
     api: &Api,
     text: &str,
@@ -101,7 +114,7 @@ async fn prepare(
     root: Option<&Path>,
     upload: bool,
     create_tags: bool,
-) -> Result<(Value, String)> {
+) -> Result<Prepared> {
     let source = text.to_owned();
     let (mut body, mut md, mut files, mut hash) =
         tokio::task::spawn_blocking(move || -> Result<_> {
@@ -121,6 +134,10 @@ async fn prepare(
     if upload {
         super::obsidian::tags(api, &mut body, create_tags).await?;
     }
+    let mut media = PushStats {
+        reused: files.len(),
+        ..PushStats::default()
+    };
     let mut vault = super::obsidian::Vault::default();
     for (span, path) in files.into_iter().rev() {
         let root = root.context("local images require --base-dir")?;
@@ -133,7 +150,11 @@ async fn prepare(
         let (bytes, digest) = super::read_media(&path).await?;
         hash.update(&digest);
         if upload {
-            let item = api.upload_bytes(&path, bytes, digest).await?;
+            let (item, uploaded) = api.upload_bytes(&path, bytes, digest).await?;
+            if uploaded {
+                media.uploaded += 1;
+                media.reused -= 1;
+            }
             if span.is_empty() {
                 body["cover_media_id"] = item["id"].clone();
             } else {
@@ -150,10 +171,14 @@ async fn prepare(
         }
     }
     body["content_md"] = json!(md);
-    Ok((body, hex::encode(hash.finalize())))
+    Ok(Prepared {
+        body,
+        hash: hex::encode(hash.finalize()),
+        media,
+    })
 }
 
-pub async fn stdin(api: &Api, post: &Post) -> Result<Value> {
+pub async fn stdin(api: &Api, post: &Post, report: &mut PushStats) -> Result<Value> {
     let mut text = String::new();
     tokio::io::stdin().read_to_string(&mut text).await?;
     let base = if let Post::Push {
@@ -165,7 +190,9 @@ pub async fn stdin(api: &Api, post: &Post) -> Result<Value> {
     } else {
         None
     };
-    let (mut body, _) = prepare(
+    let Prepared {
+        mut body, media, ..
+    } = prepare(
         api,
         &text,
         Path::new(""),
@@ -180,6 +207,7 @@ pub async fn stdin(api: &Api, post: &Post) -> Result<Value> {
         ),
     )
     .await?;
+    *report = media;
     if let Post::Update { id, revision, .. } = post {
         return api.write(Some(id), Some(*revision), body, None).await;
     }
@@ -271,7 +299,7 @@ pub async fn publish(api: &Api, path: &Path) -> Result<Value> {
         .context("missing sync revision")?;
     let text = fs::read_to_string(&w.path).await?;
     let base = w.path.parent().context("missing parent")?;
-    let (_, hash) = prepare(api, &text, base, Some(&w.root), false, false).await?;
+    let Prepared { hash, .. } = prepare(api, &text, base, Some(&w.root), false, false).await?;
     if last["last_synced_hash"] != hash {
         return Err(Failure(
             5,
@@ -292,7 +320,16 @@ pub async fn publish(api: &Api, path: &Path) -> Result<Value> {
     Ok(result)
 }
 
-pub async fn push(api: &Api, path: &Path, diff: bool, create_tags: bool) -> Result<Value> {
+pub(super) enum Mode<'a> {
+    Diff,
+    Push {
+        create_tags: bool,
+        report: &'a mut PushStats,
+    },
+}
+
+pub async fn sync_file(api: &Api, path: &Path, mode: Mode<'_>) -> Result<Value> {
+    let diff = matches!(mode, Mode::Diff);
     let mut w = Workspace::open(path).await?;
     let text = fs::read_to_string(&w.path).await?;
     let last = &w.state["sites"][&api.site][&w.key];
@@ -314,12 +351,17 @@ pub async fn push(api: &Api, path: &Path, diff: bool, create_tags: bool) -> Resu
         Value::Null
     };
     let base = w.path.parent().context("missing parent")?;
-    let (_, hash) = prepare(api, &text, base, Some(&w.root), false, false).await?;
-    if diff {
+    let Prepared { hash, media, .. } =
+        prepare(api, &text, base, Some(&w.root), false, false).await?;
+    let Mode::Push {
+        create_tags,
+        report,
+    } = mode
+    else {
         return Ok(
             json!({"post_id":id,"revision":rev,"remote_revision":remote["revision"],"modified":last["last_synced_hash"]!=hash,"remote_changed":remote["revision"].as_i64()!=rev}),
         );
-    }
+    };
     if remote["revision"].as_i64() != rev {
         return Err(RevisionConflict(
             rev.unwrap_or_default(),
@@ -335,6 +377,10 @@ pub async fn push(api: &Api, path: &Path, diff: bool, create_tags: bool) -> Resu
             "push only supports Markdown drafts"
         );
         if last["last_synced_hash"] == hash {
+            *report = PushStats {
+                unchanged: true,
+                ..media
+            };
             return Ok(remote);
         }
     }
@@ -345,7 +391,12 @@ pub async fn push(api: &Api, path: &Path, diff: bool, create_tags: bool) -> Resu
     {
         return Err(Failure(5, 409, "possible rename; use post bind".into()).into());
     }
-    let (mut data, current) = prepare(api, &text, base, Some(&w.root), true, create_tags).await?;
+    let Prepared {
+        body: mut data,
+        hash: current,
+        media,
+    } = prepare(api, &text, base, Some(&w.root), true, create_tags).await?;
+    *report = media;
     ensure!(current == hash, "media changed while preparing push");
     if data["title"].is_null() {
         data["title"] = json!(path.file_stem().unwrap());
@@ -370,7 +421,7 @@ pub async fn pull(api: &Api, id: &str, path: &Path) -> Result<Value> {
             "refusing to overwrite unrelated file"
         );
         let local = fs::read_to_string(&w.path).await?;
-        let (_, hash) = prepare(
+        let Prepared { hash, .. } = prepare(
             api,
             &local,
             w.path.parent().unwrap(),
@@ -394,7 +445,7 @@ pub async fn pull(api: &Api, id: &str, path: &Path) -> Result<Value> {
         serde_yaml::to_string(&front)?,
         post["content_md"].as_str().context("missing Markdown")?
     );
-    let (_, hash) = prepare(
+    let Prepared { hash, .. } = prepare(
         api,
         &text,
         w.path.parent().unwrap(),
@@ -456,7 +507,7 @@ pub async fn plan(api: &Api) -> Result<Value> {
         for key in map.keys() {
             let path = Path::new(key);
             let diff = if fs::try_exists(path).await? {
-                push(api, path, true, false).await?
+                sync_file(api, path, Mode::Diff).await?
             } else {
                 json!({"local_missing":true})
             };

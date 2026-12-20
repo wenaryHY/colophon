@@ -64,6 +64,10 @@ colophon media list
 colophon media upload notes/photo.png
 ```
 
+运行 `colophon post push note.md` 或 `colophon post push --stdin` 后，终端显示标题、状态、版本号、图片统计和带版本号的发布命令。图片按本地引用计数，含封面。重复引用同一张图时，第一次上传后的引用计为复用。文件没有变化时显示 `unchanged`，无需重新上传。发布命令只会发布这次推送对应的远端版本，之后修改了本地文件请重新推送。
+
+具备 `posts:preview` 权限时，普通回显还会申请临时预览链接。签发失败不影响已保存的草稿。不要分享或记录带预览链接的回显。自动化脚本请加 `--json`，保留完整文章 JSON，跳过预览签发。
+
 按路径发布会读取 `.colophon-sync.json` 中当前站点对应的文章 ID 和版本号。修改 Markdown 或本地图片后，请先运行 `colophon post push`。若本地有未同步修改或远端版本已变化，发布会停止并返回退出码 5。发布成功后只更新本地同步记录，原始笔记保持不变。
 
 - YAML 可包含 `title`、`slug`、`excerpt`、`category_id`、`tag_ids`、`cover` 或 `cover_media_id`。推送只写 Markdown 草稿。图片路径相对文章文件，不能越出根目录。服务端核对转换前原图的 SHA-256。WebP 为异步生成的衍生资源，正文引用媒体的稳定公开地址。

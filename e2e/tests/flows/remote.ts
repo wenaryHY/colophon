@@ -30,14 +30,19 @@ export function remote() {
       expect(help.stdout).toMatch(/media\s+List and upload media/);
       const mock = createServer();
       const methods:string[]=[];
+      let canPreview = true;
+      let initial = true;
       mock.on('request',(request,response)=>{
         methods.push(request.method!);
-        if (methods.length === 1 || request.method === 'POST') {
+        if (request.method === 'POST' && request.url?.endsWith('/posts')) {
+          response.end(JSON.stringify({id:'saved',title:'Saved',status:'draft',revision:1}));
+        } else if (initial || request.method === 'POST') {
+          initial = false;
           response.writeHead(429,{'Retry-After':'1'}).end();
         } else if (request.url?.includes('/posts?')) {
           response.end(JSON.stringify({items:[{id:'legacy',content_html:'html',content_md:'text'}]}));
         } else {
-          response.end(JSON.stringify({site:'local',scopes:['posts:drafts','posts:preview']}));
+          response.end(JSON.stringify({site:'local',scopes:canPreview ? ['posts:drafts','posts:preview'] : ['posts:drafts']}));
         }
       });
       await new Promise<void>(resolve=>mock.listen(0,'127.0.0.1',resolve));
@@ -49,6 +54,21 @@ export function remote() {
         expect(methods).toEqual(['GET','GET','POST']);
         const legacy = await promisify(execFile)(binary,['post','list','--json'],{cwd,env:local,timeout:8000});
         expect(JSON.parse(legacy.stdout).items).toEqual([{id:'legacy'}]);
+        const pushStdin = async (...flags:string[]) => {
+          methods.length = 0;
+          const command = promisify(execFile)(binary,['--profile','demo','post','push','--stdin',...flags],{cwd,env:local,timeout:8000});
+          command.child.stdin!.end('# Saved');
+          return (await command).stdout;
+        };
+        const fallback = await pushStdin();
+        expect(fallback).toContain('Preview unavailable');
+        expect(fallback).toContain('colophon --profile demo post publish --revision 1 saved');
+        expect(methods).toEqual(['GET','POST','POST']);
+        expect(JSON.parse(await pushStdin('--json')).id).toBe('saved');
+        expect(methods).toEqual(['GET','POST']);
+        canPreview = false;
+        expect(await pushStdin()).toContain('Preview requires posts:preview');
+        expect(methods).toEqual(['GET','POST']);
       } finally { mock.close(); }
       await run(['post','list','--json']);
       expect(await readdir(cwd)).toEqual([]);
@@ -98,6 +118,32 @@ export function remote() {
       const push=['post','push','note.md','--json'];
       const first=(await run(push));
       expect(first.content_md).toContain('/uploads/');
+      const receipt = async (args: string[], input = '') => {
+        await delay(1000);
+        const result = spawnSync(binary, ['post','push',...args], {cwd,env,input,encoding:'utf8',timeout:15000});
+        expect(result.status,result.stderr).toBe(0);
+        expect(result.stdout).not.toMatch(/content_md|content_html|source_sha256/);
+        expect(result.stdout).not.toContain(key.api_key);
+        return result.stdout;
+      };
+      const same = await receipt(['note.md']);
+      expect(same).toContain('Remote note');
+      expect(same).toContain('draft');
+      expect(same).toContain('unchanged');
+      expect(same).toContain('0 uploaded, 2 reused');
+      expect(same).toContain('colophon post publish --revision ' + first.revision + ' ' + first.id);
+      const link = same.match(/Preview: (https?:\/\/\S+)/)?.[1];
+      expect(link).toBeTruthy();
+      expect((await page.request.get(link!)).status()).toBe(200);
+      await writeFile(path.join(cwd,'fresh.png'),Buffer.concat([TINY_PNG_BUFFER,Buffer.from('push-test')]));
+      const fresh = await receipt(['--stdin','--base-dir','.'], '# 求职APP数据深度分析让你的简历脱颖而出\n![a](fresh.png) ![b](fresh.png)');
+      expect(fresh).toContain('求职APP');
+      expect(fresh).toContain('1 uploaded, 1 reused');
+      const remoteId = fresh.match(/publish --revision 1 ([a-zA-Z0-9_-]+)/)?.[1];
+      expect(remoteId).toBeTruthy();
+      const typed = await run(['post','get',remoteId!,'--json']);
+      expect(typed.slug).toBe('qiu-zhi-appshu-ju-shen-du-fen-xi-rang-ni-de-jian');
+      await page.request.delete('/api/v1/admin/posts/'+remoteId);
       const list = await run(['post','list','--json']);
       const rows = (await (await page.request.get('/api/v1/admin/posts?content_type=post')).json()).data;
       for (const result of [list, rows]) {
@@ -145,7 +191,7 @@ export function remote() {
       await writeFile(wikiFile,wiki);
       await mkdir(path.join(cwd,'assets'));
       await writeFile(path.join(cwd,'assets','配图.png'),TINY_PNG_BUFFER);
-      const wikiPush=['post','push','wiki.md'];
+      const wikiPush=['post','push','wiki.md','--json'];
       expect((await run(wikiPush,2)).error).toContain('--create-tags');
       const mapped=await run([...wikiPush,'--create-tags']);
       expect(mapped.tags.map((tag:{name:string})=>tag.name)).toEqual(['笔记/测试']);

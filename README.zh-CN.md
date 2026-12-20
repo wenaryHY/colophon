@@ -118,6 +118,7 @@ flowchart TD
 | 功能 | 说明 |
 |---|---|
 | Markdown / Obsidian 推送 | 通过 `colophon post` 和 `colophon media` 直接把本地 Markdown 笔记及关联图片推送到远端站点 |
+| 推送回执 | `colophon post push note.md` 显示草稿版本、图片统计、临时预览链接（需权限）和发布命令。脚本使用 `--json` 保留原有输出并跳过预览签发。 |
 | 内置 stdio MCP 服务 | 运行 `colophon mcp` 即可作为标准 MCP 服务接入 Claude、Cursor 等 AI 客户端 |
 | 细粒度 API Key | 后台支持按需勾选 10 项权限签发 `col_` 前缀密钥（如仅开放草稿读写和媒体上传，不交出发布与删除权限） |
 | 静态导出 | 通过 `colophon export` 将文章和媒体导出为静态 JSON，便于对接静态站点生成器 |

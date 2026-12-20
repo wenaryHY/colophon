@@ -118,6 +118,7 @@ flowchart TD
 | Feature | Description |
 |---|---|
 | Markdown / Obsidian sync | Push local Markdown notes and referenced images directly from the terminal via `colophon post` and `colophon media` |
+| Push summary | `colophon post push note.md` shows the draft revision, image counts, a temporary preview link when permitted and a publish command. Use `--json` for scripts to skip preview creation. |
 | Built-in stdio MCP server | Run `colophon mcp` to connect Claude, Cursor or other MCP clients directly to your site |
 | Scoped API keys | Issue `col_` API keys with 10 granular scopes (for example, allowing draft editing and media uploads without granting publish or delete access) |
 | Static export | Export posts and media to static JSON via `colophon export` for use in static site generators |

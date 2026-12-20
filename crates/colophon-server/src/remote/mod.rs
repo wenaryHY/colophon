@@ -7,6 +7,7 @@ use tokio::fs;
 
 mod mcp;
 mod obsidian;
+mod receipt;
 mod sync;
 
 #[derive(clap::Args)]
@@ -289,27 +290,33 @@ impl Api {
     }
     async fn upload(&self, path: &Path) -> Result<Value> {
         let (bytes, hash) = read_media(path).await?;
-        self.upload_bytes(path, bytes, hash).await
+        Ok(self.upload_bytes(path, bytes, hash).await?.0)
     }
-    async fn upload_bytes(&self, path: &Path, bytes: Vec<u8>, hash: String) -> Result<Value> {
+    async fn upload_bytes(
+        &self,
+        path: &Path,
+        bytes: Vec<u8>,
+        hash: String,
+    ) -> Result<(Value, bool)> {
         let name = path
             .file_name()
             .and_then(|p| p.to_str())
             .context("invalid media filename")?
             .to_owned();
         match self.get(&format!("media/sha256-{hash}")).await {
-            Ok(item) => return Ok(item),
+            Ok(item) => return Ok((item, false)),
             Err(e) if e.downcast_ref::<Failure>().is_some_and(|f| f.0 == 4) => {}
             Err(e) => return Err(e),
         }
         let part = reqwest::multipart::Part::bytes(bytes).file_name(name);
-        send(
+        let item = send(
             self.client
                 .post(self.admin("media"))
                 .header("x-source-sha256", hash)
                 .multipart(reqwest::multipart::Form::new().part("file", part)),
         )
-        .await
+        .await?;
+        Ok((item, true))
     }
 }
 
@@ -419,6 +426,7 @@ impl Remote {
 
     async fn execute(&self) -> Result<Option<Value>> {
         let api = Api::connect(self).await?;
+        let mut report = sync::PushStats::default();
         let value = match &self.action {
             Action::Login { .. } => json!({"site":api.site,"url":api.url,"scopes":api.scopes}),
             Action::Media(Media::List) => api.get("media").await?,
@@ -455,20 +463,34 @@ impl Remote {
                 Post::Pull { id, path } => sync::pull(&api, id, path).await?,
                 Post::Bind { path, id, revision } => sync::bind(&api, path, id, *revision).await?,
                 Post::Sync => sync::plan(&api).await?,
-                Post::Diff { path } => sync::push(&api, path, true, false).await?,
+                Post::Diff { path } => sync::sync_file(&api, path, sync::Mode::Diff).await?,
                 Post::Push {
                     path: Some(path),
                     create_tags,
                     ..
-                } => sync::push(&api, path, false, *create_tags).await?,
+                } => {
+                    sync::sync_file(
+                        &api,
+                        path,
+                        sync::Mode::Push {
+                            report: &mut report,
+                            create_tags: *create_tags,
+                        },
+                    )
+                    .await?
+                }
                 Post::Push {
                     path: None,
                     stdin: false,
                     ..
                 } => bail!("provide a file or --stdin"),
-                _ => sync::stdin(&api, post).await?,
+                _ => sync::stdin(&api, post, &mut report).await?,
             },
         };
+        if !self.options.json && matches!(self.action, Action::Post(Post::Push { .. })) {
+            receipt::print(&api, &self.options, &value, &report).await;
+            return Ok(None);
+        }
         Ok(Some(value))
     }
 }
