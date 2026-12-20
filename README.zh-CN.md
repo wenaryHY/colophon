@@ -14,9 +14,12 @@ Linux x86_64 默认构建的可执行文件大约 50 MB，压缩后的发行包�
 前往 [GitHub Releases](https://github.com/wenaryHY/colophon/releases) 下载对应系统的压缩包（附 `.sha256` 校验文件），解压到空目录后运行即可。以 Linux x86_64 为例：
 
 ```sh
-wget https://github.com/wenaryHY/colophon/releases/download/v1.0.0/colophon-v1.0.0-linux-x86_64.tar.gz
-tar -xzf colophon-v1.0.0-linux-x86_64.tar.gz
-./colophon
+archive=colophon-v1.0.0-linux-x86_64.tar.gz
+url="https://github.com/wenaryHY/colophon/releases/download/v1.0.0/$archive"
+wget "$url" "$url.sha256"
+sha256sum -c "$archive.sha256" &&
+  tar -xzf "$archive" --strip-components=1 &&
+  ./colophon
 ```
 
 服务启动后，在浏览器打开 `http://127.0.0.1:2000/admin` 完成初始化（Windows 用户解压 zip 后直接运行 `colophon.exe`）。默认配置、后台界面和默认主题都已经内嵌在程序中，首次启动时会自动在当前目录创建数据库和工作目录。
@@ -154,10 +157,10 @@ flowchart LR
     Plugin --> Settings["plugin.toml ([[settings]]): 自定义运行配置"]
 ```
 
-将预编译好的 `.wasm` 插件放入 `plugins/` 目录，Colophon 会自动发现并通过 Extism 在独立沙箱里加载运行，不需要重新编译主程序。插件在沙箱内受到以下限制：
+在 `plugins/<id>/` 下放入 `plugin.toml` 和 `plugin.wasm`，目录名须与清单中的 `[plugin].id` 一致。重启 Colophon 后即可在后台启用插件。Extism 沙箱默认有以下限制。
 
 - 默认禁止访问网络和宿主机文件系统
-- 单次执行限制最大内存 10 MB，超时上限 5 秒
+- 单次执行限制最大内存 10 MiB，超时上限 5 秒
 - 支持注册同步的过滤钩子（修改数据）和异步的操作钩子（不阻塞主流程）
 
 插件可以直接在管理后台随时启用或禁用，开发文档见 [插件指南](docs/plugin-guide.md)。

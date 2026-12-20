@@ -6,14 +6,14 @@ Colophon compiles to a single static binary — no reverse proxy, no separate No
 
 - **Rust 1.94+** — `rustup default stable`
 - **Node.js 22.12+** — for building the React admin panel
-- **SQLite 3** — shipped with most Linux distributions; macOS has it built in
+- **mold** — required by the repository’s Cargo config for x86_64 GNU/Linux builds (`sudo apt install mold` on Debian and Ubuntu)
 
 Verify your toolchain:
 
 ```bash
 rustc --version   # rustc 1.94.0 or later
 node --version    # v22.12.0 or later
-sqlite3 --version # 3.x
+mold --version   # x86_64 GNU/Linux only
 ```
 
 ## Install & Run

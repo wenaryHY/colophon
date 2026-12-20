@@ -11,12 +11,15 @@ The default Linux x86_64 binary is about 50 MB unpacked and about 20 MB as a com
 
 ## Quick start
 
-Download the archive for your platform from [GitHub Releases](https://github.com/wenaryHY/colophon/releases) (each archive includes a `.sha256` checksum), unpack it into an empty directory, and run the binary. For example, on Linux x86_64:
+Download the archive for your platform from [GitHub Releases](https://github.com/wenaryHY/colophon/releases) (each archive has a separate `.sha256` file), unpack it into an empty directory, and run the binary. For example, on Linux x86_64:
 
 ```sh
-wget https://github.com/wenaryHY/colophon/releases/download/v1.0.0/colophon-v1.0.0-linux-x86_64.tar.gz
-tar -xzf colophon-v1.0.0-linux-x86_64.tar.gz
-./colophon
+archive=colophon-v1.0.0-linux-x86_64.tar.gz
+url="https://github.com/wenaryHY/colophon/releases/download/v1.0.0/$archive"
+wget "$url" "$url.sha256"
+sha256sum -c "$archive.sha256" &&
+  tar -xzf "$archive" --strip-components=1 &&
+  ./colophon
 ```
 
 Open `http://127.0.0.1:2000/admin` to finish setup (on Windows, extract the `.zip` archive and run `colophon.exe`). The default configuration, admin bundle and default theme are embedded; Colophon creates its SQLite database and working directories on first launch.
@@ -154,10 +157,10 @@ flowchart LR
     Plugin --> Settings["plugin.toml ([[settings]]): custom runtime config"]
 ```
 
-Drop pre-compiled `.wasm` modules into `plugins/` and Colophon discovers and runs them inside an **Extism** WebAssembly sandbox without recompiling the main binary. Every plugin is isolated by default:
+Place `plugin.toml` and `plugin.wasm` together in `plugins/<id>/`. Use the manifest’s `[plugin].id` as the directory name. Restart Colophon to discover the plugin and enable it in the admin panel. Extism applies these sandbox limits by default.
 
 - No network or host filesystem access
-- 10 MB memory cap and 5-second execution timeout
+- 10 MiB memory cap and 5-second execution timeout
 - Supports synchronous filter hooks (mutate data) and non-blocking action hooks
 
 Plugins can be enabled or disabled from the admin panel at any time. See the [Plugin Guide](docs/plugin-guide.md).
