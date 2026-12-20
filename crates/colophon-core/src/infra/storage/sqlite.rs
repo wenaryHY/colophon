@@ -11,13 +11,18 @@ use crate::shared::error::AppError;
 #[derive(Clone)]
 pub struct SqliteBlobStorage {
     pool: SqlitePool,
+    video_pool: std::sync::Arc<tokio::sync::OnceCell<SqlitePool>>,
     base_url: String,
 }
 
 impl SqliteBlobStorage {
     #[must_use]
     pub fn new(pool: SqlitePool, base_url: String) -> Self {
-        Self { pool, base_url }
+        Self {
+            pool,
+            video_pool: std::sync::Arc::default(),
+            base_url,
+        }
     }
 }
 
@@ -75,7 +80,11 @@ impl StorageBackend for SqliteBlobStorage {
     fn open_stream<'a>(&'a self, path: &'a str) -> StorageFuture<'a, Option<StreamSource>> {
         Box::pin(async move {
             let key = validate_storage_key(path)?;
-            blob::open(self.pool.clone(), key).await
+            let pool = self
+                .video_pool
+                .get_or_try_init(|| blob::reader_pool(&self.pool))
+                .await?;
+            blob::open(pool.clone(), key).await
         })
     }
 
@@ -172,6 +181,43 @@ mod tests {
             .unwrap();
         crate::db::run_migrations(&pool).await.unwrap();
         pool
+    }
+
+    #[tokio::test]
+    async fn sqlite_video_seeks_do_not_map_the_main_database() {
+        use futures_util::TryStreamExt;
+        let dir = tempfile::tempdir().unwrap();
+        let opts = SqliteConnectOptions::new()
+            .filename(dir.path().join("wal.db"))
+            .journal_mode(SqliteJournalMode::Wal)
+            .pragma("mmap_size", "268435456")
+            .create_if_missing(true);
+        let pool = SqlitePoolOptions::new().connect_with(opts).await.unwrap();
+        crate::db::run_migrations(&pool).await.unwrap();
+        let storage = SqliteBlobStorage::new(pool.clone(), "/uploads".into());
+        let key = "media/clip.mp4";
+        let mut payload = vec![0u8; 2_000_000];
+        payload.extend_from_slice(b"tail");
+        storage.save(&payload, key).await.unwrap();
+        let mut tail = storage
+            .open_stream(key)
+            .await
+            .unwrap()
+            .unwrap()
+            .stream(2_000_000..2_000_004)
+            .await
+            .unwrap();
+        assert_eq!(tail.try_next().await.unwrap().unwrap(), &b"tail"[..]);
+        let mapped = sqlx::query_scalar::<_, i64>("PRAGMA mmap_size")
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+        let video = sqlx::query_scalar::<_, i64>("PRAGMA mmap_size")
+            .fetch_one(storage.video_pool.get().unwrap())
+            .await
+            .unwrap();
+        assert!(mapped > 0);
+        assert_eq!(video, 0);
     }
 
     #[tokio::test]

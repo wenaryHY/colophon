@@ -9,6 +9,31 @@ use crate::{infra::storage::traits::StreamSource, shared::error::AppResult};
 
 const CHUNK: u64 = 128 * 1024;
 
+/// Seeking through overflow pages with mmap enabled can fault the entire
+/// prefix into RSS. Keep the normal query pool's mmap and cache policies.
+pub(super) async fn reader_pool(pool: &SqlitePool) -> AppResult<SqlitePool> {
+    let mmap = sqlx::query_scalar::<_, i64>("PRAGMA mmap_size")
+        .fetch_optional(pool)
+        .await?
+        .unwrap_or_default();
+    if mmap == 0 {
+        // This also covers in-memory databases, which cannot be reopened by path.
+        return Ok(pool.clone());
+    }
+    let options = pool
+        .connect_options()
+        .as_ref()
+        .clone()
+        .create_if_missing(false)
+        .read_only(true)
+        .pragma("mmap_size", "0")
+        .pragma("cache_size", "-512");
+    Ok(sqlx::sqlite::SqlitePoolOptions::new()
+        .max_connections(2)
+        .idle_timeout(std::time::Duration::from_secs(30))
+        .connect_lazy_with(options))
+}
+
 pub(super) async fn open(pool: SqlitePool, key: String) -> AppResult<Option<StreamSource>> {
     // SQLite can compute length(BLOB) without reading the BLOB payload.
     let Some((id, size)) = sqlx::query_as::<_, (i64, i32)>(
