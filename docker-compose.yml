@@ -9,6 +9,9 @@ services:
       - colophon-data:/app/data
       - colophon-uploads:/app/uploads
       - colophon-backups:/app/backups
+      - colophon-themes:/app/themes
+      - colophon-plugins:/app/plugins
+      - colophon-static:/app/static
     environment:
       COLOPHON__RUNTIME__MODE: "production"
       COLOPHON__AUTH__SECRET: "${COLOPHON_AUTH_SECRET:?Set COLOPHON_AUTH_SECRET to a strong random value before starting Colophon}"
@@ -20,7 +23,7 @@ services:
       RUST_LOG: "${RUST_LOG:-info}"
     restart: unless-stopped
     healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:2000/api/v1/health"]
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:2000/api/v1/health | grep -q '\"db\":\"ok\"'"]
       interval: 30s
       timeout: 3s
       retries: 3
@@ -29,3 +32,6 @@ volumes:
   colophon-data:
   colophon-uploads:
   colophon-backups:
+  colophon-themes:
+  colophon-plugins:
+  colophon-static:

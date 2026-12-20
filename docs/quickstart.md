@@ -63,7 +63,9 @@ docker run -d \
   colophon
 ```
 
-The Docker image includes Litestream for continuous SQLite replication to S3-compatible storage.
+The image supports Linux amd64 and arm64 and includes Litestream for optional replication. Keep the same auth secret and data volume when replacing containers. The image uses the embedded UI and default theme. Mount additional volumes for custom themes, plugins and static assets at `/app/themes`, `/app/plugins` and `/app/static`. Keep those directories writable by the container user.
+
+To verify first setup and persistence with a disposable data volume and a random loopback port, run `python3 scripts/test_docker.py colophon`.
 
 ## Next Steps
 

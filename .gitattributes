@@ -1,3 +1,3 @@
 
 *.sql text eol=lf
-scripts/check_linux.sh text eol=lf
+*.sh text eol=lf

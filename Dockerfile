@@ -1,69 +1,60 @@
-# ── Stage 1: 前端构建 ──
-FROM node:22-slim AS frontend
+FROM node:22-bookworm-slim AS frontend
 WORKDIR /app/src/admin/ui
-COPY src/admin/ui/package.json src/admin/ui/package-lock.json* ./
+COPY src/admin/ui/package*.json ./
 RUN npm ci
 COPY src/admin/ui/ .
 RUN npm run build
 
-# ── Stage 2: Rust 构建 ──
-FROM rust:1.94-slim AS backend
+# Compile against the same libc as the runtime on both supported architectures.
+FROM rust:1.95-slim-bookworm AS backend
 WORKDIR /app
 RUN apt-get update && apt-get install -y --no-install-recommends pkg-config libsqlite3-dev && \
-    apt-get clean && rm -rf /var/lib/apt/lists/*
-
+    rm -rf /var/lib/apt/lists/*
 COPY Cargo.toml Cargo.lock ./
 COPY .sqlx ./.sqlx
 COPY crates ./crates
 COPY src-tauri ./src-tauri
 COPY migrations ./migrations
-COPY themes ./themes
-COPY config ./config
+COPY themes/default ./themes/default
+COPY config/default.toml ./config/
 COPY static ./static
-COPY src/admin/admin.html ./src/admin/admin.html
 COPY --from=frontend /app/src/admin/dist ./src/admin/dist
-
 ENV SQLX_OFFLINE=true
-RUN cargo build --locked --release -p colophon-server --bin colophon
+RUN cargo build --locked --release -j 2 -p colophon-server --bin colophon
 
-# ── Stage 3: 最终镜像 ──
-FROM debian:bookworm-slim
-ARG LITESTREAM_VERSION=0.5.11
-
-RUN groupadd -r colophon && useradd -r -g colophon -d /app -s /sbin/nologin colophon
-
-RUN apt-get update && apt-get install -y --no-install-recommends \
-    ca-certificates libsqlite3-0 curl gettext-base && \
-    curl -fsSL "https://github.com/benbjohnson/litestream/releases/download/v${LITESTREAM_VERSION}/litestream-${LITESTREAM_VERSION}-linux-x86_64.deb" -o /tmp/litestream.deb && \
-    apt-get install -y /tmp/litestream.deb && rm -f /tmp/litestream.deb && \
-    apt-get clean && rm -rf /var/lib/apt/lists/*
+FROM debian:bookworm-slim AS runtime
+ARG TARGETARCH
+RUN groupadd -r colophon && useradd -r -g colophon -d /app -s /usr/sbin/nologin colophon
+RUN set -eu; \
+    case "$TARGETARCH" in \
+      amd64) arch=x86_64; digest=f9139fb9796a4c6e61bd160e1309450e954686584d91350dec849a4b6c638e54 ;; \
+      arm64) arch=arm64; digest=7f023f620183aee439202430758a3e8b6b31d7302fd2ba6ff486bb4c3a4a32d5 ;; \
+      *) echo "Unsupported architecture: $TARGETARCH" >&2; exit 1 ;; \
+    esac; \
+    apt-get update; \
+    apt-get install -y --no-install-recommends ca-certificates libsqlite3-0 curl gettext-base; \
+    curl -fsSL --retry 3 "https://github.com/benbjohnson/litestream/releases/download/v0.5.11/litestream-0.5.11-linux-${arch}.deb" -o /tmp/litestream.deb; \
+    echo "$digest  /tmp/litestream.deb" | sha256sum -c -; \
+    apt-get install -y /tmp/litestream.deb; \
+    rm -f /tmp/litestream.deb; rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app
+COPY config/litestream.yml /app/config/
+COPY --chmod=755 docker/entrypoint.sh /app/entrypoint.sh
+RUN mkdir -p uploads backups data static themes plugins && \
+    chown colophon:colophon uploads backups data static themes plugins
 
-# 二进制
-COPY --from=backend /app/target/release/colophon /app/colophon
-# 数据与配置
-COPY --from=backend /app/migrations /app/migrations
-COPY --from=backend /app/themes /app/themes
-COPY --from=backend /app/config /app/config
-# 前端产物
-COPY --from=frontend /app/src/admin/dist /app/src/admin/dist
-# 入口脚本
-COPY docker/entrypoint.sh /app/entrypoint.sh
-
-RUN mkdir -p /app/uploads /app/backups /app/data && \
-    chmod +x /app/entrypoint.sh && \
-    chown -R colophon:colophon /app/uploads /app/backups /app/data
-
-ENV RUST_LOG=info
-ENV COLOPHON__SERVER__PORT=2000
-ENV COLOPHON__DATABASE__URL=sqlite:///app/data/colophon.db?mode=rwc
-ENV COLOPHON__STORAGE__UPLOAD_DIR=/app/uploads
-ENV COLOPHON__PATHS__ADMIN_DIST_DIR=/app/src/admin/dist
-ENV LITESTREAM_ENABLED=1
+ENV RUST_LOG=info \
+    COLOPHON__RUNTIME__MODE=production \
+    COLOPHON__SERVER__HOST=0.0.0.0 \
+    COLOPHON__SERVER__PORT=2000 \
+    COLOPHON__DATABASE__URL=sqlite:///app/data/colophon.db?mode=rwc \
+    COLOPHON__STORAGE__UPLOAD_DIR=/app/uploads \
+    LITESTREAM_ENABLED=1
 
 EXPOSE 2000
-HEALTHCHECK --interval=30s --timeout=3s CMD curl -f http://localhost:2000/api/v1/health || exit 1
+HEALTHCHECK --interval=30s --timeout=3s CMD curl -f http://127.0.0.1:2000/api/v1/health | grep -q '"db":"ok"'
 VOLUME ["/app/uploads", "/app/backups", "/app/data"]
 USER colophon
 ENTRYPOINT ["/app/entrypoint.sh"]
+COPY --from=backend /app/target/release/colophon /app/colophon
