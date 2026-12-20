@@ -4,6 +4,7 @@ pub mod home;
 pub mod post;
 pub mod search;
 pub mod taxonomy;
+mod video;
 
 use std::sync::Arc;
 

@@ -2,9 +2,11 @@ use std::future::Future;
 use std::path::PathBuf;
 use std::pin::Pin;
 use tokio::fs;
+use tokio::io::{AsyncReadExt, AsyncSeekExt};
+use tokio_util::io::ReaderStream;
 use walkdir::WalkDir;
 
-use super::traits::{StorageBackend, validate_storage_key};
+use super::traits::{StorageBackend, StorageFuture, StreamSource, validate_storage_key};
 use crate::shared::error::AppError;
 
 pub struct LocalFsStorage {
@@ -69,6 +71,31 @@ impl StorageBackend for LocalFsStorage {
                 Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
                 Err(e) => Err(AppError::Io(e)),
             }
+        })
+    }
+
+    fn open_stream<'a>(&'a self, path: &'a str) -> StorageFuture<'a, Option<StreamSource>> {
+        Box::pin(async move {
+            let (_, full_path) = self.validate_path(path)?;
+            let mut file = match fs::File::open(full_path).await {
+                Ok(file) => file,
+                Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+                Err(e) => return Err(e.into()),
+            };
+            let meta = file.metadata().await?;
+            if !meta.is_file() {
+                return Ok(None);
+            }
+            Ok(Some(StreamSource::new(
+                meta.len(),
+                move |range| async move {
+                    file.seek(std::io::SeekFrom::Start(range.start)).await?;
+                    Ok(ReaderStream::with_capacity(
+                        file.take(range.end - range.start),
+                        64 * 1024,
+                    ))
+                },
+            )))
         })
     }
 
