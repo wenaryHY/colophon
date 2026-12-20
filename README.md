@@ -56,6 +56,8 @@ colophon migrate-media --from local --to sqlite --dry-run
 
 Remove `--dry-run` to run the copy, then update the configured storage driver. Use the admin backup workflow while the server is running; if you copy the SQLite database file directly, stop Colophon cleanly first and copy any local/S3 media, disk overrides or custom HTML pages separately.
 
+The server streams video from local files, SQLite BLOBs and optional S3 storage. A single HTTP byte range reads the requested interval. Multiple ranges and unvalidated `If-Range` requests fall back to a full stream. When an S3 public URL points directly to a bucket or CDN, that endpoint handles playback.
+
 ## Architecture
 
 ```mermaid
@@ -105,7 +107,7 @@ flowchart TD
 | Feature | Description |
 |---|---|
 | Media library | Category management backed by SQLite BLOB, local disk or S3-compatible storage |
-| Default uploads | PNG, JPEG (JPG), WebP, GIF, MP4, WebM, MP3, WAV and OGG; images convert to WebP automatically and videos support Range seeking |
+| Default uploads | PNG, JPEG (JPG), WebP, GIF, MP4, WebM, MP3, WAV and OGG; images convert to WebP automatically and MP4 and WebM support seeking via HTTP Range |
 | Optional uploads | Enable SVG, M4A, PDF, ZIP, TXT or MD under **Site settings → Media**; SVGs are sanitized against an allowlist before storage, and documents/archives download as attachments |
 | Allow all file types | Off by default and requires explicit confirmation; SVG sanitization still applies, while scripts, HTML, XML and unknown files are served as sandboxed attachments |
 | Cover images | Per-post covers with automatic thumbnail generation |
@@ -177,7 +179,6 @@ In production-mode tests without plugins, the Linux x86_64 binary measured about
 
 Planned work for upcoming releases:
 
-- Streaming Range reads for large videos to reduce peak memory during playback
 - Pinyin word-boundary truncation for Chinese post slugs
 - Wasm instance reuse, localized posts and pages, and desktop packaging polish
 

@@ -145,6 +145,11 @@ jobs:
           SQLX_OFFLINE: 'true'
         run: cargo test -p colophon-server --features test-mode
 
+      - name: Check signed S3 byte-range requests against a loopback server
+        env:
+          SQLX_OFFLINE: 'true'
+        run: cargo test --locked -p colophon-core --lib --features s3 s3_stream_requests
+
   browser:
     name: Playwright and deployment checks
     runs-on: ubuntu-24.04
@@ -209,3 +214,12 @@ jobs:
           docker build --tag colophon:ci .
       - name: Verify startup, installation and persistent data
         run: python3 scripts/test_docker.py colophon:ci
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        if: matrix.arch == 'amd64'
+        with:
+          node-version: '22'
+      - name: Check concurrent video Range memory use
+        if: matrix.arch == 'amd64'
+        run: |
+          npm ci --prefix e2e
+          node e2e/scripts/videoMemory.cjs colophon:ci

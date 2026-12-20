@@ -122,11 +122,33 @@ export function moderationAndMedia() {
         const item = (await response.json()).data;
         expect(item.kind).toBe('video');
         expect(item.conversion_status).not.toBe('pending');
+        const size = 3 * 1024 * 1024;
+        const head = await page.request.head(item.public_url);
+        expect(head.status()).toBe(200);
+        expect(head.headers()['content-length']).toBe(String(size));
+        expect(head.headers()['accept-ranges']).toBe('bytes');
         const part = await page.request.get(item.public_url, { headers: { Range: 'bytes=10-15' } });
         expect(part.status()).toBe(206);
         expect(part.headers()['content-type']).toBe('video/' + ext);
         expect(await part.body()).toEqual(Buffer.alloc(6, 7));
-        expect((await page.request.get(item.public_url, { headers: { Range: 'bytes=9999999-' } })).status()).toBe(416);
+        expect(part.headers()['content-length']).toBe('6');
+        expect(part.headers()['content-range']).toBe(`bytes 10-15/${size}`);
+        const [suffix, open, pastEnd, stale] = await Promise.all([
+          page.request.get(item.public_url, { headers: { Range: 'bytes=-23' } }),
+          page.request.get(item.public_url, { headers: { Range: `bytes=${size - 150000}-` } }),
+          page.request.get(item.public_url, { headers: { Range: `bytes=${size}-` } }),
+          page.request.get(item.public_url, { headers: { Range: 'bytes=1-8', 'If-Range': '"old"' } }),
+        ]);
+        expect(suffix.status()).toBe(206);
+        expect(suffix.headers()['content-range']).toBe(`bytes ${size - 23}-${size - 1}/${size}`);
+        expect(await suffix.body()).toEqual(Buffer.alloc(23, 7));
+        expect(open.status()).toBe(206);
+        expect((await open.body()).equals(Buffer.alloc(150000, 7))).toBe(true);
+        expect(pastEnd.status()).toBe(416);
+        expect(pastEnd.headers()['content-range']).toBe(`bytes */${size}`);
+        expect(stale.status()).toBe(200);
+        expect(stale.headers()['content-range']).toBeUndefined();
+        expect((await stale.body()).length).toBe(size);
       }
       expect((await setLimit('1')).ok()).toBe(true);
       expect((await upload('mp4', 1024 * 1024 + 1)).status()).toBe(413);
