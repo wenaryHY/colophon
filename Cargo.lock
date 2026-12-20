@@ -1632,7 +1632,7 @@ dependencies = [
 
 [[package]]
 name = "colophon-core"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "ammonia",
  "anyhow",
@@ -1687,7 +1687,7 @@ dependencies = [
 
 [[package]]
 name = "colophon-desktop"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "colophon-server",
  "reqwest 0.12.28",
@@ -1702,7 +1702,7 @@ dependencies = [
 
 [[package]]
 name = "colophon-schema-cli"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "anyhow",
  "chrono",
@@ -1719,7 +1719,7 @@ dependencies = [
 
 [[package]]
 name = "colophon-server"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "anyhow",
  "async-trait",
