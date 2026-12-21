@@ -10,7 +10,6 @@ use chrono::{Datelike, TimeZone, Timelike, Utc};
 use chrono_tz::Tz;
 use cron::Schedule;
 use sha2::{Digest, Sha256};
-use sqlx::Row;
 use tokio::fs;
 use zip::{ZipArchive, ZipWriter, write::SimpleFileOptions};
 
@@ -141,241 +140,6 @@ fn extract_archive(bytes: &[u8]) -> AppResult<(Vec<u8>, String)> {
     }
 
     Ok((db_bytes, manifest))
-}
-
-async fn restore_database_file(state: &AppState, db_bytes: &[u8]) -> AppResult<PathBuf> {
-    let bak_path = state.db_path.with_extension("db.bak");
-    let restore_path = state.db_path.with_extension("db.restore");
-
-    let _ = fs::remove_file(&bak_path).await;
-    let _ = fs::remove_file(&restore_path).await;
-
-    // Write new database to restore file
-    if let Err(write_err) = fs::write(&restore_path, db_bytes).await {
-        let _ = fs::remove_file(&restore_path).await;
-        return Err(AppError::Anyhow(anyhow::anyhow!(
-            "写入恢复数据库文件失败: {write_err}"
-        )));
-    }
-
-    // Try to backup current database
-    if fs::try_exists(&state.db_path).await?
-        && let Err(copy_err) = fs::copy(&state.db_path, &bak_path).await
-    {
-        tracing::warn!(error = ?copy_err, "failed to backup current db during restore");
-        let _ = fs::remove_file(&restore_path).await;
-        return Err(AppError::Anyhow(anyhow::anyhow!(
-            "备份当前数据库失败: {copy_err}"
-        )));
-    }
-
-    // Try to replace database file with retries
-    let mut last_err = None;
-    for attempt in 0..5 {
-        match fs::rename(&restore_path, &state.db_path).await {
-            Ok(()) => {
-                tracing::info!(
-                    "database file replaced successfully on attempt {}",
-                    attempt + 1
-                );
-                return Ok(bak_path);
-            }
-            Err(e) => {
-                last_err = Some(e);
-                if attempt < 4 {
-                    tracing::warn!(
-                        "attempt {} to replace db file failed, retrying...",
-                        attempt + 1
-                    );
-                    tokio::time::sleep(tokio::time::Duration::from_millis(200)).await;
-                }
-            }
-        }
-    }
-
-    tracing::warn!(error = ?last_err, "failed to replace db file, trying logical in-place restore");
-
-    if let Err(logic_err) = restore_database_logically(state, &restore_path).await {
-        tracing::error!(
-            error = ?logic_err,
-            "logical in-place restore failed, keeping restore file for manual recovery"
-        );
-        return Err(AppError::Anyhow(anyhow::anyhow!(
-            "无法自动恢复数据库。文件替换失败且逻辑恢复失败，请停止服务后手动使用 {} 覆盖 {}",
-            restore_path.display(),
-            state.db_path.display()
-        )));
-    }
-
-    // Logical restore succeeded, temporary restore file can be deleted.
-    let _ = fs::remove_file(&restore_path).await;
-    Ok(bak_path)
-}
-
-fn is_safe_sqlite_ident(name: &str) -> bool {
-    !name.is_empty()
-        && name.len() <= 128
-        && name.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')
-}
-
-fn quote_sqlite_ident(name: &str) -> String {
-    let escaped = name.replace('"', "\"\"");
-    format!("\"{escaped}\"")
-}
-
-fn is_malformed_sqlite_error(err: &sqlx::Error) -> bool {
-    let text = err.to_string().to_lowercase();
-    text.contains("malformed") || text.contains("database disk image is malformed")
-}
-
-async fn validate_sqlite_image_bytes(state: &AppState, db_bytes: &[u8]) -> AppResult<()> {
-    let backup_dir = state.backup_root_dir();
-    fs::create_dir_all(&backup_dir).await?;
-    let tmp_path = backup_dir.join(format!("validate-{}.db", uuid::Uuid::new_v4()));
-    fs::write(&tmp_path, db_bytes).await?;
-
-    let tmp_literal = quote_sqlite_literal(tmp_path.to_string_lossy().as_ref());
-    let attach_sql = format!("ATTACH DATABASE '{tmp_literal}' AS check_db");
-    let mut conn = state.pool.acquire().await?;
-
-    let validation_result = async {
-        sqlx::query(sqlx::AssertSqlSafe(attach_sql.as_str()))
-            .execute(&mut *conn)
-            .await?;
-        let check_result: String = sqlx::query_scalar("PRAGMA check_db.integrity_check")
-            .fetch_one(&mut *conn)
-            .await?;
-        sqlx::query("DETACH DATABASE check_db")
-            .execute(&mut *conn)
-            .await?;
-        Ok::<String, sqlx::Error>(check_result)
-    }
-    .await;
-
-    let _ = fs::remove_file(&tmp_path).await;
-
-    let check_result = match validation_result {
-        Ok(v) => v,
-        Err(e) => {
-            return Err(AppError::BadRequest(format!(
-                "备份数据库镜像不可用（完整性检查失败）: {e}"
-            )));
-        }
-    };
-
-    if check_result.to_lowercase() != "ok" {
-        return Err(AppError::BadRequest(format!(
-            "备份数据库镜像损坏，integrity_check={check_result}"
-        )));
-    }
-
-    Ok(())
-}
-
-async fn restore_database_logically(state: &AppState, restore_path: &Path) -> AppResult<()> {
-    let restore_path_str = restore_path
-        .to_str()
-        .ok_or_else(|| AppError::Anyhow(anyhow::anyhow!("restore path is not valid UTF-8")))?;
-
-    let mut conn = state.pool.acquire().await?;
-
-    // NOTE: In SQLite, changing foreign_keys inside a transaction has no effect.
-    // We disable it at connection scope before starting the replacement transaction.
-    sqlx::query("PRAGMA foreign_keys = OFF")
-        .execute(&mut *conn)
-        .await?;
-    sqlx::query("PRAGMA defer_foreign_keys = ON")
-        .execute(&mut *conn)
-        .await?;
-    sqlx::query("ATTACH DATABASE ? AS restore_db")
-        .bind(restore_path_str)
-        .execute(&mut *conn)
-        .await?;
-
-    let restore_result = async {
-        // 直接使用 sqlite_master，因为 pragma_table_list 在某些 SQLite 版本中可能不可靠
-        let table_rows = sqlx::query(
-            "SELECT name
-             FROM main.sqlite_master
-             WHERE type='table'
-               AND name NOT LIKE 'sqlite_%'
-               AND sql IS NOT NULL
-               AND sql NOT LIKE 'CREATE VIRTUAL TABLE%'",
-        )
-        .fetch_all(&mut *conn)
-        .await?;
-
-        sqlx::query("BEGIN IMMEDIATE").execute(&mut *conn).await?;
-
-        for row in table_rows {
-            let table_name: String = row.try_get("name")?;
-
-            // 直接使用 sqlite_master 检查 restore_db 中的表
-            let exists: i64 = sqlx::query_scalar(
-                "SELECT COUNT(1)
-                 FROM restore_db.sqlite_master
-                 WHERE type='table'
-                   AND name = ?
-                   AND sql IS NOT NULL
-                   AND sql NOT LIKE 'CREATE VIRTUAL TABLE%'",
-            )
-            .bind(&table_name)
-            .fetch_one(&mut *conn)
-            .await?;
-
-            if exists == 0 {
-                continue;
-            }
-
-            if !is_safe_sqlite_ident(&table_name) {
-                tracing::warn!(
-                    module = "backup",
-                    event = "restore_skip_unsafe_table",
-                    table = %table_name,
-                    "skipping table with non-alphanumeric name during restore"
-                );
-                continue;
-            }
-
-            let qname = quote_sqlite_ident(&table_name);
-            let delete_sql = format!("DELETE FROM {qname}");
-            let insert_sql = format!("INSERT INTO {qname} SELECT * FROM restore_db.{qname}");
-
-            sqlx::query(sqlx::AssertSqlSafe(delete_sql.as_str()))
-                .execute(&mut *conn)
-                .await?;
-            sqlx::query(sqlx::AssertSqlSafe(insert_sql.as_str()))
-                .execute(&mut *conn)
-                .await?;
-        }
-
-        sqlx::query("COMMIT").execute(&mut *conn).await?;
-        Ok::<(), sqlx::Error>(())
-    }
-    .await;
-
-    if restore_result.is_err() {
-        let _ = sqlx::query("ROLLBACK").execute(&mut *conn).await;
-    }
-
-    let _ = sqlx::query("DETACH DATABASE restore_db")
-        .execute(&mut *conn)
-        .await;
-    let _ = sqlx::query("PRAGMA foreign_keys = ON")
-        .execute(&mut *conn)
-        .await;
-
-    if let Err(err) = restore_result {
-        tracing::error!(error = ?err, "logical restore transaction failed");
-        if is_malformed_sqlite_error(&err) {
-            return Err(AppError::Anyhow(anyhow::anyhow!(
-                "备份中的数据库镜像已损坏，无法自动恢复。请重新创建备份后再恢复。"
-            )));
-        }
-        return Err(err.into());
-    }
-    tracing::info!("database restored via logical in-place restore");
-    Ok(())
 }
 
 pub async fn create_backup(
@@ -556,7 +320,6 @@ pub async fn restore_backup(
         ));
     }
 
-    validate_sqlite_image_bytes(&state, &db_bytes).await?;
     tracing::info!(
         module = "backup",
         event = "restore_archive_validated",
@@ -571,17 +334,17 @@ pub async fn restore_backup(
         message: "已解压备份包并验证 manifest".into(),
     });
 
-    let bak_path = restore_database_file(&state, &db_bytes).await?;
+    let bak_path = super::restore::apply(state.clone(), db_bytes, Vec::new()).await?;
     progress.push(RestoreProgressResponse {
         step: RestoreStep::Replace.as_str().to_string(),
         status: "completed".into(),
-        message: format!("已替换数据库文件，旧文件保留在 {}", bak_path.display()),
+        message: format!("数据库已原地还原，还原前快照保留在 {}", bak_path.display()),
     });
 
     progress.push(RestoreProgressResponse {
         step: RestoreStep::ClearCache.as_str().to_string(),
         status: "completed".into(),
-        message: "当前版本无额外缓存，已跳过缓存清理".into(),
+        message: "已刷新站点地址、安装状态及模板缓存".into(),
     });
 
     repository::update_backup_status(
@@ -675,7 +438,6 @@ pub async fn restore_backup_from_bytes(
         ));
     }
 
-    validate_sqlite_image_bytes(&state, &db_bytes).await?;
     tracing::info!(
         module = "backup",
         event = "restore_upload_validated",
@@ -689,28 +451,17 @@ pub async fn restore_backup_from_bytes(
         message: "已解压备份包并验证 manifest".into(),
     });
 
-    let media_dir = state.upload_dir.join("media");
-    fs::create_dir_all(&media_dir).await?;
-
-    for (dest_path, file_bytes) in media_files {
-        // 确保父目录存在后再写入
-        if let Some(parent) = dest_path.parent() {
-            tokio::fs::create_dir_all(parent).await?;
-        }
-        tokio::fs::write(&dest_path, file_bytes).await?;
-    }
-
-    let bak_path = restore_database_file(&state, &db_bytes).await?;
+    let bak_path = super::restore::apply(state, db_bytes, media_files).await?;
     progress.push(RestoreProgressResponse {
         step: RestoreStep::Replace.as_str().to_string(),
         status: "completed".into(),
-        message: format!("已替换数据库文件，旧文件保留在 {}", bak_path.display()),
+        message: format!("数据库已原地还原，还原前快照保留在 {}", bak_path.display()),
     });
 
     progress.push(RestoreProgressResponse {
         step: RestoreStep::ClearCache.as_str().to_string(),
         status: "completed".into(),
-        message: "当前版本无额外缓存，已跳过缓存清理".into(),
+        message: "已刷新站点地址、安装状态及模板缓存".into(),
     });
 
     Ok(progress)

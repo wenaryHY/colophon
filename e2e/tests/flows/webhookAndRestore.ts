@@ -81,3 +81,40 @@ export function webhookAndRestore() {
     await expect(page.getByText('Restored from backup')).toBeVisible();
   });
 }
+
+export function fullRestore() {
+  test('Full ZIP restore refreshes both the article and an already opened SQLite video', async ({page}) => {
+    const api = '/api/v1/admin';
+    const source = Buffer.alloc(256 * 1024);
+    source.write('test-tail', source.length - 9);
+    const upload = await page.request.post(api + '/media', {
+      multipart: {file: {name: 'full-restore.mp4', mimeType: 'video/mp4', buffer: source}},
+    });
+    expect(upload.ok()).toBe(true);
+    const {data: video} = await upload.json();
+    const readTail = () => page.request.get(video.public_url, {headers: {Range: 'bytes=-9'}});
+    expect((await readTail()).status()).toBe(206);
+    const original = 'Before full restore';
+    const created = await page.request.post(api + '/posts', {data: {title: original, content_md: 'video'}});
+    expect(created.ok()).toBe(true);
+    const path = api + '/posts/' + (await created.json()).data.id;
+    const title = async () => (await (await page.request.get(path)).json()).data.title;
+    const backup = await page.request.post(api + '/backup', {data: {provider: 'local'}});
+    expect(backup.ok()).toBe(true);
+    const zip = await page.request.get(api + '/backup/' + (await backup.json()).data.id);
+    expect(zip.ok()).toBe(true);
+    expect((await page.request.patch(path, {data: {title: 'Changed'}})).ok()).toBe(true);
+    expect((await page.request.delete(api + '/media/' + video.id)).ok()).toBe(true);
+    expect(await title()).toBe('Changed');
+    expect((await readTail()).status()).toBe(404);
+
+    const restore = await page.request.post(api + '/backup/restore', {
+      multipart: {file: {name: 'backup.zip', mimeType: 'application/zip', buffer: await zip.body()}},
+    });
+    expect(restore.ok(), await restore.text()).toBe(true);
+    const [name, tail] = await Promise.all([title(), readTail()]);
+    expect(name).toBe(original);
+    expect(tail.status()).toBe(206);
+    expect(await tail.body()).toEqual(source.subarray(-9));
+  });
+}

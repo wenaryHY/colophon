@@ -26,9 +26,15 @@ mod tests {
         let backup_dir = temp_path.join("backups");
 
         // 创建数据库连接
-        let pool = SqlitePool::connect(&format!("sqlite:{}?mode=rwc", db_path.display()))
-            .await
-            .expect("Failed to create test database");
+        let pool = SqlitePool::connect_with(
+            sqlx::sqlite::SqliteConnectOptions::new()
+                .filename(&db_path)
+                .create_if_missing(true)
+                .journal_mode(sqlx::sqlite::SqliteJournalMode::Wal)
+                .pragma("mmap_size", "268435456"),
+        )
+        .await
+        .expect("Failed to create test database");
 
         // 运行 migrations
         crate::db::run_migrations(&pool)
@@ -122,6 +128,109 @@ mod tests {
         .await
         .expect("Failed to insert test post");
         post_id
+    }
+
+    #[tokio::test]
+    async fn full_restore_updates_open_wal_and_video_connections_and_survives_restart() {
+        use futures_util::TryStreamExt;
+        let (state, _dir) = setup_test_env().await;
+        let author = create_test_user(&state.pool).await;
+        insert_test_post(&state.pool, &author, "Original", "restored").await;
+        let key = "media/original.mp4";
+        let mut data = vec![42; 300_000];
+        data.extend_from_slice(b"tail");
+        state.storage.save(&data, key).await.unwrap();
+        let archive = create_backup(state.clone(), BackupProvider::Local)
+            .await
+            .unwrap();
+        let backend = crate::infra::backup::LocalBackupStorage::new(state.backup_dir.clone());
+        let bytes = backend
+            .read(archive["id"].as_str().unwrap(), "backup.zip")
+            .await
+            .unwrap();
+
+        let mut reader = state.pool.acquire().await.unwrap();
+        let sql = "SELECT title FROM posts WHERE slug='restored'";
+        assert_eq!(
+            sqlx::query_scalar::<_, String>(sql)
+                .fetch_one(&mut *reader)
+                .await
+                .unwrap(),
+            "Original"
+        );
+        assert!(state.storage.open_stream(key).await.unwrap().is_some());
+        sqlx::query("UPDATE posts SET title='Changed' WHERE slug='restored'")
+            .execute(&state.pool)
+            .await
+            .unwrap();
+        state.storage.delete(key).await.unwrap();
+        assert!(state.storage.open_stream(key).await.unwrap().is_none());
+
+        restore_backup_from_bytes(state.clone(), bytes)
+            .await
+            .unwrap();
+        assert_eq!(
+            sqlx::query_scalar::<_, String>(sql)
+                .fetch_one(&mut *reader)
+                .await
+                .unwrap(),
+            "Original"
+        );
+        let source = state.storage.open_stream(key).await.unwrap().unwrap();
+        let mut tail = source.stream(300_000..300_004).await.unwrap();
+        assert_eq!(tail.try_next().await.unwrap().unwrap(), &b"tail"[..]);
+        drop(tail);
+        drop(reader);
+
+        // The safety copy must include changes that were still in the WAL.
+        let previous = sqlx::sqlite::SqlitePoolOptions::new()
+            .connect_with(
+                sqlx::sqlite::SqliteConnectOptions::new()
+                    .filename(state.db_path.with_extension("db.bak"))
+                    .read_only(true),
+            )
+            .await
+            .unwrap();
+        assert_eq!(
+            sqlx::query_scalar::<_, String>(sql)
+                .fetch_one(&previous)
+                .await
+                .unwrap(),
+            "Changed"
+        );
+        previous.close().await;
+        let options = state
+            .pool
+            .connect_options()
+            .as_ref()
+            .clone()
+            .create_if_missing(false);
+        state.pool.close().await;
+        drop(state);
+        let reopened = SqlitePool::connect_with(options).await.unwrap();
+        assert_eq!(
+            sqlx::query_scalar::<_, String>("PRAGMA integrity_check")
+                .fetch_one(&reopened)
+                .await
+                .unwrap(),
+            "ok"
+        );
+        assert_eq!(
+            sqlx::query_scalar::<_, String>(sql)
+                .fetch_one(&reopened)
+                .await
+                .unwrap(),
+            "Original"
+        );
+        assert_eq!(
+            sqlx::query_scalar::<_, Vec<u8>>("SELECT data FROM media_blobs WHERE storage_path=?")
+                .bind(key)
+                .fetch_one(&reopened)
+                .await
+                .unwrap(),
+            data
+        );
+        reopened.close().await;
     }
 
     #[tokio::test]

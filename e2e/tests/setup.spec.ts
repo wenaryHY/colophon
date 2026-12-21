@@ -5,7 +5,7 @@ import { installation } from './flows/installation';
 import { editor } from './flows/editor';
 import { publicContent } from './flows/publicContent';
 import { sections } from './flows/sections';
-import { webhookAndRestore } from './flows/webhookAndRestore';
+import { fullRestore, webhookAndRestore } from './flows/webhookAndRestore';
 import { contentManagement } from './flows/contentManagement';
 import { moderationAndMedia } from './flows/moderationAndMedia';
 import { integrations } from './flows/integrations';
@@ -28,4 +28,5 @@ test.describe.serial('Colophon Full Acceptance Flow', () => {
   preferences();
   reader();
   subscriptionVisibility();
+  fullRestore();
 });
