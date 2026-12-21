@@ -36,6 +36,8 @@ export function remote() {
         methods.push(request.method!);
         if (request.method === 'POST' && request.url?.endsWith('/posts')) {
           response.end(JSON.stringify({id:'saved',title:'Saved',status:'draft',revision:1}));
+        } else if (request.url?.endsWith('/posts/saved/preview-token')) {
+          response.writeHead(500).end();
         } else if (initial || request.method === 'POST') {
           initial = false;
           response.writeHead(429,{'Retry-After':'1'}).end();
@@ -60,9 +62,9 @@ export function remote() {
           command.child.stdin!.end('# Saved');
           return (await command).stdout;
         };
-        const fallback = await pushStdin();
-        expect(fallback).toContain('Preview unavailable');
-        expect(fallback).toContain('colophon --profile demo post publish --revision 1 saved');
+        const fallback = await pushStdin('--url',local.COLOPHON_URL);
+        expect(fallback).toContain('Preview unavailable. Retry with colophon --profile demo --url '+local.COLOPHON_URL+' post preview saved');
+        expect(fallback).toContain('colophon --profile demo --url '+local.COLOPHON_URL+' post publish --revision 1 saved');
         expect(methods).toEqual(['GET','POST','POST']);
         expect(JSON.parse(await pushStdin('--json')).id).toBe('saved');
         expect(methods).toEqual(['GET','POST']);
