@@ -15,13 +15,14 @@ Linux x86_64 默认构建的可执行文件大约 50 MB，压缩后的发行包�
 
 ## 快速开始
 
-前往 [GitHub Releases](https://github.com/wenaryHY/colophon/releases) 下载对应系统的压缩包（附 `.sha256` 校验文件），解压到空目录后运行即可。以 Linux x86_64 为例：
+前往 [GitHub Releases](https://github.com/wenaryHY/colophon/releases) 下载对应系统的压缩包（附 `.sha256` 校验文件），解压到空目录后运行即可。以下示例适用于 Linux x86_64，运行前请将 `version` 设为发布页上已有的版本标签。
 
 ```sh
-archive=colophon-v1.0.0-linux-x86_64.tar.gz
-url="https://github.com/wenaryHY/colophon/releases/download/v1.0.0/$archive"
-wget "$url" "$url.sha256"
-sha256sum -c "$archive.sha256" &&
+version=v1.0.1
+archive="colophon-$version-linux-x86_64.tar.gz"
+url="https://github.com/wenaryHY/colophon/releases/download/$version/$archive"
+wget "$url" "$url.sha256" &&
+  sha256sum -c "$archive.sha256" &&
   tar -xzf "$archive" --strip-components=1 &&
   ./colophon
 ```

@@ -15,13 +15,14 @@ The default Linux x86_64 binary is about 50 MB unpacked and about 20 MB as a com
 
 ## Quick start
 
-Download the archive for your platform from [GitHub Releases](https://github.com/wenaryHY/colophon/releases) (each archive has a separate `.sha256` file), unpack it into an empty directory, and run the binary. For example, on Linux x86_64:
+Download the archive for your platform from [GitHub Releases](https://github.com/wenaryHY/colophon/releases) (each archive has a separate `.sha256` file), unpack it into an empty directory, and run the binary. For Linux x86_64, set `version` below to a tag listed on the Releases page.
 
 ```sh
-archive=colophon-v1.0.0-linux-x86_64.tar.gz
-url="https://github.com/wenaryHY/colophon/releases/download/v1.0.0/$archive"
-wget "$url" "$url.sha256"
-sha256sum -c "$archive.sha256" &&
+version=v1.0.1
+archive="colophon-$version-linux-x86_64.tar.gz"
+url="https://github.com/wenaryHY/colophon/releases/download/$version/$archive"
+wget "$url" "$url.sha256" &&
+  sha256sum -c "$archive.sha256" &&
   tar -xzf "$archive" --strip-components=1 &&
   ./colophon
 ```
